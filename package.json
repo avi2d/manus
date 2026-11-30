@@ -7,7 +7,7 @@
     "manus": "./src/cli.ts"
   },
   "scripts": {
-    "build": "bun build src/cli.ts --target bun --outfile dist/manus.js && checks-effect-scope",
+    "build": "checks-effect-scope",
     "lint": "oxlint && checks-lint",
     "prepare": "checks-vendor --library effect --package effect --repository https://github.com/Effect-TS/effect.git --tag 'effect@{version}' --path packages/effect/package.json",
     "typecheck": "tsc --noEmit && effect-tsgo diagnostics --project tsconfig.json --format text --strict",
