@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Markdown } from "./markdown.ts";
 
-const SchemaVersion = Schema.Number.pipe(
+const SchemaVersion = Schema.Finite.pipe(
   Schema.refine((version): version is 1 => version === 1, { message: "Unsupported schema version; expected 1" }),
 );
 const PositiveInteger = Schema.Int.check(Schema.isGreaterThan(0));
@@ -210,7 +210,7 @@ function checkOptions(
 
 const ReportShape = Schema.Union([Research, Choice, Review, Status, VisualReview]);
 
-export const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
+const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
   const issues: Issue[] = [];
   const claimIds = collectIds(issues, report.claims.map((claim, i) => [claim.claimId, ["claims", i, "claimId"]]));
   const evidenceIds = collectIds(
@@ -277,16 +277,14 @@ export const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
   return issues;
 }));
 
-export const DecisionSchema = Decision.check(Schema.makeFilter((decision) => {
+const DecisionSchema = Decision.check(Schema.makeFilter((decision) => {
   const issues: Issue[] = [];
   const optionIds = checkOptions(issues, decision.options, decision.recommendation);
   checkReference(issues, optionIds, decision.selectedOptionId, ["selectedOptionId"], "option");
   return issues;
 }));
 
-export const DocumentSchema = Schema.Union([ReportSchema, DecisionSchema]);
-export type Report = typeof ReportSchema.Type;
-export type DecisionRecord = typeof DecisionSchema.Type;
+const DocumentSchema = Schema.Union([ReportSchema, DecisionSchema]);
 
 const parseOptions = { errors: "all", onExcessProperty: "error" } as const;
 export const decodeDocument = Schema.decodeUnknownEffect(DocumentSchema, parseOptions);

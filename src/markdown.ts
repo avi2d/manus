@@ -7,6 +7,10 @@ const allowedNodes = new Set([
   "list", "listItem", "inlineCode", "code", "link",
 ]);
 
+function isWebLink(url: string): boolean {
+  return /^https?:\/\//iu.test(url) && URL.canParse(url);
+}
+
 export const Markdown = Schema.String.check(
   Schema.isPattern(/\S/u, { message: "Expected non-blank text" }),
   Schema.makeFilter((text: string) => {
@@ -16,7 +20,7 @@ export const Markdown = Schema.String.check(
       if (node === undefined) break;
       if (node.type === "html") return "Raw HTML is not allowed";
       if (!allowedNodes.has(node.type)) return `Markdown does not allow ${node.type}`;
-      if (node.type === "link" && (!/^https?:\/\//iu.test(node.url) || !URL.canParse(node.url))) {
+      if (node.type === "link" && !isWebLink(node.url)) {
         return "Markdown links must use an absolute HTTP or HTTPS URL";
       }
       if ("children" in node) {

@@ -6,12 +6,11 @@ This repository contains the schema and a local CLI.
 
 ## Before you begin
 
-Install Bun.
-The `packageManager` field in [package.json](package.json) pins the version CI uses.
+- Install the Bun version pinned in [`.bun-version`](.bun-version).
 
 ## Install
 
-From the repository root, install dependencies:
+To install manus, run this command from the repository root:
 
 ```sh
 bun install --frozen-lockfile
@@ -33,7 +32,7 @@ The root path is `$`.
 ## Run the tests
 
 ```sh
-bun test
+bun run test
 ```
 
 ## Where things are
@@ -42,7 +41,7 @@ bun test
 | --- | --- |
 | [`src/schema.ts`](src/schema.ts) | Effect schemas and decoders for reports and decision records. |
 | [`examples/`](examples/) | Five Russian reports and a decision record, all with invented data. |
-| [`test/`](test/) | Tests. |
+| [`tests/`](tests/) | Tests. |
 
 ## Related topics
 

@@ -3,23 +3,29 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.3",
   "bin": {
     "manus": "./src/cli.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "oxlint --deny-warnings src test",
-    "test": "bun test"
+    "lint": "oxlint && checks-lint",
+    "prepare": "checks-vendor --library effect --package effect --repository https://github.com/Effect-TS/effect.git --tag 'effect@{version}' --path packages/effect/package.json",
+    "typecheck": "tsc --noEmit && effect-tsgo diagnostics --project tsconfig.json --format text --strict",
+    "test": "checks-test",
+    "test:fast": "checks-test --changed",
+    "test:unit": "checks-test --tier=unit",
+    "test:e2e": "checks-test --tier=e2e"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.1.7",
-    "effect": "4.1.7",
+    "@effect/platform-bun": "4.1.6",
+    "effect": "4.1.6",
     "mdast-util-from-markdown": "2.1.0"
   },
   "devDependencies": {
-    "@types/bun": "1.4.3",
-    "oxlint": "1.96.0",
-    "typescript": "5.9.3"
-  }
+    "@avi2dg/checks": "0.121.1",
+    "@effect/tsgo": "0.45.0",
+    "@types/bun": "1.4.5",
+    "oxlint": "1.95.0",
+    "typescript": "7.0.2"
+  },
+  "author": "avi2d <avi2dg@gmail.com>"
 }

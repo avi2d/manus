@@ -1,7 +1,6 @@
 ---
 kind: reference
 ---
-
 # Version 1 file format
 
 manus accepts UTF-8 JSON reports and decision records with `schemaVersion: 1`.
