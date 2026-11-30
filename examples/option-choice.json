@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "reportId": "csv-retry",
+  "version": 1,
+  "type": "option-choice",
+  "subject": "Повторное скачивание CSV",
+  "author": {
+    "kind": "agent",
+    "name": "Агент проверки"
+  },
+  "scope": "Два варианта для окна экспорта заказов.",
+  "conclusion": "Рекомендую кнопку повтора, чтобы человеку не пришлось выбирать фильтр снова.",
+  "limits": [
+    "Обрыв сети на работающем экспорте пока не воспроизвели."
+  ],
+  "nextStepOwner": {
+    "kind": "person",
+    "name": "Ответственный за выпуск"
+  },
+  "question": "Как повторять скачивание CSV после обрыва сети?",
+  "criteria": [
+    {
+      "criterionId": "filter",
+      "label": "Выбранный фильтр"
+    },
+    {
+      "criterionId": "change",
+      "label": "Изменение интерфейса"
+    }
+  ],
+  "options": [
+    {
+      "optionId": "manual",
+      "label": "Оставить повтор вручную",
+      "result": "Чтобы скачать файл, человек снова открывает экспорт.",
+      "reversibility": "Позже можно добавить кнопку повтора.",
+      "assessments": [
+        {
+          "criterionId": "filter",
+          "result": "При новом экспорте фильтр надо выбрать снова."
+        },
+        {
+          "criterionId": "change",
+          "result": "Интерфейс не меняется."
+        }
+      ]
+    },
+    {
+      "optionId": "retry",
+      "label": "Добавить кнопку повтора",
+      "result": "Человек повторяет загрузку с тем же фильтром.",
+      "reversibility": "Кнопку можно убрать, не меняя формат CSV.",
+      "assessments": [
+        {
+          "criterionId": "filter",
+          "result": "При повторе действует выбранный фильтр."
+        },
+        {
+          "criterionId": "change",
+          "result": "В окне экспорта появляется кнопка."
+        }
+      ]
+    }
+  ],
+  "recommendation": {
+    "optionId": "retry",
+    "basis": "Повтор в том же окне сохраняет выбранный фильтр."
+  },
+  "claims": [
+    {
+      "claimId": "retry-preserves-filter",
+      "kind": "inference",
+      "checkStatus": "not-checked",
+      "text": "Повтор в том же окне сохраняет выбранный фильтр.",
+      "evidenceIds": []
+    }
+  ],
+  "evidence": []
+}

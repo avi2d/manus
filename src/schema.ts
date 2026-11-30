@@ -1,0 +1,288 @@
+import { Schema } from "effect";
+import { Markdown } from "./markdown.ts";
+
+const SchemaVersion = Schema.Number.pipe(
+  Schema.refine((version): version is 1 => version === 1, { message: "Unsupported schema version; expected 1" }),
+);
+const PositiveInteger = Schema.Int.check(Schema.isGreaterThan(0));
+const UtcTimestamp = Schema.String.check(Schema.makeFilter((value) => {
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u.test(value)) {
+    const date = new Date(value);
+    if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === value.slice(0, 19)) return;
+  }
+  return "Expected a UTC timestamp such as 2026-01-01T09:00:00Z";
+}));
+const Id = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9._-]*$/iu, {
+  message: "Expected an ID made of letters, digits, dots, underscores, or hyphens",
+}));
+const GitSha = Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/iu, {
+  message: "Expected a full Git SHA",
+}));
+const Actor = Schema.Struct({
+  kind: Schema.Literals(["person", "agent"]),
+  name: Markdown,
+});
+const Recommendation = Schema.Struct({
+  optionId: Id,
+  basis: Markdown,
+});
+const optionFields = {
+  optionId: Id,
+  label: Markdown,
+  result: Markdown,
+};
+const Option = Schema.Struct(optionFields);
+
+const evidenceFields = {
+  evidenceId: Id,
+  source: Markdown,
+  excerpt: Markdown,
+  artifactVersion: Markdown,
+  environment: Markdown,
+  observedAt: UtcTimestamp,
+};
+const Evidence = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("artifact"), ...evidenceFields }),
+  Schema.Struct({
+    kind: Schema.Literal("run"),
+    ...evidenceFields,
+    input: Markdown,
+    command: Markdown,
+    expectation: Schema.Struct({ source: Markdown, result: Markdown }),
+    observedResult: Markdown,
+    output: Markdown,
+  }),
+]);
+
+const claimFields = {
+  claimId: Id,
+  kind: Schema.Literals(["observation", "inference", "unknown"]),
+  text: Markdown,
+};
+const Claim = Schema.Union([
+  Schema.Struct({
+    ...claimFields,
+    checkStatus: Schema.Literal("checked"),
+    evidenceIds: Schema.NonEmptyArray(Id),
+  }),
+  Schema.Struct({ ...claimFields, checkStatus: Schema.Literal("partially-checked"), evidenceIds: Schema.Array(Id) }),
+  Schema.Struct({ ...claimFields, checkStatus: Schema.Literal("not-checked"), evidenceIds: Schema.Array(Id) }),
+]);
+
+const reportFields = {
+  schemaVersion: SchemaVersion,
+  reportId: Id,
+  version: PositiveInteger,
+  subject: Markdown,
+  author: Actor,
+  scope: Markdown,
+  conclusion: Markdown,
+  claims: Schema.Array(Claim),
+  evidence: Schema.Array(Evidence),
+  limits: Schema.Array(Markdown),
+  nextStepOwner: Schema.NullOr(Actor),
+};
+
+const Research = Schema.Struct({
+  ...reportFields,
+  type: Schema.Literal("research"),
+  question: Markdown,
+  method: Markdown,
+  findingClaimIds: Schema.NonEmptyArray(Id),
+  negativeResultClaimIds: Schema.Array(Id),
+  assumptions: Schema.Array(Markdown),
+  notChecked: Schema.Array(Markdown),
+});
+
+const AssessedOption = Schema.Struct({
+  ...optionFields,
+  reversibility: Markdown,
+  assessments: Schema.NonEmptyArray(Schema.Struct({ criterionId: Id, result: Markdown })),
+});
+const Choice = Schema.Struct({
+  ...reportFields,
+  type: Schema.Literal("option-choice"),
+  question: Markdown,
+  criteria: Schema.NonEmptyArray(Schema.Struct({ criterionId: Id, label: Markdown })),
+  options: Schema.TupleWithRest(Schema.Tuple([AssessedOption, AssessedOption]), [AssessedOption]),
+  recommendation: Recommendation,
+});
+
+const Check = Schema.Union([
+  Schema.Struct({ name: Markdown, status: Schema.Literal("passed"), evidenceId: Id }),
+  Schema.Struct({ name: Markdown, status: Schema.Literal("failed"), evidenceId: Id }),
+  Schema.Struct({
+    name: Markdown,
+    status: Schema.Literal("not-run"),
+    reason: Markdown,
+  }),
+]);
+const Review = Schema.Struct({
+  ...reportFields,
+  type: Schema.Literal("review"),
+  sha: GitSha,
+  change: Markdown,
+  requiredChecks: Schema.Array(Check),
+  risk: Markdown,
+  rollback: Markdown,
+});
+
+const Status = Schema.Struct({
+  ...reportFields,
+  type: Schema.Literal("status"),
+  changeClaimIds: Schema.Array(Id),
+  remainingSteps: Schema.Array(Schema.Struct({ step: Markdown, check: Markdown })),
+  waitingOn: Schema.Array(Schema.Struct({ owner: Actor, response: Markdown })),
+  uncertainties: Schema.Array(Schema.Struct({ unknown: Markdown, firstCheck: Markdown })),
+});
+
+const VisualReview = Schema.Struct({
+  ...reportFields,
+  type: Schema.Literal("visual-review"),
+  input: Markdown,
+  browser: Markdown,
+  viewport: Schema.Struct({ width: PositiveInteger, height: PositiveInteger }),
+  beforeEvidenceId: Id,
+  afterEvidenceId: Id,
+  findings: Schema.Array(Schema.Struct({
+    claimId: Id,
+    location: Markdown,
+    textAlternative: Markdown,
+  })),
+  verdict: Schema.Literals(["accept", "request-changes"]),
+});
+
+const Decision = Schema.Struct({
+  schemaVersion: SchemaVersion,
+  type: Schema.Literal("decision"),
+  decisionId: Id,
+  report: Schema.Struct({ reportId: Id, version: PositiveInteger }),
+  question: Markdown,
+  options: Schema.TupleWithRest(Schema.Tuple([Option, Option]), [Option]),
+  recommendation: Recommendation,
+  selectedOptionId: Id,
+  decidedBy: Actor,
+  decidedAt: UtcTimestamp,
+  reason: Schema.optionalKey(Markdown),
+});
+
+type Path = ReadonlyArray<string | number>;
+type Issue = { readonly path: Path; readonly issue: string };
+
+function collectIds(issues: Issue[], ids: Iterable<readonly [string, Path]>): ReadonlySet<string> {
+  const seen = new Set<string>();
+  for (const [id, path] of ids) {
+    if (seen.has(id)) issues.push({ path, issue: `Repeated ID: ${id}` });
+    seen.add(id);
+  }
+  return seen;
+}
+
+function checkReference(
+  issues: Issue[],
+  allowed: ReadonlySet<string>,
+  id: string,
+  path: Path,
+  target: string,
+): void {
+  if (!allowed.has(id)) issues.push({ path, issue: `No ${target} with ID: ${id}` });
+}
+
+function checkReferences(
+  issues: Issue[],
+  allowed: ReadonlySet<string>,
+  ids: readonly string[],
+  path: Path,
+  target: string,
+): void {
+  collectIds(issues, ids.map((id, i) => [id, [...path, i]]));
+  ids.forEach((id, i) => checkReference(issues, allowed, id, [...path, i], target));
+}
+
+function checkOptions(
+  issues: Issue[],
+  options: ReadonlyArray<{ readonly optionId: string }>,
+  recommendation: typeof Recommendation.Type,
+): ReadonlySet<string> {
+  const optionIds = collectIds(issues, options.map((option, i) => [option.optionId, ["options", i, "optionId"]]));
+  checkReference(issues, optionIds, recommendation.optionId, ["recommendation", "optionId"], "option");
+  return optionIds;
+}
+
+const ReportShape = Schema.Union([Research, Choice, Review, Status, VisualReview]);
+
+export const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
+  const issues: Issue[] = [];
+  const claimIds = collectIds(issues, report.claims.map((claim, i) => [claim.claimId, ["claims", i, "claimId"]]));
+  const evidenceIds = collectIds(
+    issues,
+    report.evidence.map((record, i) => [record.evidenceId, ["evidence", i, "evidenceId"]]),
+  );
+  report.claims.forEach((claim, i) => {
+    checkReferences(issues, evidenceIds, claim.evidenceIds, ["claims", i, "evidenceIds"], "evidence record");
+  });
+
+  switch (report.type) {
+    case "research":
+      checkReferences(issues, claimIds, report.findingClaimIds, ["findingClaimIds"], "claim");
+      checkReferences(issues, claimIds, report.negativeResultClaimIds, ["negativeResultClaimIds"], "claim");
+      break;
+    case "option-choice": {
+      checkOptions(issues, report.options, report.recommendation);
+      const criteria = collectIds(
+        issues,
+        report.criteria.map((criterion, i) => [criterion.criterionId, ["criteria", i, "criterionId"]]),
+      );
+      report.options.forEach((option, i) => {
+        const path = ["options", i, "assessments"];
+        const assessed = collectIds(
+          issues,
+          option.assessments.map(({ criterionId }, j) => [criterionId, [...path, j, "criterionId"]]),
+        );
+        option.assessments.forEach(({ criterionId }, j) => {
+          checkReference(issues, criteria, criterionId, [...path, j, "criterionId"], "criterion");
+        });
+        for (const criterion of criteria) {
+          if (!assessed.has(criterion)) issues.push({ path, issue: `Missing assessment for criterion: ${criterion}` });
+        }
+      });
+      break;
+    }
+    case "review":
+      report.requiredChecks.forEach((check, i) => {
+        if (check.status !== "not-run") {
+          checkReference(issues, evidenceIds, check.evidenceId, ["requiredChecks", i, "evidenceId"], "evidence record");
+        }
+      });
+      break;
+    case "status":
+      checkReferences(issues, claimIds, report.changeClaimIds, ["changeClaimIds"], "claim");
+      break;
+    case "visual-review":
+      checkReference(issues, evidenceIds, report.beforeEvidenceId, ["beforeEvidenceId"], "evidence record");
+      checkReference(issues, evidenceIds, report.afterEvidenceId, ["afterEvidenceId"], "evidence record");
+      if (report.beforeEvidenceId === report.afterEvidenceId) {
+        issues.push({ path: ["afterEvidenceId"], issue: "Before and after must use different evidence records" });
+      }
+      report.findings.forEach((finding, i) => {
+        checkReference(issues, claimIds, finding.claimId, ["findings", i, "claimId"], "claim");
+      });
+      break;
+  }
+  return issues;
+}));
+
+export const DecisionSchema = Decision.check(Schema.makeFilter((decision) => {
+  const issues: Issue[] = [];
+  const optionIds = checkOptions(issues, decision.options, decision.recommendation);
+  checkReference(issues, optionIds, decision.selectedOptionId, ["selectedOptionId"], "option");
+  return issues;
+}));
+
+export const DocumentSchema = Schema.Union([ReportSchema, DecisionSchema]);
+export type Report = typeof ReportSchema.Type;
+export type DecisionRecord = typeof DecisionSchema.Type;
+
+const parseOptions = { errors: "all", onExcessProperty: "error" } as const;
+export const decodeDocument = Schema.decodeUnknownEffect(DocumentSchema, parseOptions);
+export const decodeDocumentJson = Schema.decodeUnknownEffect(Schema.fromJsonString(DocumentSchema), parseOptions);

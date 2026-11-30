@@ -1,0 +1,55 @@
+---
+kind: reference
+---
+
+# Version 1 file format
+
+manus accepts UTF-8 JSON reports and decision records with `schemaVersion: 1`.
+The `type` field selects the document shape.
+The schema in [`src/schema.ts`](../src/schema.ts) defines the field names and types.
+
+## Reports
+
+Each report names its subject, author, scope, conclusion, limits, and next-step owner.
+A report's `version` is a positive integer revision of that `reportId`, not the format version.
+Set `nextStepOwner` to `null` if no one has a next step.
+
+| Report type | Content in addition to the common fields |
+| --- | --- |
+| [`research`](../examples/research.json) | Question, method, links to findings and negative results, assumptions, and what was not checked. |
+| [`option-choice`](../examples/option-choice.json) | Question, at least two options, their results and reversibility, the same criteria for each, and a recommendation with its basis. |
+| [`review`](../examples/review.json) | Full Git SHA, change reference, required checks and their results or reasons for not running, risk, and rollback. |
+| [`status`](../examples/status.json) | Links to changes, remaining steps with checks, who needs to respond, and unknowns with the first check for each. |
+| [`visual-review`](../examples/visual-review.json) | Shared input, browser, viewport in CSS pixels, evidence for the before and after versions, findings with locations and text alternatives, and a verdict. |
+
+An option choice includes leaving things as they are when that is an option.
+In a visual review, use separate evidence records for the before and after states.
+
+## Claims and evidence
+
+Claims distinguish observations, inferences, and unknowns.
+A checked claim must link to at least one evidence record in the same report.
+IDs are unique within each collection that defines them.
+The same ID can identify different kinds of records, such as a claim and an evidence record.
+
+Evidence records name the source, exact excerpt, artifact version or SHA, environment, and observation time.
+A run also records its input, command, the source and value of an independent expectation, the observed result, and the path to the output.
+Use a UTC timestamp such as `2026-01-01T09:00:00Z`.
+
+## Decisions
+
+A [decision record](../examples/decision.json) stores one question, the offered options and their results, a recommendation with its basis, and the selected option.
+It records who decided, as a person or agent, and when.
+Its `report` field identifies the exact `reportId` and `version`.
+A decision record does not execute the selected option.
+
+## Text
+
+Text supports paragraphs, line breaks, emphasis, bold, lists, code, and absolute HTTP or HTTPS links.
+Raw HTML, images, and other Markdown constructs are not allowed.
+Use code spans or blocks to quote markup as literal text.
+
+## What validation checks
+
+The CLI checks the shape and links within one file.
+It does not open evidence, check whether a source supports a claim, or confirm that the report named in a decision exists.

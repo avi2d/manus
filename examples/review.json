@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "reportId": "empty-list-review",
+  "version": 1,
+  "type": "review",
+  "subject": "Ревью пустого списка счетов",
+  "author": {
+    "kind": "agent",
+    "name": "Агент проверки"
+  },
+  "scope": "Изменение текста в пустом списке.",
+  "conclusion": "Проверка текста прошла. Проверку с программой чтения с экрана ещё не запускали.",
+  "limits": [
+    "Проверили только пустой список."
+  ],
+  "nextStepOwner": {
+    "kind": "agent",
+    "name": "Агент проверки"
+  },
+  "sha": "0123456789abcdef0123456789abcdef01234567",
+  "change": "`changes/empty-list.diff`",
+  "requiredChecks": [
+    {
+      "name": "Текст в пустом списке",
+      "status": "passed",
+      "evidenceId": "empty-list"
+    },
+    {
+      "name": "Чтение с экрана",
+      "status": "not-run",
+      "reason": "Проверку проведёт агент перед запросом согласования."
+    }
+  ],
+  "risk": "Новый текст может быть недоступен при чтении с экрана.",
+  "rollback": "Отменить коммит с изменением текста.",
+  "claims": [
+    {
+      "claimId": "copy",
+      "kind": "observation",
+      "checkStatus": "checked",
+      "text": "Пустой список показывает текст из макета.",
+      "evidenceIds": [
+        "empty-list"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "evidenceId": "empty-list",
+      "kind": "run",
+      "source": "Снимок текста списка в `empty-list.txt`.",
+      "excerpt": "Счетов пока нет.",
+      "artifactVersion": "0123456789abcdef0123456789abcdef01234567",
+      "environment": "Демо-версия, пустой список.",
+      "observedAt": "2026-01-01T09:00:00Z",
+      "input": "Демо-данные без счетов.",
+      "command": "`bun scripts/capture-empty-list.ts > empty-list.txt`",
+      "expectation": {
+        "source": "Текст пустого списка в утверждённом макете.",
+        "result": "Счетов пока нет."
+      },
+      "observedResult": "Счетов пока нет.",
+      "output": "`empty-list.txt`"
+    }
+  ]
+}
