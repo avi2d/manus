@@ -64,6 +64,16 @@ test("refuses a research finding that links to an unchecked claim instead of acc
   refusal({ ...research, findingClaimIds: ["network-retry"] }, "$.findingClaimIds[0]");
 });
 
+test("refuses an unchecked claim instead of presenting it as a negative result", () => {
+  refusal({ ...research, negativeResultClaimIds: ["network-retry"] }, "$.negativeResultClaimIds[0]");
+});
+
+test("accepts a partially checked negative result with evidence instead of requiring a full check", () => {
+  const document = structuredClone(research);
+  document.claims[1]!.checkStatus = "partially-checked";
+  expect(validateJson(JSON.stringify(document)).code).toBe(0);
+});
+
 test("refuses a checked claim instead of treating its dangling ID as evidence", () => {
   const document = structuredClone(research);
   document.claims[0]!.evidenceIds = ["missing-run"];

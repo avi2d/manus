@@ -222,16 +222,15 @@ export const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
   });
 
   switch (report.type) {
-    case "research":
-      checkReferences(issues, claimIds, report.findingClaimIds, ["findingClaimIds"], "claim");
-      checkReferences(issues, claimIds, report.negativeResultClaimIds, ["negativeResultClaimIds"], "claim");
-      report.findingClaimIds.forEach((id, i) => {
-        const finding = report.claims.find((claim) => claim.claimId === id);
-        if (finding?.checkStatus === "not-checked") {
-          issues.push({ path: ["findingClaimIds", i], issue: `Finding must link to a checked or partially checked claim: ${id}` });
-        }
-      });
+    case "research": {
+      const checkedClaimIds = new Set(
+        report.claims.filter((claim) => claim.checkStatus !== "not-checked").map(({ claimId }) => claimId),
+      );
+      for (const field of ["findingClaimIds", "negativeResultClaimIds"] as const) {
+        checkReferences(issues, checkedClaimIds, report[field], [field], "checked or partially checked claim");
+      }
       break;
+    }
     case "option-choice": {
       checkOptions(issues, report.options, report.recommendation);
       const criteria = collectIds(

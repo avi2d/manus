@@ -16,12 +16,13 @@ Set `nextStepOwner` to `null` if no one has a next step.
 
 | Report type | Content in addition to the common fields |
 | --- | --- |
-| [`research`](../examples/research.json) | Question, method, links to findings and negative results, assumptions, and what was not checked. Each finding links to a checked or partially checked claim. |
+| [`research`](../examples/research.json) | Question, method, links to findings and negative results, assumptions, and what was not checked. |
 | [`option-choice`](../examples/option-choice.json) | Question, at least two options, their results and reversibility, the same criteria for each, and a recommendation with its basis. |
 | [`review`](../examples/review.json) | Full Git SHA, change reference, required checks and their results or reasons for not running, risk, and rollback. |
 | [`status`](../examples/status.json) | Links to changes, remaining steps with checks, who needs to respond, and unknowns with the first check for each. |
 | [`visual-review`](../examples/visual-review.json) | Shared input, browser, viewport in CSS pixels, evidence for the before and after versions, findings with locations and text alternatives, and a verdict. |
 
+In research, each finding and negative result links to a checked or partially checked claim.
 An option choice includes leaving things as they are when that is an option.
 In a visual review, use separate evidence records for the before and after states.
 
