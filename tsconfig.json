@@ -44,7 +44,8 @@
               "**/*.test.ts",
               "**/*.test.tsx",
               "node_modules/**/*",
-              "repos/*"
+              "repos/*",
+              "dist/**/*"
             ],
             "options": {
               "diagnosticSeverity": {

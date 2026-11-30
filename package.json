@@ -7,6 +7,7 @@
     "manus": "./src/cli.ts"
   },
   "scripts": {
+    "build": "bun build src/cli.ts --target bun --outfile dist/manus.js && checks-effect-scope",
     "lint": "oxlint && checks-lint",
     "prepare": "checks-vendor --library effect --package effect --repository https://github.com/Effect-TS/effect.git --tag 'effect@{version}' --path packages/effect/package.json",
     "typecheck": "tsc --noEmit && effect-tsgo diagnostics --project tsconfig.json --format text --strict",
@@ -23,6 +24,8 @@
   "devDependencies": {
     "@avi2dg/checks": "0.121.1",
     "@effect/tsgo": "0.45.0",
+    "@hughescr/stryker-bun-runner": "1.6.0",
+    "@stryker-mutator/core": "10.1.1",
     "@types/bun": "1.4.5",
     "oxlint": "1.95.0",
     "typescript": "7.0.2"
