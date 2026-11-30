@@ -53,6 +53,17 @@ test("refuses a checked claim instead of accepting an empty evidence link list",
   refusal(document, "$.claims[0].evidenceIds[0]");
 });
 
+test("refuses a partially checked claim instead of accepting an empty evidence link list", () => {
+  const document = structuredClone(research);
+  document.claims[0]!.checkStatus = "partially-checked";
+  document.claims[0]!.evidenceIds = [];
+  refusal(document, "$.claims[0].evidenceIds[0]");
+});
+
+test("refuses a research finding that links to an unchecked claim instead of accepting a finding without evidence", () => {
+  refusal({ ...research, findingClaimIds: ["network-retry"] }, "$.findingClaimIds[0]");
+});
+
 test("refuses a checked claim instead of treating its dangling ID as evidence", () => {
   const document = structuredClone(research);
   document.claims[0]!.evidenceIds = ["missing-run"];
@@ -96,6 +107,12 @@ test("refuses a choice instead of letting one option omit a comparison criterion
   const document = structuredClone(choice);
   document.options[1]!.assessments.pop();
   refusal(document, "$.options[1].assessments");
+});
+
+test("refuses two visual findings for one claim instead of keeping both locations", () => {
+  const document = structuredClone(visualReview);
+  document.findings[1]!.claimId = document.findings[0]!.claimId;
+  refusal(document, "$.findings[1].claimId");
 });
 
 test("refuses to use one evidence record for both visual states", () => {

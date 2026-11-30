@@ -16,7 +16,7 @@ Set `nextStepOwner` to `null` if no one has a next step.
 
 | Report type | Content in addition to the common fields |
 | --- | --- |
-| [`research`](../examples/research.json) | Question, method, links to findings and negative results, assumptions, and what was not checked. |
+| [`research`](../examples/research.json) | Question, method, links to findings and negative results, assumptions, and what was not checked. Each finding links to a checked or partially checked claim. |
 | [`option-choice`](../examples/option-choice.json) | Question, at least two options, their results and reversibility, the same criteria for each, and a recommendation with its basis. |
 | [`review`](../examples/review.json) | Full Git SHA, change reference, required checks and their results or reasons for not running, risk, and rollback. |
 | [`status`](../examples/status.json) | Links to changes, remaining steps with checks, who needs to respond, and unknowns with the first check for each. |
@@ -28,7 +28,7 @@ In a visual review, use separate evidence records for the before and after state
 ## Claims and evidence
 
 Claims distinguish observations, inferences, and unknowns.
-A checked claim must link to at least one evidence record in the same report.
+A checked or partially checked claim must link to at least one evidence record in the same report.
 IDs are unique within each collection that defines them.
 The same ID can identify different kinds of records, such as a claim and an evidence record.
 
@@ -40,6 +40,8 @@ Use a UTC timestamp such as `2026-01-01T09:00:00Z`.
 
 A [decision record](../examples/decision.json) stores one question, the offered options and their results, a recommendation with its basis, and the selected option.
 It records who decided, as a person or agent, and when.
+The optional `reason` holds the decider's own reason for the choice.
+It is separate from `recommendation.basis`, which holds the basis for the recommendation.
 Its `report` field identifies the exact `reportId` and `version`.
 A decision record does not execute the selected option.
 

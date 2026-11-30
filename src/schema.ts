@@ -62,10 +62,9 @@ const claimFields = {
 const Claim = Schema.Union([
   Schema.Struct({
     ...claimFields,
-    checkStatus: Schema.Literal("checked"),
+    checkStatus: Schema.Literals(["checked", "partially-checked"]),
     evidenceIds: Schema.NonEmptyArray(Id),
   }),
-  Schema.Struct({ ...claimFields, checkStatus: Schema.Literal("partially-checked"), evidenceIds: Schema.Array(Id) }),
   Schema.Struct({ ...claimFields, checkStatus: Schema.Literal("not-checked"), evidenceIds: Schema.Array(Id) }),
 ]);
 
@@ -226,6 +225,12 @@ export const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
     case "research":
       checkReferences(issues, claimIds, report.findingClaimIds, ["findingClaimIds"], "claim");
       checkReferences(issues, claimIds, report.negativeResultClaimIds, ["negativeResultClaimIds"], "claim");
+      report.findingClaimIds.forEach((id, i) => {
+        const finding = report.claims.find((claim) => claim.claimId === id);
+        if (finding?.checkStatus === "not-checked") {
+          issues.push({ path: ["findingClaimIds", i], issue: `Finding must link to a checked or partially checked claim: ${id}` });
+        }
+      });
       break;
     case "option-choice": {
       checkOptions(issues, report.options, report.recommendation);
@@ -264,8 +269,9 @@ export const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
       if (report.beforeEvidenceId === report.afterEvidenceId) {
         issues.push({ path: ["afterEvidenceId"], issue: "Before and after must use different evidence records" });
       }
-      report.findings.forEach((finding, i) => {
-        checkReference(issues, claimIds, finding.claimId, ["findings", i, "claimId"], "claim");
+      collectIds(issues, report.findings.map(({ claimId }, i) => [claimId, ["findings", i, "claimId"]]));
+      report.findings.forEach(({ claimId }, i) => {
+        checkReference(issues, claimIds, claimId, ["findings", i, "claimId"], "claim");
       });
       break;
   }
