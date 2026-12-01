@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "reportId": "csv-export",
+  "version": 1,
+  "type": "research",
+  "subject": "Строки в экспорте заказов",
+  "author": {
+    "kind": "agent",
+    "name": "Агент проверки"
+  },
+  "scope": "CSV из контрольного набора на версии 2.4.1.",
+  "conclusion": "В CSV 18 строк данных на 18 выбранных заказов. Сбой сети не проверяли.",
+  "limits": [
+    "Число строк не подтверждает, что каждый заказ представлен ровно один раз."
+  ],
+  "nextStepOwner": {
+    "kind": "agent",
+    "name": "Агент проверки"
+  },
+  "question": "Совпадает ли число строк CSV с числом выбранных заказов?",
+  "method": "Открыли экспорт и посчитали строки без заголовка. Сверили число с контрольным набором.",
+  "findingClaimIds": [
+    "row-count"
+  ],
+  "negativeResultClaimIds": [
+    "no-missing-rows"
+  ],
+  "assumptions": [
+    "Каждый заказ занимает одну строку."
+  ],
+  "notChecked": [
+    "Повторное скачивание после обрыва сети."
+  ],
+  "claims": [
+    {
+      "claimId": "row-count",
+      "kind": "observation",
+      "checkStatus": "checked",
+      "text": "В CSV 18 строк данных.",
+      "evidenceIds": [
+        "export-run"
+      ]
+    },
+    {
+      "claimId": "no-missing-rows",
+      "kind": "inference",
+      "checkStatus": "checked",
+      "text": "Расхождения в числе строк и заказов нет.",
+      "evidenceIds": [
+        "export-run"
+      ]
+    },
+    {
+      "claimId": "network-retry",
+      "kind": "unknown",
+      "checkStatus": "not-checked",
+      "text": "Неизвестно, скачивается ли файл после обрыва сети.",
+      "evidenceIds": []
+    }
+  ],
+  "evidence": [
+    {
+      "evidenceId": "export-run",
+      "kind": "run",
+      "source": "`orders.csv`, созданный экспортом.",
+      "excerpt": "`18`",
+      "artifactVersion": "2.4.1",
+      "environment": "Демо-установка с контрольным набором.",
+      "observedAt": "2026-01-01T09:00:00Z",
+      "input": "Фильтр выбирает 18 заказов из контрольного набора.",
+      "command": "`awk 'END { print NR - 1 }' orders.csv > row-count.txt`",
+      "expectation": {
+        "source": "В контрольном наборе ровно 18 экспортируемых заказов.",
+        "result": "18 строк данных без заголовка."
+      },
+      "observedResult": "18 строк данных без заголовка.",
+      "output": "`row-count.txt`"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "reportId": "invoice-fixture",
+  "version": 1,
+  "type": "status",
+  "subject": "Контрольный набор счетов",
+  "author": {
+    "kind": "agent",
+    "name": "Агент проверки"
+  },
+  "scope": "Подготовка данных для проверки пустого списка.",
+  "conclusion": "Набор готов. Осталось открыть список на узком экране.",
+  "limits": [
+    "Снимок узкого экрана ещё не сделали."
+  ],
+  "nextStepOwner": {
+    "kind": "agent",
+    "name": "Агент проверки"
+  },
+  "changeClaimIds": [
+    "empty-data"
+  ],
+  "remainingSteps": [
+    {
+      "step": "Открыть пустой список при ширине 320 пикселей CSS.",
+      "check": "Сообщение помещается целиком. Горизонтальной прокрутки нет."
+    }
+  ],
+  "waitingOn": [],
+  "uncertainties": [
+    {
+      "unknown": "Поместится ли текст при масштабировании?",
+      "firstCheck": "Увеличить текст до 200 процентов при ширине 320 пикселей CSS."
+    }
+  ],
+  "claims": [
+    {
+      "claimId": "empty-data",
+      "kind": "observation",
+      "checkStatus": "checked",
+      "text": "В контрольном наборе нет счетов.",
+      "evidenceIds": [
+        "fixture"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "evidenceId": "fixture",
+      "kind": "artifact",
+      "source": "Контрольный файл `invoices.json`.",
+      "excerpt": "`{\"invoices\": []}`",
+      "artifactVersion": "1",
+      "environment": "Демо-данные для списка счетов.",
+      "observedAt": "2026-01-01T09:00:00Z"
+    }
+  ]
+}

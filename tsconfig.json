@@ -1,0 +1,66 @@
+{
+  "extends": "@avi2dg/checks/tsconfig.effect.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "types": ["bun"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnosticSeverity": {
+          "anyUnknownInErrorContext": "error",
+          "unsafeEffectTypeAssertion": "error",
+          "missingEffectError": "error",
+          "unknownInEffectCatch": "error",
+          "globalErrorInEffectCatch": "error",
+          "globalErrorInEffectFailure": "error",
+          "catchUnfailableEffect": "error",
+          "catchAllToMapError": "off",
+          "catchToIgnore": "off",
+          "catchToOrElseSucceed": "off",
+          "missingReturnYieldStar": "error",
+          "floatingEffect": "error",
+          "outdatedApi": "error"
+        },
+        "overrides": [
+          {
+            "include": [
+              "**/*.ts",
+              "**/*.tsx",
+              "**/*.mts",
+              "**/*.cts"
+            ],
+            "exclude": [
+              "tests/**/*",
+              "**/*.test.ts",
+              "**/*.test.tsx",
+              "node_modules/**/*",
+              "repos/*"
+            ],
+            "options": {
+              "diagnosticSeverity": {
+                "nodeBuiltinImport": "error",
+                "extendsNativeError": "error",
+                "processEnv": "error",
+                "processEnvInEffect": "error",
+                "asyncFunction": "error",
+                "newPromise": "error"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "include": ["*.config.ts", "src", "tests"],
+  "exclude": ["node_modules", "repos"]
+}

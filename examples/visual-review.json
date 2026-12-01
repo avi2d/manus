@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "reportId": "invoice-card",
+  "version": 1,
+  "type": "visual-review",
+  "subject": "Перенос названия в карточке счёта",
+  "author": {
+    "kind": "agent",
+    "name": "Агент проверки"
+  },
+  "scope": "Карточка с одним длинным названием при ширине 320 пикселей CSS.",
+  "conclusion": "Название целиком видно в новой версии. Нужны изменения: кнопка выходит за край карточки.",
+  "limits": [
+    "Взаимодействие с кнопкой не проверяли."
+  ],
+  "nextStepOwner": {
+    "kind": "agent",
+    "name": "Агент проверки"
+  },
+  "input": "Один счёт с названием «Возврат предоплаты за комплектующие».",
+  "browser": "Firefox 140",
+  "viewport": {
+    "width": 320,
+    "height": 700
+  },
+  "beforeEvidenceId": "card-before",
+  "afterEvidenceId": "card-after",
+  "findings": [
+    {
+      "claimId": "wrap",
+      "location": "Название в верхней части карточки.",
+      "textAlternative": "До изменения видна первая строка названия. После изменения видны обе строки."
+    },
+    {
+      "claimId": "button",
+      "location": "Кнопка «Открыть» в правом нижнем углу карточки.",
+      "textAlternative": "Правый край кнопки выходит за границу карточки."
+    }
+  ],
+  "verdict": "request-changes",
+  "claims": [
+    {
+      "claimId": "wrap",
+      "kind": "observation",
+      "checkStatus": "checked",
+      "text": "Название теперь видно целиком.",
+      "evidenceIds": [
+        "card-before",
+        "card-after"
+      ]
+    },
+    {
+      "claimId": "button",
+      "kind": "observation",
+      "checkStatus": "checked",
+      "text": "Кнопка выходит за границу карточки.",
+      "evidenceIds": [
+        "card-after"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "evidenceId": "card-before",
+      "kind": "artifact",
+      "source": "Снимок `card-before.png`.",
+      "excerpt": "Видна только первая строка названия.",
+      "artifactVersion": "2.4.1",
+      "environment": "Firefox 140, окно 320 × 700 пикселей CSS.",
+      "observedAt": "2026-01-01T09:00:00Z"
+    },
+    {
+      "evidenceId": "card-after",
+      "kind": "artifact",
+      "source": "Снимок `card-after.png`.",
+      "excerpt": "Название на двух строках. Кнопка справа за границей карточки.",
+      "artifactVersion": "2.4.2",
+      "environment": "Firefox 140, окно 320 × 700 пикселей CSS.",
+      "observedAt": "2026-01-01T09:00:00Z"
+    }
+  ]
+}

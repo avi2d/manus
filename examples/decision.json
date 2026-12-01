@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "type": "decision",
+  "decisionId": "csv-retry-choice",
+  "report": {
+    "reportId": "csv-retry",
+    "version": 1
+  },
+  "question": "Как повторять скачивание CSV после обрыва сети?",
+  "options": [
+    {
+      "optionId": "manual",
+      "label": "Оставить повтор вручную",
+      "result": "Чтобы скачать файл, человек снова открывает экспорт."
+    },
+    {
+      "optionId": "retry",
+      "label": "Добавить кнопку повтора",
+      "result": "Человек повторяет загрузку с тем же фильтром."
+    }
+  ],
+  "recommendation": {
+    "optionId": "retry",
+    "basis": "Повтор в том же окне сохраняет выбранный фильтр."
+  },
+  "selectedOptionId": "retry",
+  "decidedBy": {
+    "kind": "person",
+    "name": "Ответственный за выпуск"
+  },
+  "decidedAt": "2026-01-01T10:00:00Z",
+  "reason": "Кнопку легко убрать в следующем выпуске, если повторы окажутся редкими."
+}
