@@ -234,6 +234,34 @@ test("shows matching evidence results once without opening the technical details
   });
 });
 
+test("shows the option comparison and recommendation before the evidence instead of burying the choice", async () => {
+  await withBoard(examples, async (base) => {
+    const page = await html(base, "/reports/retry-release/1");
+    expect(boardList(page, "details")).toContain("Why this option");
+    expect(boardList(page, "evidence")).toContain("Evidence");
+    expect(page.indexOf('aria-labelledby="details"')).toBeLessThan(page.indexOf('aria-labelledby="evidence"'));
+  });
+});
+
+test("shows one shared reversibility result instead of repeating it under both options", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  const reversibility = "Both choices can be undone before the release.";
+  try {
+    writeFileSync(join(directory, "choice.json"), JSON.stringify({
+      ...choice,
+      options: choice.options.map((option) => ({ ...option, reversibility })),
+    }));
+    await withBoard(directory, async (base) => {
+      const page = await html(base, "/reports/csv-retry/1");
+      const comparison = boardList(page, "details");
+      expect(comparison.split(reversibility)).toHaveLength(2);
+      expect(comparison).toMatch(new RegExp(`<td colSpan="2"[^>]*><div[^>]*><p>${reversibility}`));
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("does not repeat report options or their question when a decision records the same choice", async () => {
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/csv-retry/1");

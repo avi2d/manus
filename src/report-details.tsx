@@ -34,6 +34,8 @@ function ComparisonRow({ label, count, children }: {
 
 function Choice({ report, showQuestion }: { readonly report: OfType<"option-choice">; readonly showQuestion: boolean }) {
   const { options, recommendation } = report;
+  const [firstOption] = options;
+  const sameReversibility = options.every((option) => option.reversibility === firstOption.reversibility);
   const basisClaim = report.claims.find((claim) => claim.text === recommendation.basis);
   const basisStatement = basisClaim ? claimStatement(report, basisClaim) : undefined;
   const cell = "px-2 py-3 align-top";
@@ -53,8 +55,11 @@ function Choice({ report, showQuestion }: { readonly report: OfType<"option-choi
           </tr></thead>
           <ComparisonRow label="Result" count={options.length}>{options.map((option) =>
             <td key={option.optionId} className={cell}><Markdown text={option.result} /></td>)}</ComparisonRow>
-          <ComparisonRow label="Reversibility" count={options.length}>{options.map((option) =>
-            <td key={option.optionId} className={cell}><Markdown text={option.reversibility} /></td>)}</ComparisonRow>
+          <ComparisonRow label="Reversibility" count={options.length}>
+            {sameReversibility
+              ? <td colSpan={options.length} className={cell}><Markdown text={firstOption.reversibility} /></td>
+              : options.map((option) => <td key={option.optionId} className={cell}><Markdown text={option.reversibility} /></td>)}
+          </ComparisonRow>
           {report.criteria.map((criterion) => <ComparisonRow key={criterion.criterionId} count={options.length}
             label={<Markdown text={criterion.label} inline />}>
             {options.map((option) => {
