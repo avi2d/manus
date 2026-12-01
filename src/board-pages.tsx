@@ -130,7 +130,6 @@ function EvidenceRecord({ record }: { readonly record: Report["evidence"][number
   return <RecordCard id={evidenceId(record.evidenceId)}>
     <h3 className="font-semibold"><Markdown text={record.source} inline /></h3>
     <dl className="space-y-3">
-      <TextField label="Source" text={record.source} />
       <TextField label="Excerpt" text={record.excerpt} />
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField label="Version or SHA" text={record.artifactVersion} />

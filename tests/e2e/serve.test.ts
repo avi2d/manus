@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 import choice from "../../examples/option-choice.json";
 import decision from "../../examples/decision.json";
 import research from "../../examples/research.json";
+import review from "../../examples/review.json";
+import status from "../../examples/status.json";
+import visualReview from "../../examples/visual-review.json";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const examples = fileURLToPath(new URL("../../examples/", import.meta.url));
@@ -110,18 +113,22 @@ test("renders each report's required parts instead of showing only a generic sum
   });
 });
 
-test("keeps an old URL and its recorded decision instead of moving approval to a new revision", async () => {
+const reportFixtures = [research, choice, review, status, visualReview];
+
+test.each(reportFixtures)("keeps $type approval on its old URL instead of approving a new revision", async (report) => {
   const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
   try {
-    writeFileSync(join(directory, "first.json"), JSON.stringify(choice));
+    writeFileSync(join(directory, "first.json"), JSON.stringify(report));
     writeFileSync(join(directory, "second.json"), JSON.stringify({
-      ...choice, version: 2, nextStepOwner: { kind: "person", name: "Release owner" },
+      ...report, version: 2, nextStepOwner: { kind: "person", name: "Release owner" },
     }));
-    writeFileSync(join(directory, "decision.json"), JSON.stringify(decision));
+    writeFileSync(join(directory, "decision.json"), JSON.stringify({
+      ...decision, report: { reportId: report.reportId, version: 1 },
+    }));
     await withBoard(directory, async (base) => {
       const index = await html(base, "/");
-      const older = "/reports/csv-retry/1";
-      const newer = "/reports/csv-retry/2";
+      const older = `/reports/${report.reportId}/1`;
+      const newer = `/reports/${report.reportId}/2`;
       expect(boardList(index, "active")).toContain(`href="${newer}"`);
       expect(boardList(index, "inactive")).toContain(`href="${older}"`);
       const first = await html(base, older);
@@ -129,6 +136,71 @@ test("keeps an old URL and its recorded decision instead of moving approval to a
       expect(first).toContain(`href="${newer}"`);
       expect(first).toContain("Recorded decisions");
       expect(await html(base, newer)).not.toContain("Recorded decisions");
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test.each(reportFixtures)("completes decided $type reports instead of still requesting action", async (report) => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    writeFileSync(join(directory, "report.json"), JSON.stringify({
+      ...report, nextStepOwner: { kind: "person", name: "Release owner" },
+    }));
+    writeFileSync(join(directory, "decision.json"), JSON.stringify({
+      ...decision, report: { reportId: report.reportId, version: 1 },
+    }));
+    await withBoard(directory, async (base) => {
+      const path = `/reports/${report.reportId}/1`;
+      const index = await html(base, "/");
+      const inactive = boardList(index, "inactive");
+      expect(boardList(index, "active")).not.toContain(`href="${path}"`);
+      expect(inactive).toContain(`href="${path}"`);
+      expect(inactive).toContain(">Complete</span>");
+      expect(inactive).toContain("Selected: Добавить кнопку повтора");
+      const page = await html(base, path);
+      expect(page).toContain(">Complete</span>");
+      expect(page).toContain("Recorded decisions");
+      expect(page).toContain("Selected option");
+      expect(page).not.toContain("Waiting on a person");
+      expect(page).not.toContain("Needs your decision");
+      const nextStep = page.match(/<aside aria-label="Next step"[\s\S]*?<\/aside>/)?.[0];
+      expect(nextStep).toContain("No next step.");
+      expect(nextStep).not.toContain("Release owner");
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("shows each evidence source once per card instead of duplicating it as a field", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    for (const report of reportFixtures) {
+      writeFileSync(join(directory, `${report.type}.json`), JSON.stringify({
+        ...report,
+        evidence: report.evidence.map((record) => ({
+          ...record, source: `Evidence source ${record.evidenceId}`,
+        })),
+      }));
+    }
+    await withBoard(directory, async (base) => {
+      for (const report of reportFixtures) {
+        const page = await html(base, `/reports/${report.reportId}/1`);
+        const evidence = boardList(page, "evidence");
+        for (const record of report.evidence) {
+          const card = evidence.split(`id="evidence-${record.evidenceId}"`)[1]?.split("</dl>")[0];
+          expect(card).toBeDefined();
+          expect(card?.split(`Evidence source ${record.evidenceId}`)).toHaveLength(2);
+          expect(card).toContain(">Excerpt</dt>");
+          expect(card).toContain(">Environment</dt>");
+          if (record.kind === "run") {
+            expect(card).toContain(">Source of expectation</dt>");
+            expect(card).toContain(">Observed result</dt>");
+          }
+        }
+      }
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });
