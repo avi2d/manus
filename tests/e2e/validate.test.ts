@@ -161,6 +161,15 @@ test("names the allowed types on one line instead of a report union that omits d
   expect(refusal({ ...research, type: "memo" })).toBe(allowedTypes);
 });
 
+test.each(["42", "[]", "null", '"research"'])("names the file root instead of a type field that %s does not have", (json) => {
+  const result = validateJson(json);
+  expect(result.code).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toBe(
+    `$: Expected an object whose type is one of "research", "option-choice", "review", "status", "visual-review", "decision"\n`,
+  );
+});
+
 test("refuses malformed JSON at the file root instead of printing an unhandled exception", () => {
   const result = validateJson("{ invalid");
   expect(result.code).toBe(1);
