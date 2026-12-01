@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import type { Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
 import { Actor, Disclosure, Field, Link, RecordCard, Section, Subsection, TextField } from "./page-ui.tsx";
-import { claimId, EvidenceLink, optionAnchor } from "./report-links.tsx";
+import { claimId, claimStatement, EvidenceLink, optionAnchor, StatementLink } from "./report-links.tsx";
 import { Badge } from "./ui.tsx";
 
 type OfType<T extends Report["type"]> = Extract<Report, { type: T }>;
@@ -35,6 +35,7 @@ function ComparisonRow({ label, count, children }: {
 function Choice({ report, showQuestion }: { readonly report: OfType<"option-choice">; readonly showQuestion: boolean }) {
   const { options, recommendation } = report;
   const basisClaim = report.claims.find((claim) => claim.text === recommendation.basis);
+  const basisStatement = basisClaim ? claimStatement(report, basisClaim) : undefined;
   const cell = "px-2 py-3 align-top";
   const scroll = options.length > 2;
   return <>
@@ -64,7 +65,8 @@ function Choice({ report, showQuestion }: { readonly report: OfType<"option-choi
         </table>
       </div>
       <dl><Field label="Why this option">
-        {basisClaim ? <Link href={`#${claimId(basisClaim.claimId)}`}>See supporting claim</Link> : <Markdown text={recommendation.basis} />}
+        {basisStatement ? <StatementLink report={report} statement={basisStatement} />
+          : basisClaim ? <Link href={`#${claimId(basisClaim.claimId)}`}>See supporting claim</Link> : <Markdown text={recommendation.basis} />}
       </Field></dl>
     </RecordCard>
   </>;

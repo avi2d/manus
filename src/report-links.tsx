@@ -23,6 +23,22 @@ export function evidenceLabel(report: Report, id: string): string {
   return index < 0 ? id : `Evidence ${index + 1}`;
 }
 
+type Claim = Report["claims"][number];
+
+export type Statement = { readonly place: "conclusion" } | { readonly place: "evidence"; readonly evidenceId: string };
+
+export function claimStatement(report: Report, claim: Claim): Statement | undefined {
+  if (claim.text === report.conclusion) return { place: "conclusion" };
+  const stating = claim.evidenceIds.find((id) => report.evidence.some((record) => record.evidenceId === id &&
+    (record.kind === "artifact" ? record.excerpt : record.observedResult) === claim.text));
+  return stating === undefined ? undefined : { place: "evidence", evidenceId: stating };
+}
+
+export function StatementLink({ report, statement }: { readonly report: Report; readonly statement: Statement }): ReactElement {
+  return statement.place === "conclusion" ? <Link href="#conclusion">See conclusion</Link>
+    : <Link href={`#${evidenceId(statement.evidenceId)}`}>{`See ${evidenceLabel(report, statement.evidenceId)}`}</Link>;
+}
+
 export function EvidenceLink({ report, id }: { readonly report: Report; readonly id: string }): ReactElement {
   return <Link href={`#${evidenceId(id)}`}>{evidenceLabel(report, id)}</Link>;
 }

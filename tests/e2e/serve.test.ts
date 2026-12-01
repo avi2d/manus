@@ -59,6 +59,14 @@ function boardList(page: string, id: string): string {
   return section;
 }
 
+function claimCard(page: string, id: string): string {
+  const claims = boardList(page, "claims");
+  const start = claims.indexOf(`id="claim-${id}"`);
+  if (start < 0) throw new Error(`Missing claim: ${id}`);
+  const next = claims.indexOf('id="claim-', start + 1);
+  return claims.slice(start, next < 0 ? undefined : next);
+}
+
 const reportSections = [
   ["/reports/csv-export/1", "Question", "Method", "Findings", "Negative result", "Assumptions",
     "Not tested", "Source of expectation", "18 строк данных без заголовка", 'href="#evidence-export-run"',
@@ -249,6 +257,51 @@ test("keeps each research finding and limit once instead of repeating the same t
     expect(boardList(page, "claims")).toContain('id="claim-row-count"');
     expect(boardList(page, "claims")).toContain('href="#evidence-export-run"');
   });
+});
+
+test("links a claim to the evidence that states it instead of leaving only a generic evidence link", async () => {
+  await withBoard(examples, async (base) => {
+    const rowCount = claimCard(await html(base, "/reports/csv-export/1"), "row-count");
+    expect(rowCount).toContain('<a class="text-link" href="#evidence-export-run">See Evidence 1</a>');
+    expect(rowCount).not.toContain(">Evidence 1</a>");
+    const visual = await html(base, "/reports/invoice-card/1");
+    const button = claimCard(visual, "button");
+    expect(button).toContain('<a class="text-link" href="#evidence-card-after">See After</a>');
+    expect(button).not.toContain(">After</a>");
+    const wrap = claimCard(visual, "wrap");
+    expect(wrap).toContain("После переноса название читается целиком.");
+    expect(wrap).toContain('href="#evidence-card-before">Before</a>');
+    expect(wrap).toContain('href="#evidence-card-after">After</a>');
+  });
+});
+
+test("links the option basis to the evidence that states it instead of to a claim that hides the text", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    writeFileSync(join(directory, "report.json"), JSON.stringify({
+      ...choice,
+      claims: choice.claims.map((claim) => ({ ...claim, kind: "observation", checkStatus: "checked", evidenceIds: ["filter-run"] })),
+      evidence: [{
+        evidenceId: "filter-run",
+        kind: "artifact",
+        source: "Снимок окна экспорта после повтора.",
+        excerpt: choice.recommendation.basis,
+        artifactVersion: "2.4.2",
+        environment: "Демо-установка с контрольным набором.",
+        observedAt: "2026-01-01T09:00:00Z",
+      }],
+    }));
+    await withBoard(directory, async (base) => {
+      const page = await html(base, "/reports/csv-retry/1");
+      const basis = page.match(/>Why this option<\/dt><dd>([\s\S]*?)<\/dd>/)?.[1];
+      expect(basis).toBe('<a class="text-link" href="#evidence-filter-run">See Evidence 1</a>');
+      expect(page).not.toContain("See supporting claim");
+      expect(claimCard(page, "retry-preserves-filter")).toContain('href="#evidence-filter-run">See Evidence 1</a>');
+      expect(page.split(choice.recommendation.basis)).toHaveLength(2);
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("keeps a partial check visible instead of treating every evidence-backed finding as fully checked", async () => {
