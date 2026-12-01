@@ -2,7 +2,7 @@
 
 manus gives coding agents one file format for reports and decisions.
 The validator checks that reports link claims to evidence and that decisions name one report revision.
-This repository contains the schema and a local CLI.
+Open the local board to read reports, follow evidence links, and see recorded decisions.
 
 ## Before you begin
 
@@ -29,6 +29,30 @@ It prints errors to standard error and exits with code 1 if it cannot read or va
 Each error starts with a path such as `$.claims[0].evidenceIds[0]`.
 The root path is `$`.
 
+## Open the local board
+
+Start the board from the repository root:
+
+```sh
+bun src/cli.ts serve
+```
+
+Open the URL the command prints.
+The board groups the examples into active and inactive reports.
+Each report revision has its own URL.
+Recorded decisions appear on the revision they refer to and cannot be changed from the board.
+
+To read your own report and decision files, pass their directory:
+
+```sh
+bun src/cli.ts serve ./reports
+```
+
+The server reads the directory's `.json` files at startup and stops if a file fails validation.
+Restart the server after you change a file.
+The server listens only on IPv4 loopback.
+If the default port is in use, pass `--port 0` to choose a free port.
+
 ## Run the tests
 
 ```sh
@@ -40,7 +64,7 @@ bun run test
 | Path | What it holds |
 | --- | --- |
 | [`src/schema.ts`](src/schema.ts) | Effect schemas and decoders for reports and decision records. |
-| [`examples/`](examples/) | Five Russian reports and a decision record, all with invented data. |
+| [`examples/`](examples/) | Russian examples of all five report types and a decision record, all with invented data. |
 | [`tests/`](tests/) | Tests. |
 
 ## Related topics

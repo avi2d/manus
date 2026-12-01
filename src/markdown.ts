@@ -7,7 +7,7 @@ const allowedNodes = new Set([
   "list", "listItem", "inlineCode", "code", "link",
 ]);
 
-function isWebLink(url: string): boolean {
+export function isWebLink(url: string): boolean {
   return /^https?:\/\//iu.test(url) && URL.canParse(url);
 }
 
