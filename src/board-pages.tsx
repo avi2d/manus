@@ -144,8 +144,23 @@ function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   </aside>;
 }
 
-export function reportPage(entry: BoardEntry): string {
+function ReportSections({ entry, showChoiceQuestion }: {
+  readonly entry: BoardEntry; readonly showChoiceQuestion: boolean;
+}) {
   const { report, decisions, state } = entry;
+  const isChoice = report.type === "option-choice";
+  const details = <ReportDetails report={report} active={state.kind === "active"} showChoiceQuestion={showChoiceQuestion} />;
+  return <>
+    {isChoice ? details : null}
+    <EvidenceSection report={report} />
+    <Decisions decisions={decisions} report={report} />
+    {!isChoice ? details : null}
+    <ClaimSection report={report} />
+  </>;
+}
+
+export function reportPage(entry: BoardEntry): string {
+  const { report, state } = entry;
   const active = state.kind === "active";
   const showSidebar = active && report.type !== "status" && (stepOwner(entry) !== null || activeStep(entry) !== undefined);
   const sameAuthor = showSidebar && report.author.name === stepOwner(entry)?.name && report.author.kind === stepOwner(entry)?.kind;
@@ -168,10 +183,7 @@ export function reportPage(entry: BoardEntry): string {
       <Summary report={report} />
       {showSidebar ? <ReportSidebar entry={entry} /> : null}
       <div className="min-w-0 space-y-6 lg:col-start-1">
-        <EvidenceSection report={report} />
-        <Decisions decisions={decisions} report={report} />
-        <ReportDetails report={report} active={active} showChoiceQuestion={!showSidebar} />
-        <ClaimSection report={report} />
+        <ReportSections entry={entry} showChoiceQuestion={!showSidebar} />
         <Disclosure label="Report details" id="context">
           <dl className="space-y-3">
             <Field label="Author">{sameAuthor ? <Link href="#next-step">Same as next owner</Link> : <Actor value={report.author} />}</Field>
