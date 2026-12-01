@@ -39,7 +39,9 @@ bun src/cli.ts serve
 
 Open the URL the command prints.
 The board lists reports under Active and Inactive.
-A report is inactive when it is superseded by a later revision, has a recorded decision, or has no next step.
+A report is inactive when it is superseded by a later revision or has no next step.
+A recorded decision also makes a revision inactive when the report is an option choice or names a person as its next owner.
+Other reports stay active while they have a next step or remaining work.
 Each report revision has its own URL.
 Recorded decisions appear on the revision they refer to and cannot be changed from the board.
 

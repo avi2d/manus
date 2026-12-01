@@ -42,10 +42,10 @@ function Choice({ report, showQuestion }: { readonly report: OfType<"option-choi
     <RecordCard>
       <div className="overflow-x-auto" role={scroll ? "region" : undefined} aria-label={scroll ? "Option comparison" : undefined}
         tabIndex={scroll ? 0 : undefined}>
-        <table className="w-full table-fixed text-left" style={scroll ? { minWidth: `${options.length * 9}rem` } : undefined}>
+        <table className="w-full table-fixed text-left">
           <thead><tr>
             {options.map((option, index) => <th id={optionAnchor(option.optionId)} key={option.optionId} scope="col" tabIndex={-1}
-              className={`${cell} pt-0 font-semibold`}>
+              className={`${cell} pt-0 font-semibold ${scroll ? "w-36" : ""}`}>
               <p><span className="text-sm text-muted-foreground">{index + 1}. </span><Markdown text={option.label} inline /></p>
               {option.optionId === recommendation.optionId ? <p className="mt-1 text-sm font-medium text-muted-foreground">Recommended</p> : null}
             </th>)}
