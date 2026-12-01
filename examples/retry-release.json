@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "reportId": "retry-release",
+  "version": 1,
+  "type": "option-choice",
+  "subject": "Повторная загрузка в следующем выпуске",
+  "author": { "kind": "agent", "name": "Агент проверки" },
+  "scope": "Выпуск CSV-экспорта 2.4.2.",
+  "conclusion": "Выпуск экспорта не зависит от готовности повтора.",
+  "limits": ["Проверили один обрыв на контрольном наборе из 18 заказов. Загрузки большего размера не проверяли."],
+  "nextStepOwner": { "kind": "person", "name": "Ответственный за выпуск" },
+  "question": "Включить ли повторную загрузку CSV в следующий выпуск?",
+  "criteria": [
+    { "criterionId": "recovery", "label": "Что сможет сделать человек" },
+    { "criterionId": "risk", "label": "Что останется непроверенным" }
+  ],
+  "options": [
+    {
+      "optionId": "enable",
+      "label": "Включить за настройкой",
+      "result": "Предложить повтор тем, кто включает настройку.",
+      "reversibility": "Выключить настройку без нового выпуска.",
+      "assessments": [
+        { "criterionId": "recovery", "result": "Повторить загрузку без переоткрытия экспорта." },
+        { "criterionId": "risk", "result": "Поведение при медленном соединении неизвестно." }
+      ]
+    },
+    {
+      "optionId": "defer",
+      "label": "Оставить загрузку без повтора",
+      "result": "Проверить медленную сеть до выпуска кнопки.",
+      "reversibility": "Включить повтор в следующей версии.",
+      "assessments": [
+        { "criterionId": "recovery", "result": "Открыть экспорт снова при обрыве." },
+        { "criterionId": "risk", "result": "Существующий порядок не меняется." }
+      ]
+    }
+  ],
+  "recommendation": {
+    "optionId": "enable",
+    "basis": "После восстановления связи повторная загрузка завершилась."
+  },
+  "claims": [{
+    "claimId": "recovery",
+    "kind": "observation",
+    "checkStatus": "checked",
+    "text": "После восстановления связи повторная загрузка завершилась.",
+    "evidenceIds": ["retry-log"]
+  }],
+  "evidence": [{
+    "evidenceId": "retry-log",
+    "kind": "artifact",
+    "source": "Журнал загрузки `retry.log`.",
+    "excerpt": "`retry completed: 18 orders`",
+    "artifactVersion": "2.4.2",
+    "environment": "Демо-установка. Соединение восстановили после первого обрыва.",
+    "observedAt": "2026-01-02T09:00:00Z"
+  }]
+}

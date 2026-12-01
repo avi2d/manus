@@ -2,6 +2,7 @@
 import { BunRuntime } from "@effect/platform-bun";
 import { Console, Effect, Result, Schema, SchemaAST, SchemaIssue } from "effect";
 import { decodeDocument } from "./schema.ts";
+import { serve } from "./serve.ts";
 
 class FileReadError extends Schema.TaggedError<FileReadError>()("FileReadError", {
   path: Schema.String,
@@ -59,9 +60,11 @@ function printErrors(issues: Issues) {
 }
 
 const main = Effect.gen(function*() {
-  const [command, path, ...extra] = process.argv.slice(2);
+  const [command, ...args] = process.argv.slice(2);
+  if (command === "serve") return yield* serve(args);
+  const [path, ...extra] = args;
   if (command !== "validate" || !path || extra.length > 0) {
-    yield* Console.error("Usage: manus validate <file>");
+    yield* Console.error("Usage: manus validate <file> | manus serve [dir] [--port <0-65535>]");
     return 2;
   }
 

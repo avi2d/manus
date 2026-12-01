@@ -288,3 +288,4 @@ const DocumentSchema = Schema.Union([ReportSchema, DecisionSchema]);
 
 const parseOptions = { errors: "all", onExcessProperty: "error" } as const;
 export const decodeDocument = Schema.decodeUnknownEffect(DocumentSchema, parseOptions);
+export const decodeDocumentJson = Schema.decodeUnknownEffect(Schema.fromJsonString(DocumentSchema), parseOptions);
