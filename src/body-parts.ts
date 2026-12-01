@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Predicate, Schema, SchemaParser } from "effect";
 import { isWebLink } from "./markdown.ts";
 
 const prose = ["p", "ul", "ol", "pre", "figure", "table", "blockquote"] as const;
@@ -9,8 +9,8 @@ const tags = [
 ] as const;
 const ElementTag = Schema.Literals(tags);
 export const elementTag = Schema.is(ElementTag);
-const isEvidenceLink = (href: string) => /^#evidence-[a-z0-9][a-z0-9._-]*$/iu.test(href);
-const isQuestionLink = (href: string) => /^#question-[a-z0-9][a-z0-9._-]*$/iu.test(href);
+const isEvidenceLink = (href: string) => /^#evidence-[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(href);
+const isQuestionLink = (href: string) => /^#question-[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(href);
 export const isBodyLink = (href: string): boolean =>
   isEvidenceLink(href) || isQuestionLink(href) ||
   (isWebLink(href) && new URL(href).username === "" && new URL(href).password === "");
@@ -28,11 +28,17 @@ type NodeShape = typeof Text.Type | (
 );
 
 const childrenSchema = Schema.Array(Schema.suspend((): Schema.Codec<NodeShape> => Node));
-const Node: Schema.Codec<NodeShape> = Schema.Union([
-  Text,
-  Schema.Struct({ ...Link.fields, children: childrenSchema }),
-  Schema.Struct({ ...Element.fields, children: childrenSchema }),
-]);
+const LinkNode = Schema.Struct({ ...Link.fields, children: childrenSchema });
+const ElementNode = Schema.Struct({ ...Element.fields, children: childrenSchema });
+// Schema.Union reports every member's issues, so one wrong field would also ask for the fields of other part shapes.
+const Node: Schema.Codec<NodeShape> = Schema.declareConstructor<NodeShape>()(
+  [Text, LinkNode, ElementNode],
+  ([text, link, element]) => (input, _ast, options) => {
+    if (Predicate.isObject(input) && Object.hasOwn(input, "text")) return SchemaParser.decodeUnknownEffect(text)(input, options);
+    if (Predicate.isObject(input) && input.tag === "a") return SchemaParser.decodeUnknownEffect(link)(input, options);
+    return SchemaParser.decodeUnknownEffect(element)(input, options);
+  },
+);
 
 export const Body = Schema.Array(Node);
 export type BodyNode = typeof Body.Type[number];
@@ -117,19 +123,20 @@ function partIssue(node: BodyNode, location: Location, records: RecordLinks): st
   if ("tag" in node && node.tag === "a") return linkIssue(node.href, records, location.insideLink);
 }
 
-export function checkBody(body: readonly BodyNode[], records: RecordLinks): BodyIssue | undefined {
-  if (!body.length) return { path: [], fix: "Add a report part, such as <p>." };
-  function visit(nodes: readonly BodyNode[], location: Location): BodyIssue | undefined {
+export function checkBody(body: readonly BodyNode[], records: RecordLinks): readonly BodyIssue[] {
+  if (!body.length) return [{ path: [], fix: "Add a report part, such as <p>." }];
+  const issues: BodyIssue[] = [];
+  function visit(nodes: readonly BodyNode[], location: Location): void {
     for (const [index, node] of nodes.entries()) {
       const path = [...location.path, index];
       const fix = partIssue(node, { ...location, path }, records);
-      if (fix) return { path, fix };
-      if (!("tag" in node)) continue;
-      const issue = visit(node.children, { parent: node.tag, path, insideLink: location.insideLink || node.tag === "a" });
-      if (issue) return issue;
+      if (fix) issues.push({ path, fix });
+      if (!("tag" in node) || path.length > maxBodyDepth) continue;
+      visit(node.children, { parent: node.tag, path, insideLink: location.insideLink || node.tag === "a" });
       const tableFix = node.tag === "table" ? tableIssue(node.children) : undefined;
-      if (tableFix) return { path, fix: tableFix };
+      if (tableFix) issues.push({ path, fix: tableFix });
     }
   }
-  return visit(body, { parent: "body", path: [], insideLink: false });
+  visit(body, { parent: "body", path: [], insideLink: false });
+  return issues;
 }

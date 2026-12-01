@@ -78,6 +78,8 @@ Write the body below that line.
 
 Close each tag except `<br>`, quote links, and write `&lt;` for literal less-than signs.
 The body reads `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, and `&#39;`.
+Write any other character itself: `manus validate` refuses other entities such as `&mdash;`.
+Write `<br>` without a slash.
 Indentation between block-only children does not appear on the page.
 
 ## JSON source

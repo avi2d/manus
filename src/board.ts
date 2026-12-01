@@ -42,10 +42,10 @@ class MissingReportRevision extends Schema.TaggedError<MissingReportRevision>()(
 
 function stateOf(report: Report, latest: number, decisions: readonly Decision[]): BoardEntry["state"] {
   if (latest > report.version) return { kind: "superseded", version: latest };
-  if (report.type === "brief") return { kind: report.nextStep === null ? "complete" : "active" };
-  const waitsForDecision = report.type === "option-choice" || report.nextStepOwner?.kind === "person";
+  const owner = report.type === "brief" ? report.nextStep?.owner ?? null : report.nextStepOwner;
+  const waitsForDecision = report.type === "option-choice" || owner?.kind === "person";
   if (waitsForDecision && decisions.length > 0) return { kind: "complete" };
-  const active = report.nextStepOwner !== null ||
+  const active = owner !== null ||
     (report.type === "status" && (report.remainingSteps.length > 0 || report.waitingOn.length > 0));
   return { kind: active ? "active" : "complete" };
 }

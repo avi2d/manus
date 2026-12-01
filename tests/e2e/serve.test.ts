@@ -53,7 +53,7 @@ async function html(base: URL, path: string): Promise<string> {
   return response.text();
 }
 
-test("renders the same checked body from HTML and rich JSON instead of giving one format a different page", async () => {
+test("renders the same checked body from HTML and rich JSON and completes a decided step instead of still waiting on the person", async () => {
   const htmlDirectory = mkdtempSync(join(tmpdir(), "manus-html-"));
   const jsonDirectory = mkdtempSync(join(tmpdir(), "manus-json-"));
   try {
@@ -79,19 +79,24 @@ test("renders the same checked body from HTML and rich JSON instead of giving on
     const source = `---\n${JSON.stringify(records)}\n---\n<pre><code>&lt;script&gt;Example only&lt;/script&gt;</code></pre>\n`;
     writeFileSync(join(htmlDirectory, "lamp.html"), source);
     writeFileSync(join(jsonDirectory, "lamp.report.json"), JSON.stringify({ records, body }));
+    const route = "/reports/desk-light/1";
+    const openHtml = await withBoard(htmlDirectory, (base) => html(base, route));
+    expect(openHtml).toBe(await withBoard(jsonDirectory, (base) => html(base, route)));
+    expect(openHtml).toContain("Keep the lamp.");
+    expect(openHtml).toContain("Order one spare bulb.");
+    expect(openHtml).toContain("Room owner");
+    expect(openHtml).toContain("&lt;script&gt;Example only&lt;/script&gt;");
+    expect(openHtml).not.toContain("<script");
     const decisionSource = JSON.stringify({ ...decision, report: { reportId: "desk-light", version: 1 } });
     writeFileSync(join(htmlDirectory, "decision.json"), decisionSource);
     writeFileSync(join(jsonDirectory, "decision.json"), decisionSource);
-    const route = "/reports/desk-light/1";
-    const fromHtml = await withBoard(htmlDirectory, (base) => html(base, route));
-    const fromJson = await withBoard(jsonDirectory, (base) => html(base, route));
-    expect(fromHtml).toBe(fromJson);
-    expect(fromHtml).toContain("Keep the lamp.");
-    expect(fromHtml).toContain("Order one spare bulb.");
-    expect(fromHtml).toContain("Room owner");
-    expect(fromHtml).toContain("&lt;script&gt;Example only&lt;/script&gt;");
-    expect(fromHtml).not.toContain("<script");
+    const [fromHtml, index] = await withBoard(htmlDirectory, async (base) => [await html(base, route), await html(base, "/")]);
+    expect(fromHtml).toBe(await withBoard(jsonDirectory, (base) => html(base, route)));
     expect(fromHtml).toContain('id="decisions"');
+    expect(fromHtml).toContain(">Complete</span>");
+    expect(fromHtml).not.toContain("Room owner");
+    expect(boardList(index, "active")).not.toContain(`href="${route}"`);
+    expect(boardList(index, "inactive")).toContain(`href="${route}"`);
   } finally {
     rmSync(htmlDirectory, { recursive: true, force: true });
     rmSync(jsonDirectory, { recursive: true, force: true });

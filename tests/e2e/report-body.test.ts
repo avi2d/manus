@@ -86,6 +86,47 @@ test("refuses a recommendation that names an option the question did not offer",
     .toBe("Line 2: Fix $.questions[0].recommendation.optionId: No option with ID: other\n");
 });
 
+test("reports each forbidden attribute instead of stopping at the first one", () => {
+  expect(validate("html", html('<p onclick="" style="">Keep the lamp.</p>')).stderr).toBe(
+    "Line 4: Remove onclick from <p>; that attribute is not allowed.\n" +
+    "Line 4: Remove style from <p>; that attribute is not allowed.\n",
+  );
+});
+
+test("reports a records problem beside a body problem instead of hiding it until the body passes", () => {
+  expect(validate("html", html("<script></script>", { ...records, nextStep: "soon" })).stderr).toBe(
+    "Line 2: Fix $.nextStep: Expected object | null\n" +
+    "Line 4: Remove <script>; it is not a report part.\n",
+  );
+});
+
+test("refuses an unsupported entity instead of showing its source text on the page", () => {
+  expect(validate("html", html("<p>Light &mdash; 510&#160;lux</p>")).stderr).toBe(
+    "Line 4: Write the character for &mdash; itself, or write &amp; for a literal &.\n" +
+    "Line 4: Write the character for &#160; itself, or write &amp; for a literal &.\n",
+  );
+});
+
+test("keeps a bare ampersand as text instead of refusing it as an entity", () => {
+  expect(validate("html", html("<p>Lamp &amp; desk & chair</p>")).code).toBe(0);
+});
+
+test("refuses an upper-case record link instead of accepting a fragment the page never matches", () => {
+  const evidence = [{
+    evidenceId: "lamp", kind: "artifact", source: "Lamp receipt", excerpt: "One lamp",
+    artifactVersion: "1", environment: "Desk", observedAt: "2026-01-01T09:00:00Z",
+  }];
+  expect(validate("html", html('<p><a href="#EVIDENCE-lamp">Receipt</a></p>', { ...records, evidence })).stderr)
+    .toBe("Line 4: Use an absolute HTTP or HTTPS URL without credentials, or link to a record.\n");
+});
+
+test("names the slash in a self-closing break instead of reporting a malformed attribute", () => {
+  expect(validate("html", html("<p>One<br/>Two<br />Three</p>")).stderr).toBe(
+    "Line 4: Write <br> without a slash.\n" +
+    "Line 4: Write <br> without a slash.\n",
+  );
+});
+
 test("refuses an invalid JSON body link at its line instead of accepting an untyped target", () => {
   const source = JSON.stringify({ records, body: [{
     tag: "p",
@@ -96,10 +137,18 @@ test("refuses an invalid JSON body link at its line instead of accepting an unty
     .toBe(`Line ${line}: Add the question record for #question-missing or fix the link.\n`);
 });
 
-test("refuses JSON body styles instead of ignoring extra properties on parts", () => {
-  const source = JSON.stringify({ records, body: [{ tag: "p", style: "display:none", children: [{ text: "Read me" }] }] }, null, 2);
-  const line = source.split("\n").findIndex((text) => text.includes('"style":'));
-  expect(validate("report.json", source).stderr).toContain(`Line ${line + 1}: Fix $.body[0].style`);
+test("refuses JSON body styles with one fix each instead of advice for every other part shape", () => {
+  const source = JSON.stringify({ records, body: [
+    { tag: "p", style: "display:none", children: [{ text: "Read me" }] },
+    { tag: "p", onclick: "run()", children: [{ text: "Read me" }] },
+  ] }, null, 2);
+  const lines = source.split("\n");
+  const style = lines.findIndex((text) => text.includes('"style":')) + 1;
+  const onclick = lines.findIndex((text) => text.includes('"onclick":')) + 1;
+  expect(validate("report.json", source).stderr).toBe(
+    `Line ${style}: Fix $.body[0].style: Expected no excess property\n` +
+    `Line ${onclick}: Fix $.body[1].onclick: Expected no excess property\n`,
+  );
 });
 
 test("prints the requested playbook instead of the full guide", () => {

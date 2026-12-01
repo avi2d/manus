@@ -199,7 +199,7 @@ function ReportSections({ entry, showChoiceQuestion }: {
 }
 
 function hasSidebar(entry: BoardEntry): boolean {
-  if (entry.report.type === "brief") return entry.state.kind !== "superseded";
+  if (entry.report.type === "brief") return entry.state.kind === "active" || entry.report.nextStep === null;
   return entry.state.kind === "active" && entry.report.type !== "status" &&
     (stepOwner(entry) !== null || activeStep(entry) !== undefined);
 }
