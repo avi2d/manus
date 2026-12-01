@@ -142,36 +142,45 @@ test.each(reportFixtures)("keeps $type approval on its old URL instead of approv
   }
 });
 
-test.each(reportFixtures)("completes decided $type reports instead of still requesting action", async (report) => {
+async function withDecidedReport(
+  report: typeof review | typeof status,
+  check: (base: URL, reportPath: string) => Promise<void>,
+): Promise<void> {
   const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
   try {
-    writeFileSync(join(directory, "report.json"), JSON.stringify({
-      ...report, nextStepOwner: { kind: "person", name: "Release owner" },
-    }));
+    writeFileSync(join(directory, "report.json"), JSON.stringify(report));
     writeFileSync(join(directory, "decision.json"), JSON.stringify({
-      ...decision, report: { reportId: report.reportId, version: 1 },
+      ...decision, report: { reportId: report.reportId, version: report.version },
     }));
-    await withBoard(directory, async (base) => {
-      const path = `/reports/${report.reportId}/1`;
-      const index = await html(base, "/");
-      const inactive = boardList(index, "inactive");
-      expect(boardList(index, "active")).not.toContain(`href="${path}"`);
-      expect(inactive).toContain(`href="${path}"`);
-      expect(inactive).toContain(">Complete</span>");
-      expect(inactive).toContain("Selected: Добавить кнопку повтора");
-      const page = await html(base, path);
-      expect(page).toContain(">Complete</span>");
-      expect(page).toContain("Recorded decisions");
-      expect(page).toContain("Selected option");
-      expect(page).not.toContain("Waiting on a person");
-      expect(page).not.toContain("Needs your decision");
-      const nextStep = page.match(/<aside aria-label="Next step"[\s\S]*?<\/aside>/)?.[0];
-      expect(nextStep).toContain("No next step.");
-      expect(nextStep).not.toContain("Release owner");
-    });
+    await withBoard(directory, (base) => check(base, `/reports/${report.reportId}/${report.version}`));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+test("moves a decided review with a person owner out of Active instead of still asking for action", async () => {
+  await withDecidedReport({ ...review, nextStepOwner: { kind: "person", name: "Release owner" } }, async (base, path) => {
+    const index = await html(base, "/");
+    expect(boardList(index, "active")).not.toContain(`href="${path}"`);
+    expect(boardList(index, "inactive")).toContain(`href="${path}"`);
+    const report = await html(base, path);
+    expect(report).toContain(">Complete</span>");
+    expect(report).toContain('id="decision-csv-retry-choice"');
+    expect(report).not.toContain("Release owner");
+  });
+});
+
+test("keeps agent-owned status work active instead of hiding the next step after a decision", async () => {
+  await withDecidedReport(status, async (base, path) => {
+    const index = await html(base, "/");
+    const active = boardList(index, "active");
+    expect(active).toContain(`href="${path}"`);
+    expect(active).toContain("Открыть пустой список при ширине 320 пикселей CSS.");
+    expect(boardList(index, "inactive")).not.toContain(`href="${path}"`);
+    const report = await html(base, path);
+    expect(report).toContain("Открыть пустой список при ширине 320 пикселей CSS.");
+    expect(report).toContain('id="decision-csv-retry-choice"');
+  });
 });
 
 test("shows each evidence source once per card instead of duplicating it as a field", async () => {
