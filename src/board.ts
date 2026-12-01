@@ -7,6 +7,7 @@ export type Report = Exclude<Document, Decision>;
 
 export type BoardEntry = {
   readonly report: Report;
+  readonly hasOtherRevisions: boolean;
   readonly decisions: readonly Decision[];
   readonly state: { readonly kind: "active" | "complete" } | { readonly kind: "superseded"; readonly version: number };
 };
@@ -58,7 +59,7 @@ const checkDecisionRevisions = Effect.fnUntraced(function*(
 
 export const makeBoard = Effect.fnUntraced(function*(documents: readonly Document[]) {
   const reports = new Map<string, Report>();
-  const latestVersions = new Map<string, number>();
+  const revisions = new Map<string, { latest: number; count: number }>();
   const decisions = new Map<string, Decision[]>();
   const decisionIds = new Set<string>();
   for (const document of documents) {
@@ -77,7 +78,11 @@ export const makeBoard = Effect.fnUntraced(function*(documents: readonly Documen
         return yield* new DuplicateDocument({ message: `Repeated report revision: ${url}` });
       }
       reports.set(url, document);
-      latestVersions.set(document.reportId, Math.max(latestVersions.get(document.reportId) ?? 0, document.version));
+      const group = revisions.get(document.reportId);
+      revisions.set(document.reportId, {
+        latest: Math.max(group?.latest ?? 0, document.version),
+        count: (group?.count ?? 0) + 1,
+      });
     }
   }
 
@@ -85,9 +90,14 @@ export const makeBoard = Effect.fnUntraced(function*(documents: readonly Documen
 
   const board = new Map<string, BoardEntry>();
   for (const [url, report] of reports) {
-    const latest = latestVersions.get(report.reportId) ?? report.version;
+    const group = revisions.get(report.reportId);
     const linked = decisions.get(url) ?? [];
-    board.set(url, { report, decisions: linked, state: stateOf(report, latest, linked) });
+    board.set(url, {
+      report,
+      hasOtherRevisions: (group?.count ?? 0) > 1,
+      decisions: linked,
+      state: stateOf(report, group?.latest ?? report.version, linked),
+    });
   }
   return board;
 });

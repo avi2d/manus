@@ -63,12 +63,23 @@ test("refuses a partially checked claim instead of accepting an empty evidence l
   refusal(document, "$.claims[0].evidenceIds[0]");
 });
 
+const researchWithUncheckedClaim = {
+  ...research,
+  claims: [...research.claims, {
+    claimId: "network-retry",
+    kind: "unknown",
+    checkStatus: "not-checked",
+    text: "Whether the download retries is unknown.",
+    evidenceIds: [],
+  }],
+};
+
 test("refuses a research finding that links to an unchecked claim instead of accepting a finding without evidence", () => {
-  refusal({ ...research, findingClaimIds: ["network-retry"] }, "$.findingClaimIds[0]");
+  refusal({ ...researchWithUncheckedClaim, findingClaimIds: ["network-retry"] }, "$.findingClaimIds[0]");
 });
 
 test("refuses an unchecked claim instead of presenting it as a negative result", () => {
-  refusal({ ...research, negativeResultClaimIds: ["network-retry"] }, "$.negativeResultClaimIds[0]");
+  refusal({ ...researchWithUncheckedClaim, negativeResultClaimIds: ["network-retry"] }, "$.negativeResultClaimIds[0]");
 });
 
 test("accepts a partially checked negative result with evidence instead of requiring a full check", () => {

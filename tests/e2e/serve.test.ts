@@ -81,6 +81,7 @@ test("lists active and complete reports separately instead of treating every exa
     const active = boardList(page, "active");
     const inactive = boardList(page, "inactive");
     expect(page).toContain('<html lang="en">');
+    expect(page).not.toContain("Version 1");
     expect(active).toContain(">Active</h2>");
     expect(inactive).toContain(">Inactive</h2>");
     for (const [path] of reportSections) {
@@ -102,7 +103,8 @@ test("renders each report's required parts instead of showing only a generic sum
   await withBoard(examples, async (base) => {
     for (const [path, ...expected] of reportSections) {
       const page = await html(base, path);
-      for (const text of ["Version 1", "Conclusion", "Report details", ...expected]) {
+      expect(page).not.toContain("Version 1");
+      for (const text of ["Conclusion", "Report details", ...expected]) {
         expect(page).toContain(text);
       }
       expect(page).not.toContain("<form");
@@ -127,12 +129,17 @@ test.each(reportFixtures)("keeps $type approval on its old URL instead of approv
       const older = `/reports/${report.reportId}/1`;
       const newer = `/reports/${report.reportId}/2`;
       expect(boardList(index, "active")).toContain(`href="${newer}"`);
+      expect(boardList(index, "active")).toContain("Version 2");
       expect(boardList(index, "inactive")).toContain(`href="${older}"`);
+      expect(boardList(index, "inactive")).toContain("Version 1");
       const first = await html(base, older);
       expect(first).toContain("Superseded");
+      expect(first).toContain("Version 1");
       expect(first).toContain(`href="${newer}"`);
       expect(first).toContain('id="decisions"');
-      expect(await html(base, newer)).not.toContain('id="decisions"');
+      const second = await html(base, newer);
+      expect(second).toContain("Version 2");
+      expect(second).not.toContain('id="decisions"');
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -225,17 +232,42 @@ test("does not repeat report options or their question when a decision records t
     expect(page.split("Как повторять скачивание CSV после обрыва сети?")).toHaveLength(2);
     expect(page.split("Добавить кнопку повтора")).toHaveLength(2);
     expect(boardList(page, "decisions")).toContain('href="#option-retry"');
+    expect(boardList(page, "claims")).toContain("Inference · Unchecked");
   });
 });
 
 test("keeps each research finding and limit once instead of repeating the same text across sections", async () => {
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/csv-export/1");
-    expect(page.split("В CSV 18 строк данных.")).toHaveLength(2);
+    expect(page.split("18 строк данных без заголовка.")).toHaveLength(2);
+    expect(page.split("Число строк совпало с числом выбранных заказов.")).toHaveLength(2);
+    expect(page.split("Повторное скачивание после обрыва сети.")).toHaveLength(2);
+    expect(page).not.toContain("Сбой сети не проверяли");
+    expect(page).not.toContain('id="claim-network-retry"');
+    expect(boardList(page, "claims")).toContain('href="#conclusion"');
     expect(page.split("Число строк не подтверждает, что каждый заказ представлен ровно один раз.")).toHaveLength(2);
     expect(boardList(page, "claims")).toContain('id="claim-row-count"');
     expect(boardList(page, "claims")).toContain('href="#evidence-export-run"');
   });
+});
+
+test("keeps a partial check visible instead of treating every evidence-backed finding as fully checked", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    writeFileSync(join(directory, "report.json"), JSON.stringify({
+      ...research,
+      claims: research.claims.map((claim) => claim.claimId === "no-missing-rows" ? {
+        ...claim, checkStatus: "partially-checked",
+      } : claim),
+    }));
+    await withBoard(directory, async (base) => {
+      const findings = boardList(await html(base, "/reports/csv-export/1"), "claims");
+      expect(findings).toContain("Negative result · Inference · Partially checked");
+      expect(findings).not.toContain("Observation · Checked");
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("escapes HTML written as literal text instead of turning it into elements", async () => {
@@ -260,6 +292,7 @@ test("uses the assigned owner instead of presenting a research exclusion as the 
     const page = await html(base, "/reports/csv-export/1");
     const nextStep = page.match(/<aside\b[^>]*>[\s\S]*?<\/aside>/)?.[0];
     expect(nextStep).toContain("Агент проверки");
+    expect(page).not.toContain("Next with agent");
     expect(nextStep).not.toContain("Повторное скачивание после обрыва сети.");
   });
 });

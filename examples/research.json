@@ -9,7 +9,7 @@
     "name": "Агент проверки"
   },
   "scope": "CSV из контрольного набора на версии 2.4.1.",
-  "conclusion": "В CSV 18 строк данных на 18 выбранных заказов. Сбой сети не проверяли.",
+  "conclusion": "Число строк совпало с числом выбранных заказов.",
   "limits": [
     "Число строк не подтверждает, что каждый заказ представлен ровно один раз."
   ],
@@ -36,7 +36,7 @@
       "claimId": "row-count",
       "kind": "observation",
       "checkStatus": "checked",
-      "text": "В CSV 18 строк данных.",
+      "text": "18 строк данных без заголовка.",
       "evidenceIds": [
         "export-run"
       ]
@@ -45,17 +45,10 @@
       "claimId": "no-missing-rows",
       "kind": "inference",
       "checkStatus": "checked",
-      "text": "Расхождения в числе строк и заказов нет.",
+      "text": "Число строк совпало с числом выбранных заказов.",
       "evidenceIds": [
         "export-run"
       ]
-    },
-    {
-      "claimId": "network-retry",
-      "kind": "unknown",
-      "checkStatus": "not-checked",
-      "text": "Неизвестно, скачивается ли файл после обрыва сети.",
-      "evidenceIds": []
     }
   ],
   "evidence": [

@@ -22,8 +22,7 @@ function stateLabel(entry: BoardEntry): string {
     case "active": {
       const owner = stepOwner(entry);
       if (owner?.kind === "person") return entry.report.type === "option-choice" ? "Needs your decision" : "Waiting on a person";
-      if (owner?.kind === "agent") return "Next with agent";
-      return "Work remains";
+      return "Active";
     }
   }
 }
@@ -68,6 +67,13 @@ function StatusBadge({ entry }: { readonly entry: BoardEntry }) {
   </Badge>;
 }
 
+function ReportLabel({ entry }: { readonly entry: BoardEntry }) {
+  const { report, hasOtherRevisions } = entry;
+  return <p className="text-sm text-muted-foreground">
+    {reportType(report)}{hasOtherRevisions ? ` · Version ${report.version}` : null}
+  </p>;
+}
+
 function BoardList({ id, title, entries, empty }: {
   readonly id: string; readonly title: string; readonly entries: readonly BoardEntry[]; readonly empty: string;
 }) {
@@ -83,7 +89,7 @@ function BoardList({ id, title, entries, empty }: {
           const href = reportUrl(report);
           return <li key={href} className="grid gap-x-5 gap-y-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] sm:px-5">
             <div className="min-w-0 space-y-1">
-              <p className="text-sm text-muted-foreground">{reportType(report)} · Version {report.version}</p>
+              <ReportLabel entry={entry} />
               <h3 className="font-semibold"><Link href={href}><Markdown text={report.subject} inline /></Link></h3>
             </div>
             <div className="min-w-0 space-y-1.5">
@@ -128,7 +134,7 @@ function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   const { report } = entry;
   const owner = stepOwner(entry);
   const step = activeStep(entry);
-  const heading = report.type === "option-choice" ? "Question" : "Next owner";
+  const heading = report.type === "option-choice" ? "Question" : owner?.kind === "person" ? "Waiting on" : "Next owner";
   return <aside aria-labelledby="next-step-label" className="min-w-0 self-start lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
     <RecordCard id="next-step">
       <h2 id="next-step-label" className={step ? "sr-only" : "text-base font-semibold"}>{heading}</h2>
@@ -146,8 +152,8 @@ export function reportPage(entry: BoardEntry): string {
   return page(markdownTitle(report.subject), <article className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
     <header className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-muted-foreground">{reportType(report)} · Version {report.version}</p>
-        <StatusBadge entry={entry} />
+        <ReportLabel entry={entry} />
+        {!active || (report.type === "option-choice" && waitsForPerson(entry)) ? <StatusBadge entry={entry} /> : null}
         {report.type === "visual-review" ? <Badge variant="outline"
           className={report.verdict === "accept" ? "text-muted-foreground" : "border-amber-500/60 text-foreground"}>
           {report.verdict === "accept" ? "Accepted" : "Changes needed"}

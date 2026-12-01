@@ -18,12 +18,24 @@ function claimRoles(report: Report, id: string): string[] {
   return [];
 }
 
+function claimCheckLabel(claim: Claim): string | undefined {
+  if (claim.checkStatus === "checked" && claim.kind !== "unknown") return;
+  if (claim.checkStatus === "not-checked" && claim.kind === "unknown") return;
+  return checkLabel[claim.checkStatus];
+}
+
+function evidenceStatesClaim(report: Report, claim: Claim): boolean {
+  return report.evidence.some((record) => claim.evidenceIds.includes(record.evidenceId) &&
+    (record.kind === "artifact" ? record.excerpt : record.observedResult) === claim.text);
+}
+
 function ClaimCard({ report, claim }: { readonly report: Report; readonly claim: Claim }) {
-  const label = [...claimRoles(report, claim.claimId), kindLabel[claim.kind], checkLabel[claim.checkStatus]].join(" · ");
+  const label = [...claimRoles(report, claim.claimId), kindLabel[claim.kind], claimCheckLabel(claim)].filter(Boolean).join(" · ");
   const finding = report.type === "visual-review" ? report.findings.find((item) => item.claimId === claim.claimId) : undefined;
   return <RecordCard id={claimId(claim.claimId)}>
     <p className="text-sm text-muted-foreground">{label}</p>
-    {claim.text === report.conclusion ? <Link href="#conclusion">See conclusion</Link> : <Markdown text={claim.text} />}
+    {claim.text === report.conclusion ? <p><Link href="#conclusion">See conclusion</Link></p>
+      : !evidenceStatesClaim(report, claim) ? <Markdown text={claim.text} /> : null}
     {finding ? <dl className="space-y-2">
       <TextField label="Location" text={finding.location} />
       {finding.textAlternative !== claim.text ? <Field label="Text alternative"><Markdown text={finding.textAlternative} /></Field> : null}
