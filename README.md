@@ -48,7 +48,8 @@ To read your own report and decision files, pass their directory:
 bun src/cli.ts serve ./reports
 ```
 
-The server reads the directory's `.json` files at startup and stops if a file fails validation.
+The server reads the directory's `.json` files at startup.
+If a file fails validation or a decision names a missing report revision, the server prints an error and stops.
 Restart the server after you change a file.
 The server listens only on IPv4 loopback.
 If the default port is in use, pass `--port 0` to choose a free port.

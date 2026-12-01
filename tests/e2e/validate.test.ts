@@ -96,17 +96,17 @@ test.each([research, decision])("refuses unknown schema versions instead of read
 
 test("refuses raw HTML in nested evidence instead of checking only top-level fields", () => {
   const document = structuredClone(research);
-  fixtureAt(document.evidence, 0).excerpt = "Строка <!-- скрытый текст -->.";
+  fixtureAt(document.evidence, 0).excerpt = "Line <!-- hidden text -->.";
   expect(refusal(document, "$.evidence[0].excerpt")).toContain("Raw HTML");
 });
 
 test("accepts comparison signs and code spans instead of banning all angle brackets", () => {
-  const document = { ...research, conclusion: "Результат: 2 < 3. Пример кода: `<b>`." };
+  const document = { ...research, conclusion: "Result: 2 < 3. Code example: `<b>`." };
   expect(validateJson(JSON.stringify(document)).code).toBe(0);
 });
 
 test("refuses embedded images and non-web links instead of accepting all Markdown nodes", () => {
-  refusal({ ...research, subject: "![Снимок](card.png)", conclusion: "[Данные](data:text/plain,example)" },
+  refusal({ ...research, subject: "![Screenshot](card.png)", conclusion: "[Data](data:text/plain,example)" },
     "$.subject", "$.conclusion");
 });
 

@@ -1,8 +1,9 @@
 import { BunFileSystem, BunPath } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Path, Result, Schema } from "effect";
 import { makeBoard } from "./board.ts";
-import { boardPage, missingPage, reportPage } from "./board-pages.ts";
+import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
 import { decodeDocumentJson } from "./schema.ts";
+import { buildStyles } from "./styles.ts";
 
 class BoardError extends Schema.TaggedError<BoardError>()("BoardError", { message: Schema.String }) {}
 
@@ -26,7 +27,7 @@ const headers = {
 };
 
 function handler(board: Effect.Success<ReturnType<typeof loadBoard>>, css: string) {
-  const index = boardPage(board.values());
+  const index = `<!doctype html>${boardPage(board.values())}`;
   return (request: Request): Response => {
     const url = new URL(request.url);
     if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost" && !url.hostname.endsWith(".localhost")) {
@@ -45,7 +46,8 @@ function handler(board: Effect.Success<ReturnType<typeof loadBoard>>, css: strin
     if (path === "/board.css") return respond(css, 200, "text/css");
     if (path === "/") return respond(index, 200, "text/html");
     const entry = board.get(path);
-    return entry ? respond(reportPage(entry), 200, "text/html") : respond(missingPage(), 404, "text/html");
+    const body = entry ? reportPage(entry) : missingPage();
+    return respond(`<!doctype html>${body}`, entry ? 200 : 404, "text/html");
   };
 }
 
@@ -78,10 +80,7 @@ export const serve = Effect.fnUntraced(function*(args: readonly string[]) {
   }
   const program = Effect.gen(function*() {
     const board = yield* loadBoard(options.directory);
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const cssPath = yield* path.fromFileUrl(new URL("./board.css", import.meta.url));
-    const css = yield* fs.readFileString(cssPath);
+    const css = yield* buildStyles;
     const server = yield* Effect.acquireRelease(
       Effect.try({
         try: () => Bun.serve({ hostname: "127.0.0.1", port: options.port, fetch: handler(board, css) }),

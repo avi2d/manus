@@ -1,86 +1,79 @@
+@import "tailwindcss" source(none);
+@source "./";
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
 :root {
   color-scheme: light dark;
-  --page: #f5f4ef;
-  --paper: #fffefa;
-  --ink: #202522;
-  --muted: #535c56;
-  --rule: #c8cec6;
-  --accent: #145345;
-  --tint: #e7efe7;
-  --waiting-ink: #713b0a;
-  --waiting-bg: #f8e9c8;
-  font: 100%/1.55 system-ui, sans-serif;
-  background: var(--page);
-  color: var(--ink);
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.46 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --border: oklch(0.922 0 0);
+  --ring: oklch(0.46 0 0);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #171c19;
-    --paper: #212823;
-    --ink: #f0f2ea;
-    --muted: #b5c1b7;
-    --rule: #46564d;
-    --accent: #a6e0c8;
-    --tint: #293b32;
-    --waiting-ink: #ffd299;
-    --waiting-bg: #49341c;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --ring: oklch(0.708 0 0);
   }
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; overflow-wrap: anywhere; }
-a { color: var(--accent); text-underline-offset: .19em; }
-a:focus-visible { outline: .15rem solid var(--accent); outline-offset: .2rem; border-radius: .15rem; }
-:target:not(.skip) { scroll-margin-block: 1rem; }
-.record:target { outline: .15rem solid var(--accent); outline-offset: .2rem; }
-.skip {
-  position: absolute;
-  inset: .5rem auto auto .75rem;
-  padding: .35rem .65rem;
-  background: var(--paper);
-  transform: translateY(-150%);
+@theme inline {
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
 }
-.skip:focus { transform: none; }
 
-.frame { width: min(100% - 2rem, 51rem); margin-inline: auto; }
-.masthead { border-block-end: 1px solid var(--rule); }
-.masthead-inner { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem 1.35rem; padding-block: .7rem; }
-.wordmark { color: var(--accent); font-weight: 800; letter-spacing: -.025em; }
-main { padding-block: clamp(1rem, 3vw, 2rem) 3rem; }
-h1, h2, h3 { line-height: 1.22; margin: 0; }
-h1 { font-size: clamp(1.55rem, 4vw, 2.6rem); letter-spacing: -.035em; }
-h2 { font-size: 1.3rem; }
-h3 { font-size: 1.05rem; }
-p, ul, ol, dl, pre { margin-block: .45rem; }
-main > section { margin-block-start: 1.55rem; }
-.eyebrow { color: var(--muted); margin: 0 0 .4rem; font-size: .9rem; }
-.muted { color: var(--muted); }
-.count { font-size: .85rem; font-weight: 500; color: var(--muted); margin-inline-start: .4rem; }
-.rows, .cards { list-style: none; padding: 0; margin: .6rem 0 0; }
-.rows { border-block-start: 1px solid var(--rule); }
-.rows > li { border-block-end: 1px solid var(--rule); padding: .6rem 0; }
-.rows p { margin: .16rem 0 0; }
-.row-title { font-weight: 650; }
-.row-type { color: var(--muted); font-size: .85rem; }
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground antialiased; overflow-wrap: anywhere; }
+  a:focus-visible { @apply rounded-sm outline-2 outline-offset-4 outline-ring; }
+  :target { scroll-margin-block: 1.25rem; }
+  [data-slot="card"]:target { @apply outline-2 outline-offset-2 outline-ring; }
+}
 
-.summary, .record { background: var(--paper); border: 1px solid var(--rule); border-radius: .55rem; padding: .8rem 1rem; }
-.summary { border-inline-start: .25rem solid var(--accent); }
-.summary h2 { color: var(--accent); font-size: 1rem; }
-.summary .key { border-block-start: 1px solid var(--rule); margin-block-start: .55rem; padding-block-start: .35rem; }
-.summary .key p, .summary .key ul { margin-block: .22rem; }
-.key-label { font-weight: 650; }
-.tag { display: inline-block; padding: .08rem .4rem; border-radius: .25rem; background: var(--tint); color: var(--accent); }
-.tag.waiting { background: var(--waiting-bg); color: var(--waiting-ink); font-weight: 650; }
-.cards > li + li, .record + .record, h2 + .record, .subsection + .subsection { margin-block-start: .65rem; }
-.subsection { margin-block-start: .65rem; }
-.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .65rem; }
-.split > .record { margin: 0; }
-dt { color: var(--muted); font-size: .9rem; font-weight: 650; }
-dd { margin: 0; }
-dd > :first-child { margin-block-start: 0; }
-dd > :last-child { margin-block-end: 0; }
-dl > div + div { margin-block-start: .55rem; }
-code { font-family: ui-monospace, monospace; font-size: .91em; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--tint); border-radius: .25rem; padding: .6rem; }
-ul, ol { padding-inline-start: 1.35em; }
+@layer components {
+  .text-link { @apply underline decoration-current/45 underline-offset-4 hover:decoration-current; }
+  .markdown { @apply space-y-2; }
+  .markdown :is(ul, ol) { @apply ps-5; }
+  .markdown ul { @apply list-disc; }
+  .markdown ol { @apply list-decimal; }
+  .markdown code { @apply rounded-sm bg-muted px-1 text-[0.9em]; }
+  .markdown pre { @apply rounded-md bg-muted p-3 whitespace-pre-wrap; overflow-wrap: anywhere; }
+  .markdown pre code { @apply p-0; }
+}

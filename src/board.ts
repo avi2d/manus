@@ -12,11 +12,11 @@ export type BoardEntry = {
 };
 
 const reportTypes = {
-  research: "Исследование",
-  "option-choice": "Выбор варианта",
-  review: "Ревью изменений",
-  status: "Статус",
-  "visual-review": "Визуальное ревью",
+  research: "Research",
+  "option-choice": "Option choice",
+  review: "Change review",
+  status: "Status",
+  "visual-review": "Visual review",
 } satisfies Record<Report["type"], string>;
 
 export function reportType(report: Report): string {
@@ -31,15 +31,29 @@ class DuplicateDocument extends Schema.TaggedError<DuplicateDocument>()("Duplica
   message: Schema.String,
 }) {}
 
-function isActive(report: Report): boolean {
-  return report.nextStepOwner !== null ||
+class MissingReportRevision extends Schema.TaggedError<MissingReportRevision>()("MissingReportRevision", {
+  message: Schema.String,
+}) {}
+
+function stateOf(report: Report, latest: number, decisions: readonly Decision[]): BoardEntry["state"] {
+  if (latest > report.version) return { kind: "superseded", version: latest };
+  if (report.type === "option-choice" && decisions.length > 0) return { kind: "complete" };
+  const active = report.nextStepOwner !== null ||
     (report.type === "status" && (report.remainingSteps.length > 0 || report.waitingOn.length > 0));
+  return { kind: active ? "active" : "complete" };
 }
 
-function stateOf(report: Report, latest: number): BoardEntry["state"] {
-  if (latest > report.version) return { kind: "superseded", version: latest };
-  return { kind: isActive(report) ? "active" : "complete" };
-}
+const checkDecisionRevisions = Effect.fnUntraced(function*(
+  reports: ReadonlyMap<string, Report>,
+  decisions: ReadonlyMap<string, readonly Decision[]>,
+) {
+  for (const [url, linked] of decisions) {
+    if (reports.has(url)) continue;
+    return yield* new MissingReportRevision({
+      message: `Decision ${linked.map((decision) => decision.decisionId).join(", ")} refers to missing report revision ${url}`,
+    });
+  }
+});
 
 export const makeBoard = Effect.fnUntraced(function*(documents: readonly Document[]) {
   const reports = new Map<string, Report>();
@@ -66,14 +80,13 @@ export const makeBoard = Effect.fnUntraced(function*(documents: readonly Documen
     }
   }
 
+  yield* checkDecisionRevisions(reports, decisions);
+
   const board = new Map<string, BoardEntry>();
   for (const [url, report] of reports) {
     const latest = latestVersions.get(report.reportId) ?? report.version;
-    board.set(url, {
-      report,
-      decisions: decisions.get(url) ?? [],
-      state: stateOf(report, latest),
-    });
+    const linked = decisions.get(url) ?? [];
+    board.set(url, { report, decisions: linked, state: stateOf(report, latest, linked) });
   }
   return board;
 });

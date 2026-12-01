@@ -2,6 +2,7 @@
   "extends": "@avi2dg/checks/tsconfig.effect.json",
   "compilerOptions": {
     "target": "ESNext",
+    "jsx": "react-jsx",
     "lib": ["ESNext"],
     "module": "Preserve",
     "moduleResolution": "Bundler",
