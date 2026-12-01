@@ -38,7 +38,8 @@ bun src/cli.ts serve
 ```
 
 Open the URL the command prints.
-The board groups the examples into active and inactive reports.
+The board lists reports under Active and Inactive.
+A report is inactive when it is superseded by a later revision, has a recorded decision, or has no next step.
 Each report revision has its own URL.
 Recorded decisions appear on the revision they refer to and cannot be changed from the board.
 
@@ -52,7 +53,8 @@ The server reads the directory's `.json` files at startup.
 If a file fails validation or a decision names a missing report revision, the server prints an error and stops.
 Restart the server after you change a file.
 The server listens only on IPv4 loopback.
-If the default port is in use, pass `--port 0` to choose a free port.
+The default port is 3000.
+If it is in use, pass `--port 0` to choose a free port.
 
 ## Run the tests
 
@@ -65,7 +67,8 @@ bun run test
 | Path | What it holds |
 | --- | --- |
 | [`src/schema.ts`](src/schema.ts) | Effect schemas and decoders for reports and decision records. |
-| [`examples/`](examples/) | Russian examples of all five report types and a decision record, all with invented data. |
+| [`src/serve.ts`](src/serve.ts) | The local board server. |
+| [`examples/`](examples/) | Russian examples of all five report types, a second option-choice report, and a decision record, all with invented data. |
 | [`tests/`](tests/) | Tests. |
 
 ## Related topics
