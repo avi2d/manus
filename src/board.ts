@@ -1,9 +1,12 @@
+import type { Brief } from "./brief.ts";
 import type { decodeDocumentJson } from "./schema.ts";
 import { Effect, Schema } from "effect";
 
-type Document = Effect.Success<ReturnType<typeof decodeDocumentJson>>;
-export type Decision = Extract<Document, { type: "decision" }>;
-export type Report = Exclude<Document, Decision>;
+type LegacyDocument = Effect.Success<ReturnType<typeof decodeDocumentJson>>;
+export type Decision = Extract<LegacyDocument, { type: "decision" }>;
+export type LegacyReport = Exclude<LegacyDocument, Decision>;
+export type Report = LegacyReport | Brief;
+type Document = Report | Decision;
 
 export type BoardEntry = {
   readonly report: Report;
@@ -13,6 +16,7 @@ export type BoardEntry = {
 };
 
 const reportTypes = {
+  brief: "Brief",
   research: "Research",
   "option-choice": "Option choice",
   review: "Change review",
@@ -38,6 +42,7 @@ class MissingReportRevision extends Schema.TaggedError<MissingReportRevision>()(
 
 function stateOf(report: Report, latest: number, decisions: readonly Decision[]): BoardEntry["state"] {
   if (latest > report.version) return { kind: "superseded", version: latest };
+  if (report.type === "brief") return { kind: report.nextStep === null ? "complete" : "active" };
   const waitsForDecision = report.type === "option-choice" || report.nextStepOwner?.kind === "person";
   if (waitsForDecision && decisions.length > 0) return { kind: "complete" };
   const active = report.nextStepOwner !== null ||

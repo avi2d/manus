@@ -76,4 +76,17 @@
   .markdown code { @apply rounded-sm bg-muted px-1 text-[0.9em]; }
   .markdown pre { @apply rounded-md bg-muted p-3 whitespace-pre-wrap; overflow-wrap: anywhere; }
   .markdown pre code { @apply p-0; }
+  .report-body { @apply space-y-5; }
+  .report-body section { @apply space-y-2; }
+  .report-body h2 { @apply text-xl font-semibold; }
+  .report-body h3 { @apply text-base font-semibold; }
+  .report-body blockquote { @apply border-s-2 ps-3; }
+  .report-body figure { @apply space-y-2; }
+  .report-body figcaption { @apply text-sm text-muted-foreground; }
+  .report-table { @apply overflow-x-auto overscroll-x-contain rounded-md border; }
+  .report-table:focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+  .report-table table { @apply w-full border-collapse text-left text-sm; }
+  .report-table caption { @apply px-3 py-2 text-left font-semibold; }
+  .report-table :is(th, td) { @apply min-w-24 max-w-72 border-t px-3 py-2 align-top; }
+  .report-table thead { @apply bg-muted; }
 }

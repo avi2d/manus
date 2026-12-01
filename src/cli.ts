@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 import { BunRuntime } from "@effect/platform-bun";
 import { Console, Effect, Result, Schema, SchemaAST, SchemaIssue } from "effect";
+import { briefFormat, decodeBrief } from "./brief.ts";
+import { guide } from "./guide.ts";
 import { decodeDocument } from "./schema.ts";
 import { serve } from "./serve.ts";
 
@@ -62,9 +64,10 @@ function printErrors(issues: Issues) {
 const main = Effect.gen(function*() {
   const [command, ...args] = process.argv.slice(2);
   if (command === "serve") return yield* serve(args);
+  if (command === "guide") return yield* guide(args);
   const [path, ...extra] = args;
   if (command !== "validate" || !path || extra.length > 0) {
-    yield* Console.error("Usage: manus validate <file> | manus serve [dir] [--port <0-65535>]");
+    yield* Console.error("Usage: manus validate <file> | manus serve [dir] [--port <0-65535>] | manus guide [topic]");
     return 2;
   }
 
@@ -75,6 +78,17 @@ const main = Effect.gen(function*() {
   if (Result.isFailure(file)) {
     yield* Console.error(`$: Cannot read ${JSON.stringify(file.failure.path)}`);
     return 1;
+  }
+
+  const format = briefFormat(path);
+  if (format) {
+    const brief = yield* decodeBrief(file.success, format).pipe(Effect.result);
+    if (Result.isFailure(brief)) {
+      yield* Console.error(brief.failure.message);
+      return 1;
+    }
+    yield* Console.log("Valid");
+    return 0;
   }
 
   const json = yield* decodeJson(file.success).pipe(Effect.result);

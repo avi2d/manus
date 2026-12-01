@@ -16,9 +16,15 @@ To install manus, run this command from the repository root:
 bun install --frozen-lockfile
 ```
 
+## Write a report
+
+Run `bun src/cli.ts guide` for the authoring guide.
+Pass a topic such as `bun src/cli.ts guide comparison` to read one playbook.
+The [pilot report body format](docs/report-body.md) describes the experimental HTML and JSON parts.
+
 ## Validate a file
 
-Pass a JSON report or decision file to the validator:
+Pass a report or decision file to the validator:
 
 ```sh
 bun src/cli.ts validate examples/research.json
@@ -28,6 +34,7 @@ The CLI prints `Valid` and exits with code 0 if the file passes.
 It prints errors to standard error and exits with code 1 if it cannot read or validate the file.
 Each error starts with a path such as `$.claims[0].evidenceIds[0]`.
 The root path is `$`.
+Errors in pilot report bodies name a line and a fix.
 
 ## Open the local board
 
@@ -51,7 +58,7 @@ To read your own report and decision files, pass their directory:
 bun src/cli.ts serve ./reports
 ```
 
-The server reads the directory's `.json` files at startup.
+The server reads the directory's `.json`, `.report.json`, and `.html` files at startup.
 If a file fails validation or a decision names a missing report revision, the server prints an error and stops.
 Restart the server after you change a file.
 The server listens only on IPv4 loopback.

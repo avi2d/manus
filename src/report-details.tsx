@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import type { Report } from "./board.ts";
+import type { LegacyReport as Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
 import { Actor, Disclosure, Field, Link, RecordCard, Section, Subsection, TextField } from "./page-ui.tsx";
 import { claimId, claimStatement, EvidenceLink, optionAnchor, StatementLink } from "./report-links.tsx";

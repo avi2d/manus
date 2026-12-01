@@ -32,6 +32,11 @@ const optionFields = {
   result: Markdown,
 };
 const Option = Schema.Struct(optionFields);
+const questionFields = {
+  question: Markdown,
+  options: Schema.TupleWithRest(Schema.Tuple([Option, Option]), [Option]),
+  recommendation: Recommendation,
+};
 
 const evidenceFields = {
   evidenceId: Id,
@@ -68,7 +73,7 @@ const Claim = Schema.Union([
   Schema.Struct({ ...claimFields, checkStatus: Schema.Literal("not-checked"), evidenceIds: Schema.Array(Id) }),
 ]);
 
-const reportFields = {
+const commonReportFields = {
   schemaVersion: SchemaVersion,
   reportId: Id,
   version: PositiveInteger,
@@ -79,8 +84,16 @@ const reportFields = {
   claims: Schema.Array(Claim),
   evidence: Schema.Array(Evidence),
   limits: Schema.Array(Markdown),
-  nextStepOwner: Schema.NullOr(Actor),
 };
+
+const reportFields = { ...commonReportFields, nextStepOwner: Schema.NullOr(Actor) };
+
+const Brief = Schema.Struct({
+  ...commonReportFields,
+  type: Schema.Literal("brief"),
+  nextStep: Schema.NullOr(Schema.Struct({ action: Markdown, owner: Actor })),
+  questions: Schema.Array(Schema.Struct({ questionId: Id, ...questionFields })),
+});
 
 const Research = Schema.Struct({
   ...reportFields,
@@ -156,9 +169,7 @@ const Decision = Schema.Struct({
   type: Schema.Literal("decision"),
   decisionId: Id,
   report: Schema.Struct({ reportId: Id, version: PositiveInteger }),
-  question: Markdown,
-  options: Schema.TupleWithRest(Schema.Tuple([Option, Option]), [Option]),
-  recommendation: Recommendation,
+  ...questionFields,
   selectedOptionId: Id,
   decidedBy: Actor,
   decidedAt: UtcTimestamp,
@@ -208,10 +219,7 @@ function checkOptions(
   return optionIds;
 }
 
-const ReportShape = Schema.Union([Research, Choice, Review, Status, VisualReview]);
-
-const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
-  const issues: Issue[] = [];
+function checkReportLinks(issues: Issue[], report: Pick<typeof Brief.Type, "claims" | "evidence">) {
   const claimIds = collectIds(issues, report.claims.map((claim, i) => [claim.claimId, ["claims", i, "claimId"]]));
   const evidenceIds = collectIds(
     issues,
@@ -220,6 +228,26 @@ const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
   report.claims.forEach((claim, i) => {
     checkReferences(issues, evidenceIds, claim.evidenceIds, ["claims", i, "evidenceIds"], "evidence record");
   });
+  return { claimIds, evidenceIds };
+}
+
+export const BriefRecords = Brief.check(Schema.makeFilter((report) => {
+  const issues: Issue[] = [];
+  checkReportLinks(issues, report);
+  collectIds(issues, report.questions.map(({ questionId }, i) => [questionId, ["questions", i, "questionId"]]));
+  report.questions.forEach((question, i) => {
+    const questionIssues: Issue[] = [];
+    checkOptions(questionIssues, question.options, question.recommendation);
+    issues.push(...questionIssues.map(({ path, issue }) => ({ path: ["questions", i, ...path], issue })));
+  });
+  return issues;
+}));
+
+const ReportShape = Schema.Union([Research, Choice, Review, Status, VisualReview]);
+
+const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
+  const issues: Issue[] = [];
+  const { claimIds, evidenceIds } = checkReportLinks(issues, report);
 
   switch (report.type) {
     case "research": {
@@ -286,6 +314,6 @@ const DecisionSchema = Decision.check(Schema.makeFilter((decision) => {
 
 const DocumentSchema = Schema.Union([ReportSchema, DecisionSchema]);
 
-const parseOptions = { errors: "all", onExcessProperty: "error" } as const;
+export const parseOptions = { errors: "all", onExcessProperty: "error" } as const;
 export const decodeDocument = Schema.decodeUnknownEffect(DocumentSchema, parseOptions);
 export const decodeDocumentJson = Schema.decodeUnknownEffect(Schema.fromJsonString(DocumentSchema), parseOptions);

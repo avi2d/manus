@@ -1,4 +1,5 @@
 import { reportType, reportUrl, type BoardEntry, type Decision, type Report } from "./board.ts";
+import { BriefBody, BriefQuestions } from "./brief-view.tsx";
 import { Markdown, markdownTitle } from "./markdown-view.tsx";
 import { Actor, Disclosure, Empty, Field, Link, RecordCard, TextField, page } from "./page-ui.tsx";
 import { ReportDetails } from "./report-details.tsx";
@@ -7,7 +8,8 @@ import { Decisions } from "./report-decisions.tsx";
 import { EvidenceSection } from "./report-evidence.tsx";
 import { Badge, Card, CardContent, CardHeader } from "./ui.tsx";
 
-function stepOwner({ report }: BoardEntry): Report["nextStepOwner"] {
+function stepOwner({ report }: BoardEntry): Report["author"] | null {
+  if (report.type === "brief") return report.nextStep?.owner ?? null;
   return report.type === "status" ? report.waitingOn[0]?.owner ?? report.nextStepOwner : report.nextStepOwner;
 }
 
@@ -29,6 +31,7 @@ function stateLabel(entry: BoardEntry): string {
 
 function activeStep({ report }: BoardEntry): string | undefined {
   switch (report.type) {
+    case "brief": return report.nextStep?.action;
     case "status": return report.waitingOn[0]?.response ?? report.remainingSteps[0]?.step;
     case "option-choice": return report.question;
     case "research":
@@ -115,30 +118,59 @@ export function boardPage(entries: Iterable<BoardEntry>): string {
   </div>);
 }
 
-function Summary({ report }: { readonly report: Report }) {
+function BriefJumps({ entry }: { readonly entry: BoardEntry }) {
+  const { report, decisions } = entry;
+  if (report.type !== "brief") return null;
+  const links = [
+    ...(report.evidence.length ? [{ href: "#evidence", label: "Evidence" }] : []),
+    ...(report.questions.length ? [{ href: "#questions", label: "Questions" }] : []),
+    ...(decisions.length ? [{ href: "#decisions", label: "Recorded decisions" }] : []),
+  ];
+  if (!links.length) return null;
+  return <nav aria-label="Report sections" className="brief-jumps flex flex-wrap gap-x-4 gap-y-1 text-sm">
+    {links.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
+  </nav>;
+}
+
+function Summary({ entry }: { readonly entry: BoardEntry }) {
+  const { report } = entry;
   return <Card className="min-w-0 gap-3 py-4">
     <CardHeader className="px-4 sm:px-5">
       <h2 id="conclusion" className="sr-only">Conclusion</h2>
       <Markdown text={report.conclusion} />
+      <BriefJumps entry={entry} />
     </CardHeader>
     {report.limits.length ? <CardContent className="space-y-1 px-4 text-sm text-muted-foreground sm:px-5">
-      {report.limits.length === 1 ? <Markdown text={report.limits[0] ?? ""} />
-        : <ul className="list-disc space-y-1 ps-5">
-          {report.limits.map((limit, index) => <li key={index}><Markdown text={limit} /></li>)}
-        </ul>}
+      {report.type === "brief" ? <Disclosure label="Limits"><ReportLimits limits={report.limits} /></Disclosure>
+        : <ReportLimits limits={report.limits} />}
     </CardContent> : null}
   </Card>;
+}
+
+function ReportLimits({ limits }: { readonly limits: Report["limits"] }) {
+  return limits.length === 1 ? <Markdown text={limits[0] ?? ""} />
+    : <ul className="list-disc space-y-1 ps-5">
+      {limits.map((limit, index) => <li key={index}><Markdown text={limit} /></li>)}
+    </ul>;
+}
+
+function sidebarHeading(entry: BoardEntry): string {
+  if (entry.report.type === "brief") return "Next step";
+  if (entry.report.type === "option-choice") return "Question";
+  return stepOwner(entry)?.kind === "person" ? "Waiting on" : "Next owner";
 }
 
 function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   const { report } = entry;
   const owner = stepOwner(entry);
   const step = activeStep(entry);
-  const heading = report.type === "option-choice" ? "Question" : owner?.kind === "person" ? "Waiting on" : "Next owner";
+  const heading = sidebarHeading(entry);
+  const isBrief = report.type === "brief";
   return <aside aria-labelledby="next-step-label" className="min-w-0 self-start lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
     <RecordCard id="next-step">
-      <h2 id="next-step-label" className={step ? "sr-only" : "text-base font-semibold"}>{heading}</h2>
-      {step && step !== report.subject ? <div className="font-medium"><Markdown text={step} /></div> : null}
+      <h2 id="next-step-label" className={step && !isBrief ? "sr-only" : "text-base font-semibold"}>{heading}</h2>
+      {step && (isBrief || step !== report.subject) ? <div className="font-medium"><Markdown text={step} /></div> : null}
+      {isBrief && !step ? <Empty>No next step recorded.</Empty> : null}
       {owner ? <div className={step ? "text-sm text-muted-foreground" : ""}><Markdown text={owner.name} /></div> : null}
     </RecordCard>
   </aside>;
@@ -148,6 +180,13 @@ function ReportSections({ entry, showChoiceQuestion }: {
   readonly entry: BoardEntry; readonly showChoiceQuestion: boolean;
 }) {
   const { report, decisions, state } = entry;
+  if (report.type === "brief") return <>
+    <BriefBody body={report.body} />
+    <BriefQuestions questions={report.questions} />
+    <EvidenceSection report={report} />
+    <Decisions decisions={decisions} report={report} />
+    <ClaimSection report={report} />
+  </>;
   const isChoice = report.type === "option-choice";
   const details = <ReportDetails report={report} active={state.kind === "active"} showChoiceQuestion={showChoiceQuestion} />;
   return <>
@@ -159,11 +198,18 @@ function ReportSections({ entry, showChoiceQuestion }: {
   </>;
 }
 
+function hasSidebar(entry: BoardEntry): boolean {
+  if (entry.report.type === "brief") return entry.state.kind !== "superseded";
+  return entry.state.kind === "active" && entry.report.type !== "status" &&
+    (stepOwner(entry) !== null || activeStep(entry) !== undefined);
+}
+
 export function reportPage(entry: BoardEntry): string {
   const { report, state } = entry;
   const active = state.kind === "active";
-  const showSidebar = active && report.type !== "status" && (stepOwner(entry) !== null || activeStep(entry) !== undefined);
-  const sameAuthor = showSidebar && report.author.name === stepOwner(entry)?.name && report.author.kind === stepOwner(entry)?.kind;
+  const owner = stepOwner(entry);
+  const showSidebar = hasSidebar(entry);
+  const sameAuthor = showSidebar && report.author.name === owner?.name && report.author.kind === owner.kind;
   return page(markdownTitle(report.subject), <article className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
     <header className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -180,7 +226,7 @@ export function reportPage(entry: BoardEntry): string {
     <div className={showSidebar
       ? "grid grid-cols-1 items-start gap-x-4 gap-y-4 sm:gap-y-6 lg:grid-cols-[minmax(0,1fr)_16rem]"
       : "w-full max-w-3xl space-y-6"}>
-      <Summary report={report} />
+      <Summary entry={entry} />
       {showSidebar ? <ReportSidebar entry={entry} /> : null}
       <div className="min-w-0 space-y-6 lg:col-start-1">
         <ReportSections entry={entry} showChoiceQuestion={!showSidebar} />
