@@ -60,19 +60,19 @@ function boardList(page: string, id: string): string {
 }
 
 const reportSections = [
-  ["/reports/csv-export/1", "Question", "Method", "Findings", "Negative results", "Assumptions",
-    "What was not checked", "Source of expectation", "18 строк данных без заголовка", 'href="#evidence-export-run"',
+  ["/reports/csv-export/1", "Question", "Method", "Findings", "Negative result", "Assumptions",
+    "Not tested", "Source of expectation", "18 строк данных без заголовка", 'href="#evidence-export-run"',
     'id="evidence-export-run"'],
   ["/reports/csv-retry/1", "Compare options", "Оставить повтор вручную", "Добавить кнопку повтора",
-    "Reversibility", "Выбранный фильтр", "Изменение интерфейса", "Recommendation", "Recorded decisions",
-    "Decided by", "Selected option", "Кнопку легко убрать в следующем выпуске"],
-  ["/reports/empty-list-review/1", "Commit SHA", "0123456789abcdef0123456789abcdef01234567", "Change",
-    "Required checks", "Passed", "Not run", "перед запросом согласования", "Risk", "Rollback"],
-  ["/reports/invoice-fixture/1", "What changed", 'href="#claim-empty-data"', "Remaining steps", "Check",
-    "Waiting on", "No reply needed.", "Unknowns", "First check"],
-  ["/reports/invoice-card/1", "Shared input", "Firefox 140", "320 × 700 CSS px", ">Before</h3>",
+    "Reversibility", "Выбранный фильтр", "Изменение интерфейса", "Recommended", 'id="decisions"',
+    "Decided by", 'href="#option-retry"', "Кнопку легко убрать в следующем выпуске"],
+  ["/reports/empty-list-review/1", "0123456789abcdef0123456789abcdef01234567", "Change details",
+    "Checks", "Passed", "Not run", "перед запросом согласования", "Risk", "Rollback"],
+  ["/reports/invoice-fixture/1", "Change · Observation", 'id="claim-empty-data"', "Steps", "Check",
+    "Unknowns", "First check"],
+  ["/reports/invoice-card/1", "Test setup", "Firefox 140", "320 × 700 CSS px", ">Before</h3>",
     ">After</h3>", 'href="#evidence-card-before"', 'href="#evidence-card-after"', "Location", "Text alternative",
-    "Verdict", "Changes requested"],
+    "Changes needed"],
 ] as const;
 
 test("lists active and complete reports separately instead of treating every example as active", async () => {
@@ -102,10 +102,7 @@ test("renders each report's required parts instead of showing only a generic sum
   await withBoard(examples, async (base) => {
     for (const [path, ...expected] of reportSections) {
       const page = await html(base, path);
-      for (const text of [
-        "Version 1", "Conclusion", "Key evidence", "Claims", "Evidence",
-        "Limits", "Next step", ...expected,
-      ]) {
+      for (const text of ["Version 1", "Conclusion", "Report details", ...expected]) {
         expect(page).toContain(text);
       }
       expect(page).not.toContain("<form");
@@ -134,8 +131,8 @@ test.each(reportFixtures)("keeps $type approval on its old URL instead of approv
       const first = await html(base, older);
       expect(first).toContain("Superseded");
       expect(first).toContain(`href="${newer}"`);
-      expect(first).toContain("Recorded decisions");
-      expect(await html(base, newer)).not.toContain("Recorded decisions");
+      expect(first).toContain('id="decisions"');
+      expect(await html(base, newer)).not.toContain('id="decisions"');
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -183,7 +180,7 @@ test("keeps agent-owned status work active instead of hiding the next step after
   });
 });
 
-test("shows each evidence source once per card instead of duplicating it as a field", async () => {
+test("shows each evidence source once on the page instead of copying it into links", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
   try {
     for (const report of reportFixtures) {
@@ -197,23 +194,48 @@ test("shows each evidence source once per card instead of duplicating it as a fi
     await withBoard(directory, async (base) => {
       for (const report of reportFixtures) {
         const page = await html(base, `/reports/${report.reportId}/1`);
-        const evidence = boardList(page, "evidence");
         for (const record of report.evidence) {
-          const card = evidence.split(`id="evidence-${record.evidenceId}"`)[1]?.split("</dl>")[0];
-          expect(card).toBeDefined();
-          expect(card?.split(`Evidence source ${record.evidenceId}`)).toHaveLength(2);
-          expect(card).toContain(">Excerpt</dt>");
-          expect(card).toContain(">Environment</dt>");
-          if (record.kind === "run") {
-            expect(card).toContain(">Source of expectation</dt>");
-            expect(card).toContain(">Observed result</dt>");
-          }
+          expect(page).toContain(`id="evidence-${record.evidenceId}"`);
+          expect(page.split(`Evidence source ${record.evidenceId}`)).toHaveLength(2);
         }
       }
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("shows matching evidence results once without opening the technical details", async () => {
+  await withBoard(examples, async (base) => {
+    const page = await html(base, "/reports/empty-list-review/1");
+    const evidence = boardList(page, "evidence");
+    expect(evidence.split("Счетов пока нет.")).toHaveLength(2);
+    expect(evidence).toContain(">Expected and observed</dt>");
+    const details = evidence.match(/<details([^>]*)>([\s\S]*?)<\/details>/);
+    expect(details?.[1]).not.toMatch(/\bopen\b/u);
+    expect(details?.[2]).toContain(">Command</dt>");
+    expect(details?.[2]).toContain("scripts/capture-empty-list.ts");
+    expect(evidence.slice(0, details?.index)).not.toContain(">Command</dt>");
+  });
+});
+
+test("does not repeat report options or their question when a decision records the same choice", async () => {
+  await withBoard(examples, async (base) => {
+    const page = await html(base, "/reports/csv-retry/1");
+    expect(page.split("Как повторять скачивание CSV после обрыва сети?")).toHaveLength(2);
+    expect(page.split("Добавить кнопку повтора")).toHaveLength(2);
+    expect(boardList(page, "decisions")).toContain('href="#option-retry"');
+  });
+});
+
+test("keeps each research finding and limit once instead of repeating the same text across sections", async () => {
+  await withBoard(examples, async (base) => {
+    const page = await html(base, "/reports/csv-export/1");
+    expect(page.split("В CSV 18 строк данных.")).toHaveLength(2);
+    expect(page.split("Число строк не подтверждает, что каждый заказ представлен ровно один раз.")).toHaveLength(2);
+    expect(boardList(page, "claims")).toContain('id="claim-row-count"');
+    expect(boardList(page, "claims")).toContain('href="#evidence-export-run"');
+  });
 });
 
 test("escapes HTML written as literal text instead of turning it into elements", async () => {
@@ -236,7 +258,7 @@ test("escapes HTML written as literal text instead of turning it into elements",
 test("uses the assigned owner instead of presenting a research exclusion as the next step", async () => {
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/csv-export/1");
-    const nextStep = page.split('id="next-step"')[1]?.split('id="details"')[0];
+    const nextStep = page.match(/<aside\b[^>]*>[\s\S]*?<\/aside>/)?.[0];
     expect(nextStep).toContain("Агент проверки");
     expect(nextStep).not.toContain("Повторное скачивание после обрыва сети.");
   });

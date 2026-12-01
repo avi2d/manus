@@ -29,14 +29,13 @@ export function page(title: string, content: ReactNode): string {
         Skip to content
       </a>
       <header className="border-b">
-        <div className={frame + " flex min-h-14 flex-wrap items-center gap-x-5 gap-y-2 py-2"}>
-          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight"><ManusMark />manus</span>
-          <nav aria-label="Main navigation">
-            <a className="rounded-md px-2.5 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground" href="/">Reports</a>
-          </nav>
+        <div className={frame + " flex min-h-12 items-center py-2 sm:min-h-14"}>
+          <a href="/" aria-label="Manus home" className="inline-flex items-center gap-2 text-sm font-semibold">
+            <ManusMark />manus
+          </a>
         </div>
       </header>
-      <main id="main" className={frame + " py-7 sm:py-10"} tabIndex={-1}>{content}</main>
+      <main id="main" className={frame + " py-5 sm:py-10"} tabIndex={-1}>{content}</main>
     </body>
   </html>);
 }
@@ -62,16 +61,25 @@ export function Actor({ value }: { readonly value: Report["author"] }): ReactEle
 
 export function Section({ id, title, children }: { readonly id: string; readonly title: string; readonly children: ReactNode }): ReactElement {
   return <section aria-labelledby={id} className="min-w-0 space-y-3">
-    <h2 id={id} className="text-xl font-semibold tracking-tight">{title}</h2>
+    <h2 id={id} className="text-xl font-semibold">{title}</h2>
     {children}
   </section>;
 }
 
 export function Subsection({ title, children }: { readonly title: string; readonly children: ReactNode }): ReactElement {
   return <div className="space-y-2">
-    <h3 className="font-semibold">{title}</h3>
+    <h3 className="text-base font-semibold">{title}</h3>
     {children}
   </div>;
+}
+
+export function Disclosure({ label, children, id }: {
+  readonly label: string; readonly children: ReactNode; readonly id?: string;
+}): ReactElement {
+  return <details id={id} className="border-t pt-2">
+    <summary className="w-fit cursor-pointer rounded-sm py-1 text-sm font-medium text-muted-foreground">{label}</summary>
+    <div className="mt-2 space-y-3">{children}</div>
+  </details>;
 }
 
 export function Empty({ children }: { readonly children: string }): ReactElement {
