@@ -1,14 +1,48 @@
 #!/usr/bin/env bun
 import { BunRuntime } from "@effect/platform-bun";
-import { Console, Effect, Result, Schema, SchemaIssue } from "effect";
-import { decodeDocumentJson } from "./schema.ts";
+import { Console, Effect, Result, Schema, SchemaAST, SchemaIssue } from "effect";
+import { decodeDocument } from "./schema.ts";
 import { serve } from "./serve.ts";
 
 class FileReadError extends Schema.TaggedError<FileReadError>()("FileReadError", {
   path: Schema.String,
 }) {}
 
+const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
+
+type Issues = ReturnType<typeof formatIssues>["issues"];
+
+// Effect gives a union no issues when none of its members applied to the input.
+function isInapplicable(issue: SchemaIssue.Issue): boolean {
+  return issue instanceof SchemaIssue.AnyOf && issue.issues.length === 0;
+}
+
+function documentTypes(ast: SchemaAST.AST): ReadonlyArray<string> {
+  if (SchemaAST.isUnion(ast)) return ast.types.flatMap(documentTypes);
+  if (!SchemaAST.isObjects(ast)) return [];
+  const type = ast.propertySignatures.find((signature) => signature.name === "type")?.type;
+  return type !== undefined && SchemaAST.isLiteral(type) && typeof type.literal === "string"
+    ? [type.literal]
+    : [];
+}
+
+function isObject(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// Flattening every member would print a root line naming the members the file does not declare.
+function documentErrors(issue: SchemaIssue.Issue, input: unknown): Issues {
+  if (!(issue instanceof SchemaIssue.AnyOf)) return formatIssues(issue).issues;
+  const applied = issue.issues.filter((member) => !isInapplicable(member));
+  if (applied.length === 0) {
+    const types = documentTypes(issue.ast).map((type) => JSON.stringify(type)).join(", ");
+    return isObject(input)
+      ? [{ path: ["type"], message: `Expected one of ${types}` }]
+      : [{ path: [], message: `Expected an object whose type is one of ${types}` }];
+  }
+  return applied.flatMap((member) => formatIssues(member).issues);
+}
 
 function formatPath(parts: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> = []): string {
   let path = "$";
@@ -19,6 +53,10 @@ function formatPath(parts: ReadonlyArray<PropertyKey | { readonly key: PropertyK
     else path += `[${JSON.stringify(String(key))}]`;
   }
   return path;
+}
+
+function printErrors(issues: Issues) {
+  return Effect.forEach(issues, (issue) => Console.error(`${formatPath(issue.path)}: ${issue.message}`));
 }
 
 const main = Effect.gen(function*() {
@@ -39,11 +77,15 @@ const main = Effect.gen(function*() {
     return 1;
   }
 
-  const result = yield* decodeDocumentJson(file.success).pipe(Effect.result);
+  const json = yield* decodeJson(file.success).pipe(Effect.result);
+  if (Result.isFailure(json)) {
+    yield* printErrors(formatIssues(json.failure.issue).issues);
+    return 1;
+  }
+
+  const result = yield* decodeDocument(json.success).pipe(Effect.result);
   if (Result.isFailure(result)) {
-    for (const issue of formatIssues(result.failure.issue).issues) {
-      yield* Console.error(`${formatPath(issue.path)}: ${issue.message}`);
-    }
+    yield* printErrors(documentErrors(result.failure.issue, json.success));
     return 1;
   }
 

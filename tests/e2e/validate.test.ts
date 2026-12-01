@@ -140,6 +140,36 @@ test("refuses a decision without a report revision instead of treating it as app
   refusal({ ...decision, report: { reportId: decision.report.reportId } }, "$.report.version");
 });
 
+test("names only the missing field of a research report instead of listing other document shapes", () => {
+  const { question: _question, ...document } = research;
+  expect(refusal(document)).toBe("$.question: Missing key\n");
+});
+
+test("names only the missing field of a decision instead of printing the report union", () => {
+  const { decidedAt: _decidedAt, ...document } = decision;
+  expect(refusal(document)).toBe("$.decidedAt: Missing key\n");
+});
+
+const allowedTypes = `$.type: Expected one of "research", "option-choice", "review", "status", "visual-review", "decision"\n`;
+
+test("names the allowed types on one line instead of a report union that omits decision when type is missing", () => {
+  const { type: _type, ...document } = research;
+  expect(refusal(document)).toBe(allowedTypes);
+});
+
+test("names the allowed types on one line instead of a report union that omits decision when type is unknown", () => {
+  expect(refusal({ ...research, type: "memo" })).toBe(allowedTypes);
+});
+
+test.each(["42", "[]", "null", '"research"'])("names the file root instead of a type field that %s does not have", (json) => {
+  const result = validateJson(json);
+  expect(result.code).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toBe(
+    `$: Expected an object whose type is one of "research", "option-choice", "review", "status", "visual-review", "decision"\n`,
+  );
+});
+
 test("refuses malformed JSON at the file root instead of printing an unhandled exception", () => {
   const result = validateJson("{ invalid");
   expect(result.code).toBe(1);
