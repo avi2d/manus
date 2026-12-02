@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path, Schema } from "effect";
+import { Console, Effect, FileSystem, Path, Schema } from "effect";
 import type { Mermaid } from "mermaid";
 import mermaidPackage from "mermaid/package.json";
 import type { Report } from "./board.ts";
@@ -16,7 +16,7 @@ export class DiagramRenderError extends Schema.TaggedError<DiagramRenderError>()
 }) {}
 
 // Bump the revision when the converter options, the DOM stand-ins or the cleaning change, so older pictures redraw.
-const rendererVersion = "mermaid " + mermaidPackage.version + ", manus 2";
+const rendererVersion = "mermaid " + mermaidPackage.version + ", manus 3";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -162,7 +162,7 @@ export const ensureDiagrams = Effect.fnUntraced(function*(
     );
   const dropSvg = (name: string) =>
     fs.remove(path.join(directory, name)).pipe(
-      Effect.mapError((cause) => new DiagramStoreError({ message: "Cannot remove " + name + ": " + String(cause) })),
+      Effect.catch((cause) => Console.error("Cannot remove " + name + ": " + String(cause))),
     );
   const drawOne = (diagramId: string, source: string) =>
     renderDiagram(diagramId, source).pipe(

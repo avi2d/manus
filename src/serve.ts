@@ -3,7 +3,7 @@ import { Console, Effect, FileSystem, Path, Result, Schema } from "effect";
 import { makeBoard, reportUrl, type BoardEntry } from "./board.ts";
 import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
 import { briefFormat, decodeBrief } from "./brief.ts";
-import { diagramReportKey, ensureDiagrams, reportDiagrams, type DiagramFile, type EnsuredDiagrams } from "./diagrams.ts";
+import { diagramReportKey, ensureDiagrams, type EnsuredDiagrams } from "./diagrams.ts";
 import type { DiagramAssets } from "./diagram-view.tsx";
 import { decodeDocumentJson } from "./schema.ts";
 import { buildStyles } from "./styles.ts";
@@ -44,7 +44,7 @@ const headers = {
 
 const svgHeaders = {
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src \u0027none\u0027; style-src \u0027unsafe-inline\u0027",
+  "Content-Security-Policy": "default-src \u0027none\u0027; img-src data:; style-src \u0027unsafe-inline\u0027",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 };
@@ -53,10 +53,10 @@ function handler(
   board: ReadonlyMap<string, BoardEntry>,
   css: string,
   pictures: ReadonlyMap<string, string>,
-  assetsFor: (url: string, entry: BoardEntry) => Promise<DiagramAssets | undefined>,
+  assets: ReadonlyMap<string, DiagramAssets>,
 ) {
   const index = "<!doctype html>" + boardPage(board.values());
-  return (request: Request): Response | Promise<Response> => {
+  return (request: Request): Response => {
     const url = new URL(request.url);
     if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost" && !url.hostname.endsWith(".localhost")) {
       return new Response("Not a local host", { status: 403, headers });
@@ -82,7 +82,7 @@ function handler(
     }
     const entry = board.get(path);
     if (!entry) return respond("<!doctype html>" + missingPage(), 404, "text/html");
-    return assetsFor(path, entry).then((assets) => respond("<!doctype html>" + reportPage(entry, assets), 200, "text/html"));
+    return respond("<!doctype html>" + reportPage(entry, assets.get(path)), 200, "text/html");
   };
 }
 
@@ -130,30 +130,20 @@ export const serve = Effect.fnUntraced(function*(args: readonly string[]) {
         drawn.set(url, { images, errors: cached.errors });
       }
     };
-    const draw = (documents: ReadonlyArray<DiagramFile>) =>
-      ensureDiagrams({ directory: options.directory, documents }).pipe(
-        Effect.tap((ensured) => Effect.forEach(ensured.failures, (failure) =>
-          Console.error(failure.file + ": diagram \"" + failure.diagramId + "\" did not render: " + failure.message))),
-        Effect.map(keep),
-        Effect.catchTag("DiagramStoreError", (error) => Console.error(error.message)),
-      );
-    const documentOf = (url: string, entry: BoardEntry): DiagramFile[] => {
+    const documents = [...board].flatMap(([url, entry]) => {
       const file = files.get(url);
       return file === undefined ? [] : [{ file, report: entry.report }];
-    };
-    yield* draw([...board].flatMap(([url, entry]) => documentOf(url, entry)));
-    const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-    const assetsFor = (url: string, entry: BoardEntry) =>
-      Effect.runPromiseWith(context)(Effect.gen(function*() {
-        const known = drawn.get(url);
-        const missing = reportDiagrams(entry.report).some(({ key }) => !known?.images.has(key) && !known?.errors.has(key));
-        if (missing) yield* draw(documentOf(url, entry));
-        return drawn.get(url);
-      }));
+    });
+    yield* ensureDiagrams({ directory: options.directory, documents }).pipe(
+      Effect.tap((ensured) => Effect.forEach(ensured.failures, (failure) =>
+        Console.error(failure.file + ": diagram \"" + failure.diagramId + "\" did not render: " + failure.message))),
+      Effect.map(keep),
+      Effect.catchTag("DiagramStoreError", (error) => Console.error(error.message)),
+    );
     const css = yield* buildStyles;
     const server = yield* Effect.acquireRelease(
       Effect.try({
-        try: () => Bun.serve({ hostname: "127.0.0.1", port: options.port, fetch: handler(board, css, pictures, assetsFor) }),
+        try: () => Bun.serve({ hostname: "127.0.0.1", port: options.port, fetch: handler(board, css, pictures, drawn) }),
         catch: (error) => new BoardError({ message: String(error) }),
       }),
       (running) => Effect.promise(() => running.stop(true)),

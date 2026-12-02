@@ -65,16 +65,18 @@ Inline text fields such as subjects, option labels, and criteria hold only text 
 The board shows each report-level diagram as a titled figure with its description, its source as code, and links to its evidence.
 A diagram inside a report body shows the figure without evidence links.
 Each diagram, at report level or inside a brief body, is drawn to a sanitized SVG file beside the report.
-Drawing happens when `manus render [dir]` runs, when `manus serve` starts, and when the board serves a report page whose pictures it could not draw at startup.
-The board reads report files at startup, so a report saved while it runs appears, with its pictures, after a restart.
+Drawing happens when `manus render [dir]` runs and when `manus serve` starts.
+The board reads report files and pictures at startup, so a report saved while it runs appears, with its pictures, after a restart.
 The file name carries the report file stem, the diagram ID, and a hash of the diagram source and the converter version.
 A brief body diagram takes its ID from its position in the body, such as `body-0.1` for the second part of the first section.
 A new converter version gives each picture a new name, so the next drawing step redraws it.
 Each drawing step removes pictures that the report no longer names and pictures whose report file is gone.
+A picture that cannot be removed is named in an error, and the drawn pictures stay.
 The board draws with a pinned converter on the local machine and uses no network.
 The picture uses the Mermaid hand-drawn look and keeps the diagram meaning unchanged.
 C4 diagrams keep the standard Mermaid look and their strict C4 meaning, because Mermaid draws no hand-drawn C4.
 Active content, remote references, and embedded markup leave the file during cleaning.
+Cleaning keeps the shape geometry, arrowheads, label offsets, and inline PNG images such as the C4 person icon.
 A diagram whose source does not parse keeps its title, description, and source on the page with a named error.
 The failed picture never invalidates the report.
 

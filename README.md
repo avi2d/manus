@@ -77,7 +77,7 @@ The command reads the directory reports, briefs included, and writes one sanitiz
 The file name carries the report file, the diagram ID, and a hash of the diagram source and the converter version.
 A second run reuses pictures whose source and converter did not change, and removes pictures no report names.
 The board runs the same step at startup and serves each picture with its figure.
-When the board serves a report page whose pictures it could not draw at startup, it draws them then.
+Restart the board to show a report saved while it runs.
 A diagram whose source does not parse keeps its title, description, and source on the page with a named error, and the command exits with code 1 after naming the file and diagram.
 
 ## Run the tests

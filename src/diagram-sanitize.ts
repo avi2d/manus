@@ -145,16 +145,16 @@ const keyframeSelector = /^\s*(?:from|to|\d+(?:\.\d+)?%)(?:\s*,\s*(?:from|to|\d+
 
 const dropElements = new Set([
   "script", "iframe", "object", "embed", "link", "meta", "base", "form",
-  "audio", "video", "source", "track", "foreignobject", "image", "use", "cursor",
+  "audio", "video", "source", "track", "foreignobject", "use", "cursor",
   "font", "color-profile", "missing-glyph",
 ]);
 
-const keepElements = new Set([
-  "svg", "g", "defs", "desc", "title", "symbol", "marker", "pattern", "clippath",
-  "mask", "filter", "lineargradient", "radialgradient", "stop", "rect", "circle",
-  "ellipse", "line", "polyline", "polygon", "path", "text", "tspan", "textpath",
-  "a", "style", "switch", "view", "metadata",
-]);
+const keepElements = new Map([
+  "svg", "g", "defs", "desc", "title", "symbol", "marker", "pattern", "clipPath",
+  "mask", "filter", "linearGradient", "radialGradient", "stop", "rect", "circle",
+  "ellipse", "line", "polyline", "polygon", "path", "text", "tspan", "textPath",
+  "image", "a", "style", "switch", "view", "metadata",
+].map((name) => [name.toLowerCase(), name]));
 
 const keepAttributes = new Set([
   "id", "class", "href", "xlink:href", "d", "points", "x", "y", "x1", "y1", "x2", "y2",
@@ -164,7 +164,8 @@ const keepAttributes = new Set([
   "stroke-miterlimit", "stroke-opacity", "fill-opacity", "opacity", "font-family",
   "font-size", "font-weight", "font-style", "text-anchor", "text-decoration", "letter-spacing",
   "word-spacing", "dominant-baseline", "alignment-baseline", "marker-start", "marker-mid",
-  "marker-end", "offset", "stop-color", "stop-opacity", "gradientUnits",
+  "marker-end", "refX", "refY", "markerWidth", "markerHeight", "markerUnits", "orient",
+  "dx", "dy", "fill-rule", "clip-rule", "offset", "stop-color", "stop-opacity", "gradientUnits",
   "spreadMethod", "clip-path", "mask", "filter", "style", "role", "lang",
   "direction", "unicode-bidi", "writing-mode", "glyph-orientation-vertical",
   "glyph-orientation-horizontal", "kerning", "textLength", "lengthAdjust", "pathLength",
@@ -177,6 +178,10 @@ const transformPart = /^([a-zA-Z]+)\(([^)]*)\)$/;
 
 function isLocalRef(value: string): boolean {
   return /^#[^\s"\x27<>\x60]+$/.test(value.trim());
+}
+
+function isInlinePng(value: string): boolean {
+  return /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value.trim());
 }
 
 function isSafeCssValue(value: string): boolean {
@@ -278,9 +283,9 @@ function isSafeTransform(value: string): boolean {
 
 type AttrStep = { readonly attr?: Attr };
 
-function linkStep(name: string, value: string): AttrStep | undefined {
+function linkStep(element: string, name: string, value: string): AttrStep | undefined {
   if (name === "href" || name === "xlink:href") {
-    if (!isLocalRef(value)) return {};
+    if (!(element === "image" ? isInlinePng(value) : isLocalRef(value))) return {};
     return { attr: ["href", value.trim()] };
   }
   if (name === "src" || name === "data" || name === "action" || name === "formaction" || name === "poster") {
@@ -310,11 +315,11 @@ function plainStep(name: string, value: string): AttrStep | undefined {
   return { attr: [name, value] };
 }
 
-function sanitizeAttrs(attrs: readonly Attr[]): Attr[] {
+function sanitizeAttrs(element: string, attrs: readonly Attr[]): Attr[] {
   const kept: Attr[] = [];
   for (const [name, value] of attrs) {
     if (name === "xmlns" || name.toLowerCase().startsWith("on")) continue;
-    const step = linkStep(name, value) ?? specialStep(name, value) ?? plainStep(name, value);
+    const step = linkStep(element, name, value) ?? specialStep(name, value) ?? plainStep(name, value);
     if (step?.attr !== undefined) kept.push(step.attr);
   }
   return kept;
@@ -322,16 +327,18 @@ function sanitizeAttrs(attrs: readonly Attr[]): Attr[] {
 
 function sanitizeNode(node: SvgNode): SvgNode[] {
   if (!("tag" in node)) return [{ text: node.text }];
-  const name = node.tag.includes(":") ? "" : node.tag.toLowerCase();
-  if (name === "" || dropElements.has(name)) return [];
+  const lowered = node.tag.includes(":") ? "" : node.tag.toLowerCase();
+  if (lowered === "" || dropElements.has(lowered)) return [];
   const children = node.children.flatMap(sanitizeNode);
-  if (name === "a") return children;
-  if (!keepElements.has(name)) return children;
+  const name = keepElements.get(lowered);
+  if (name === undefined || name === "a") return children;
   if (name === "style") {
     const sheet = scrubStyleSheet(children.map((child) => ("text" in child ? child.text : "")).join(""));
     return sheet === "" ? [] : [{ tag: name, attrs: [], children: [{ text: sheet }] }];
   }
-  return [{ tag: name, attrs: sanitizeAttrs(node.attrs), children }];
+  const attrs = sanitizeAttrs(name, node.attrs);
+  if (name === "image" && !attrs.some(([attr]) => attr === "href")) return [];
+  return [{ tag: name, attrs, children }];
 }
 
 function serialize(node: SvgNode): string {

@@ -163,6 +163,69 @@ test("drops a remote reference smuggled in through a theme directive instead of 
   expect(visibleText(svg)).toContain("Timer");
 });
 
+type Tag = { readonly name: string; readonly attrs: ReadonlyMap<string, string> };
+
+function tagsNamed(svg: string, name: string): Tag[] {
+  return [...svg.matchAll(new RegExp("<" + name + "\\b([^>]*)>", "g"))].map(([, body = ""]) => ({
+    name,
+    attrs: new Map([...body.matchAll(/([^\s=]+)="([^"]*)"/g)].map(([, key = "", value = ""]) => [key, value])),
+  }));
+}
+
+async function rawMermaid(source: string): Promise<string> {
+  await Effect.runPromise(renderDiagram("warm", source));
+  const mermaid = (await import("mermaid")).default;
+  return (await mermaid.render("raw-" + crypto.randomUUID(), source)).svg;
+}
+
+const geometry = ["refX", "refY", "markerWidth", "markerHeight", "markerUnits", "orient"] as const;
+
+test.each([
+  ["classDiagram", "classDiagram" + newline + " Animal <|-- Dog" + newline + " Car *-- Wheel" + newline + " Pond o-- Duck"],
+  ["flowchart TD", "flowchart TD" + newline + " A[Start] --> B[End]"],
+  ["sequenceDiagram", "sequenceDiagram" + newline + " Alice->>Bob: Hello" + newline + " Bob-->>Alice: Hi"],
+])("keeps the %s marker orientation and size instead of the 3x3 rightward default", async (_kind, source) => {
+  const raw = await rawMermaid(source);
+  const clean = sanitizeSvg(raw);
+  const rawMarkers = tagsNamed(raw, "marker");
+  const cleanMarkers = tagsNamed(clean, "marker");
+  expect(rawMarkers.some(({ attrs }) => attrs.has("orient"))).toBe(true);
+  expect(cleanMarkers).toHaveLength(rawMarkers.length);
+  rawMarkers.forEach((marker, index) => {
+    for (const attr of geometry) expect(cleanMarkers[index]?.attrs.get(attr)).toBe(marker.attrs.get(attr));
+  });
+});
+
+test("keeps the label line offsets instead of moving every label up", async () => {
+  const raw = await rawMermaid(flow);
+  const offsets = (svg: string) => tagsNamed(svg, "tspan").map(({ attrs }) => attrs.get("dy"));
+  expect(offsets(raw).some((dy) => dy !== undefined)).toBe(true);
+  expect(offsets(sanitizeSvg(raw))).toEqual(offsets(raw));
+});
+
+test("keeps the C4 person icon as an inline PNG instead of dropping it", async () => {
+  const raw = await rawMermaid("C4Context" + newline + " Person(user, \"Customer\")");
+  const rawImages = tagsNamed(raw, "image").map(({ attrs }) => attrs.get("href"));
+  expect(rawImages.length).toBeGreaterThan(0);
+  expect(tagsNamed(sanitizeSvg(raw), "image").map(({ attrs }) => attrs.get("href"))).toEqual(rawImages);
+});
+
+test.each([
+  ["remote", "https://evil.example/x.png"],
+  ["protocol-relative", "//evil.example/x.png"],
+  ["SVG data", "data:image/svg+xml;base64,PHN2Zy8+"],
+])("drops an image with a %s source instead of loading it", (_kind, href) => {
+  const svg = sanitizeSvg(`<svg xmlns="http://www.w3.org/2000/svg"><image href="${href}" width="1" height="1"/><rect width="1"/></svg>`);
+  expect(svg).not.toContain("<image");
+  expect(svg).toContain("<rect");
+});
+
+test("writes camelCase SVG element names instead of unknown lowercase ones", () => {
+  const svg = sanitizeSvg(`<svg xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="c"><rect width="1"/></clipPath><linearGradient id="g"><stop offset="0"/></linearGradient></defs></svg>`);
+  expect(svg).toContain("<clipPath id=\"c\">");
+  expect(svg).toContain("<linearGradient id=\"g\">");
+});
+
 test("reports the diagram id when the source does not parse", async () => {
   const failure = await Effect.runPromise(Effect.flip(renderDiagram("broken-flow", broken)));
   expect(failure).toBeInstanceOf(DiagramRenderError);
