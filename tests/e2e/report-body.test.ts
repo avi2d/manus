@@ -151,6 +151,75 @@ test("refuses JSON body styles with one fix each instead of advice for every oth
   );
 });
 
+const diagramAttrs = 'notation="mermaid" title="Timer flow" description="The timer turns off the lamp."';
+const diagramSource = "flowchart LR; Timer -->|turns off| Lamp";
+
+test("accepts a diagram in a section instead of refusing a titled figure", () => {
+  const body = `<section><h2>Timer</h2><diagram ${diagramAttrs}>${diagramSource}</diagram></section>`;
+  expect(validate("html", html(body)).code).toBe(0);
+});
+
+test("accepts a JSON diagram part instead of refusing a titled figure", () => {
+  const source = JSON.stringify({ records, body: [{
+    tag: "section",
+    children: [
+      { tag: "h2", children: [{ text: "Timer" }] },
+      {
+        tag: "diagram",
+        notation: "mermaid",
+        source: diagramSource,
+        title: "Timer flow",
+        description: "The timer turns off the lamp.",
+      },
+    ],
+  }] }, null, 2);
+  expect(validate("report.json", source).code).toBe(0);
+});
+
+test("refuses a diagram without a text description instead of showing a figure no one can check", () => {
+  const body = `<section><h2>Timer</h2><diagram notation="mermaid" title="Timer flow">${diagramSource}</diagram></section>`;
+  expect(validate("html", html(body)).stderr).toBe("Line 4: Add a quoted description to <diagram>.\n");
+});
+
+test("refuses an unknown diagram notation instead of saving source the board cannot draw", () => {
+  const body = `<section><h2>Timer</h2><diagram notation="plantuml" title="Timer flow" ` +
+    `description="The timer turns off the lamp.">${diagramSource}</diagram></section>`;
+  expect(validate("html", html(body)).stderr).toBe("Line 4: Use mermaid as the diagram notation.\n");
+});
+
+test("refuses an oversized diagram source instead of saving text the page cannot show", () => {
+  const body = `<section><h2>Timer</h2><diagram ${diagramAttrs}>${"A-->B\n".repeat(700)}</diagram></section>`;
+  expect(validate("html", html(body)).stderr).toBe("Line 4: Keep diagram source under 4000 characters.\n");
+});
+
+test("refuses a diagram inside a paragraph instead of drawing a figure where only text belongs", () => {
+  const body = `<p><diagram ${diagramAttrs}>${diagramSource}</diagram></p>`;
+  expect(validate("html", html(body)).stderr)
+    .toBe("Line 4: Move <diagram> out of <p> or use an allowed part there.\n");
+});
+
+test("refuses a JSON diagram inside a paragraph instead of drawing a figure where only text belongs", () => {
+  const source = JSON.stringify({ records, body: [{
+    tag: "p",
+    children: [{
+      tag: "diagram",
+      notation: "mermaid",
+      source: diagramSource,
+      title: "Timer flow",
+      description: "The timer turns off the lamp.",
+    }],
+  }] }, null, 2);
+  const line = source.split("\n").findIndex((text) => text.includes('"tag": "diagram"'));
+  expect(validate("report.json", source).stderr)
+    .toBe(`Line ${line}: Move <diagram> out of <p> or use an allowed part there.\n`);
+});
+
+test("refuses a diagram that links to missing evidence instead of keeping a dangling evidence link", () => {
+  const body = `<section><h2>Timer</h2><diagram ${diagramAttrs} evidence="missing-run">${diagramSource}</diagram></section>`;
+  expect(validate("html", html(body)).stderr)
+    .toBe("Line 4: Add the evidence record for missing-run or fix the diagram evidence.\n");
+});
+
 test("prints the requested playbook instead of the full guide", () => {
   const proc = Bun.spawnSync([process.execPath, cli, "guide", "comparison"]);
   const output = proc.stdout.toString();

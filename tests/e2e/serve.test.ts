@@ -418,6 +418,52 @@ test("escapes HTML written as literal text instead of turning it into elements",
   }
 });
 
+test("shows each diagram as a titled figure with its description and source instead of plain code", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    const diagram = {
+      diagramId: "timer-flow",
+      notation: "mermaid",
+      source: "flowchart LR; Timer -->|turns off| Lamp",
+      title: "Timer flow",
+      description: "The timer turns off the lamp.",
+      evidenceIds: [],
+    };
+    writeFileSync(join(directory, "research.json"), JSON.stringify({ ...research, diagrams: [diagram] }));
+    const briefRecords = {
+      schemaVersion: 1,
+      type: "brief",
+      reportId: "desk-light",
+      version: 1,
+      subject: "Desk light",
+      scope: "Window desk",
+      conclusion: "Keep the new lamp.",
+      author: { kind: "agent", name: "Desk agent" },
+      nextStep: null,
+      limits: [],
+      claims: [],
+      evidence: [],
+      questions: [],
+    };
+    const briefBody = "<section><h2>Timer</h2><diagram " +
+      'notation="mermaid" title="Timer flow" description="The timer turns off the lamp.">' +
+      "flowchart LR; Timer -->|turns off| Lamp</diagram></section>";
+    writeFileSync(join(directory, "lamp.html"), `---\n${JSON.stringify(briefRecords)}\n---\n${briefBody}\n`);
+    await withBoard(directory, async (base) => {
+      for (const path of ["/reports/csv-export/1", "/reports/desk-light/1"]) {
+        const page = await html(base, path);
+        expect(page).toContain("<figure");
+        expect(page).toContain("Timer flow");
+        expect(page).toContain("The timer turns off the lamp.");
+        expect(page).toContain("flowchart LR; Timer --&gt;|turns off| Lamp");
+      }
+      expect(await html(base, "/reports/csv-export/1")).toContain('id="diagram-timer-flow"');
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("uses the assigned owner instead of presenting a research exclusion as the next step", async () => {
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/csv-export/1");

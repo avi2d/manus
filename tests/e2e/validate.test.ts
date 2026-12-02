@@ -151,6 +151,49 @@ test("refuses a decision without a report revision instead of treating it as app
   refusal({ ...decision, report: { reportId: decision.report.reportId } }, "$.report.version");
 });
 
+const diagram = {
+  diagramId: "timer-flow",
+  notation: "mermaid",
+  source: "flowchart LR; Timer -->|turns off| Lamp",
+  title: "What happens when the timer ends",
+  description: "The timer turns off the lamp.",
+  evidenceIds: ["export-run"],
+};
+
+test("accepts a diagram with a title and text description instead of refusing a report level figure", () => {
+  expect(validateJson(JSON.stringify({ ...research, diagrams: [diagram] })).code).toBe(0);
+});
+
+test("refuses a diagram without a text description instead of showing a figure no one can check", () => {
+  const { description: _description, ...withoutDescription } = diagram;
+  refusal({ ...research, diagrams: [withoutDescription] }, "$.diagrams[0].description");
+});
+
+test("refuses an unknown diagram notation instead of saving source the board cannot draw", () => {
+  refusal({ ...research, diagrams: [{ ...diagram, notation: "plantuml" }] }, "$.diagrams[0].notation");
+});
+
+test("refuses an oversized diagram source instead of saving text the page cannot show", () => {
+  refusal({ ...research, diagrams: [{ ...diagram, source: "A-->B\n".repeat(700) }] }, "$.diagrams[0].source");
+});
+
+test("refuses a diagram that links to missing evidence instead of keeping a dangling evidence link", () => {
+  const stderr = refusal(
+    { ...research, diagrams: [{ ...diagram, evidenceIds: ["missing-run"] }] },
+    "$.diagrams[0].evidenceIds[0]",
+  );
+  expect(stderr).toContain("missing-run");
+});
+
+test("refuses repeated diagram IDs instead of keeping two figures under one name", () => {
+  refusal({ ...research, diagrams: [diagram, diagram] }, "$.diagrams[1].diagramId");
+});
+
+test("refuses a diagram as an option label instead of accepting a record where only text belongs", () => {
+  const [first, ...rest] = choice.options;
+  refusal({ ...choice, options: [{ ...first, label: diagram }, ...rest] }, "$.options[0].label");
+});
+
 test("names only the missing field of a research report instead of listing other document shapes", () => {
   const { question: _question, ...document } = research;
   expect(refusal(document)).toBe("$.question: Missing key\n");
