@@ -16,7 +16,7 @@ export class DiagramRenderError extends Schema.TaggedError<DiagramRenderError>()
 }) {}
 
 // Bump the revision when the converter options, the DOM stand-ins or the cleaning change, so older pictures redraw.
-const rendererVersion = "mermaid " + mermaidPackage.version + ", manus 3";
+const rendererVersion = "mermaid " + mermaidPackage.version + ", manus 4";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -74,6 +74,7 @@ const loadConverter = Effect.fnUntraced(function*() {
         htmlLabels: false,
         flowchart: { htmlLabels: false },
         class: { htmlLabels: false },
+        gantt: { useWidth: 1200 },
       });
     },
     catch: () => new DiagramRenderError({ diagram: "", message: "Cannot start the diagram converter" }),

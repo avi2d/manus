@@ -162,6 +162,14 @@ test.each(labelled)("sizes the %s picture to its few nodes instead of a strip as
   expect(height).toBeLessThan(span * 3);
 });
 
+test("sizes the gantt picture with positive dimensions instead of drawing a blank chart", async () => {
+  const source = "gantt" + newline + " dateFormat YYYY-MM-DD" + newline + " section S" + newline + " Task :a1, 2024-01-01, 30d";
+  const svg = await Effect.runPromise(renderDiagram("gantt", source));
+  const { width, height } = viewBox(svg);
+  expect(width).toBeGreaterThan(0);
+  expect(height).toBeGreaterThan(0);
+});
+
 test("drops a remote reference smuggled in through a theme directive instead of keeping it", async () => {
   const source = "%%{init: {\"themeCSS\": \".node rect { fill: url(//evil.example/x.svg#a); }\"}}%%" + newline + flow;
   const svg = await Effect.runPromise(renderDiagram("theme", source));

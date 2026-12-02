@@ -73,8 +73,9 @@ A new converter version gives each picture a new name, so the next drawing step 
 Each drawing step removes pictures that the report no longer names and pictures whose report file is gone.
 A picture that cannot be removed is named in an error, and the drawn pictures stay.
 The board draws with a pinned converter on the local machine and uses no network.
-The picture uses the Mermaid hand-drawn look for flowchart, class, state, entity relationship, requirement, kanban, and mindmap diagrams.
+The picture uses the Mermaid hand-drawn look for flowchart, class, state, entity relationship, requirement, and kanban diagrams.
 Sequence, C4, gantt, journey, pie, and git graph diagrams keep the standard Mermaid look with strict diagram meaning.
+Mindmap and architecture-beta diagrams are not drawn and show a named render error.
 Active content, remote references, and embedded markup leave the file during cleaning.
 Cleaning keeps the shape geometry, arrowheads, label offsets, and inline PNG images such as the C4 person icon.
 A diagram whose source does not parse keeps its title, description, and source on the page with a named error.
