@@ -73,10 +73,11 @@ Save a report with diagrams, then draw its pictures:
 bun src/cli.ts render ./reports
 ```
 
-The command reads the directory `.json` files and writes one sanitized SVG per diagram beside the report that names it.
-The file name carries the report file, the diagram ID, and a hash of the diagram source.
-A second run reuses pictures whose source did not change.
+The command reads the directory reports, briefs included, and writes one sanitized SVG per diagram beside the report that names it.
+The file name carries the report file, the diagram ID, and a hash of the diagram source and the converter version.
+A second run reuses pictures whose source and converter did not change, and removes pictures no report names.
 The board runs the same step at startup and serves each picture with its figure.
+When the board serves a report page whose pictures it could not draw at startup, it draws them then.
 A diagram whose source does not parse keeps its title, description, and source on the page with a named error, and the command exits with code 1 after naming the file and diagram.
 
 ## Run the tests

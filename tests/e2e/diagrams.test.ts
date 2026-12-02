@@ -88,6 +88,8 @@ test("shows the drawn diagram with its description and the source behind a toggl
       expect(drawing.headers.get("content-type")).toStartWith("image/svg+xml");
       const svg = await drawing.text();
       expect(svg.startsWith("<svg")).toBe(true);
+      expect(svg).toContain(">Timer</");
+      expect(svg).toContain(">Lamp</");
       expect(svg).not.toContain("<script");
       expect(svg).not.toContain("https://");
       expect(diagramFiles(directory)).toHaveLength(1);
@@ -140,6 +142,50 @@ test("exits nonzero and names the broken diagram instead of writing it", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr.toString()).toContain(`timer.json: diagram "broken" did not render:`);
     expect(diagramFiles(directory)).toHaveLength(0);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+function briefWithDiagram(): string {
+  const records = {
+    schemaVersion: 1, type: "brief", reportId: "desk-brief", version: 1, subject: "Desk light", scope: "Window desk",
+    conclusion: "Keep the lamp.", author: { kind: "agent", name: "Desk agent" }, nextStep: null,
+    limits: [], claims: [], evidence: [], questions: [],
+  };
+  const body = `<section><h2>Timer</h2><diagram notation="mermaid" title="Timer circuit" description="The timer switches the lamp.">${flow}</diagram></section>`;
+  return `---\n${JSON.stringify(records)}\n---\n${body}\n`;
+}
+
+test("draws a diagram inside a brief body instead of showing only its source", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    writeFileSync(join(directory, "desk.html"), briefWithDiagram());
+    await withBoard(directory, async (base) => {
+      const page = await html(base, "/reports/desk-brief/1");
+      const image = page.match(/\/diagrams\/[^"]+/)?.[0];
+      expect(image?.endsWith(".svg")).toBe(true);
+      expect(page).toContain(`alt="Timer circuit. The timer switches the lamp."`);
+      const drawing = await fetch(new URL(image ?? "", base));
+      expect(drawing.status).toBe(200);
+      const svg = await drawing.text();
+      expect(svg).toContain(">Timer</");
+      expect(svg).not.toContain("<script");
+      expect(diagramFiles(directory)).toEqual([expect.stringMatching(/^desk\.diagram\.body-0\.1\.[0-9a-f]{16}\.svg$/)]);
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("draws brief body diagrams when rendering a directory instead of skipping briefs", () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-render-"));
+  try {
+    writeFileSync(join(directory, "desk.html"), briefWithDiagram());
+    const result = Bun.spawnSync([process.execPath, cli, "render", directory]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toContain("Rendered 1 diagram(s)");
+    expect(diagramFiles(directory)).toHaveLength(1);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

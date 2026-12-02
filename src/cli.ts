@@ -4,8 +4,8 @@ import { Console, Effect, FileSystem, Path, Result, Schema, SchemaAST, SchemaIss
 import { briefFormat, decodeBrief } from "./brief.ts";
 import { ensureDiagrams, type DiagramFile } from "./diagrams.ts";
 import { guide } from "./guide.ts";
-import { decodeDocument, decodeDocumentJson } from "./schema.ts";
-import { serve } from "./serve.ts";
+import { decodeDocument } from "./schema.ts";
+import { readDocument, serve } from "./serve.ts";
 
 class FileReadError extends Schema.TaggedError<FileReadError>()("FileReadError", {
   path: Schema.String,
@@ -74,14 +74,14 @@ const render = Effect.fnUntraced(function*(args: readonly string[]) {
     const listing = yield* fs.readDirectory(directory).pipe(
       Effect.mapError((cause) => "Cannot list " + directory + ": " + String(cause)),
     );
-    const names = listing.filter((name) => briefFormat(name) === undefined && name.endsWith(".json")).sort();
+    const names = listing.filter((name) => briefFormat(name) !== undefined || name.endsWith(".json")).sort();
     const documents: DiagramFile[] = [];
     const problems: string[] = [];
     for (const name of names) {
       const source = yield* fs.readFileString(path.join(directory, name)).pipe(
         Effect.mapError((cause) => "Cannot read " + name + ": " + String(cause)),
       );
-      const decoded = yield* decodeDocumentJson(source).pipe(Effect.result);
+      const decoded = yield* readDocument(name, source).pipe(Effect.result);
       if (Result.isFailure(decoded)) {
         problems.push(name + ": " + decoded.failure.message);
         continue;

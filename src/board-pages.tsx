@@ -182,7 +182,7 @@ function ReportSections({ entry, showChoiceQuestion, assets }: {
 }) {
   const { report, decisions, state } = entry;
   if (report.type === "brief") return <>
-    <BriefBody body={report.body} />
+    <BriefBody body={report.body} assets={assets} />
     <BriefQuestions questions={report.questions} />
     <EvidenceSection report={report} />
     <Decisions decisions={decisions} report={report} />

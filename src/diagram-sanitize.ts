@@ -135,10 +135,13 @@ function parseSvg(source: string): SvgNode[] {
   }
   return builder.roots;
 }
-const urlValue = /\burl\(\s*([^)\s]+)\s*\)/gi;
-const cssImport = /@import\b/i;
-const cssExpression = /expression\s*\(|behaviour\s*:|-moz-binding\b/i;
-const cssRemote = /(https?:|data:|javascript:|vbscript:|file:|ftp:|\\\\)/i;
+const localUrl = /url\(\s*(["\x27]?)#[\w.:-]+\1\s*\)/gi;
+const cssFunction = /([a-z-]*)\s*\(/gi;
+const cssFunctions = new Set([
+  "rgb", "rgba", "hsl", "hsla", "calc", "var", "drop-shadow", "translate", "translatex",
+  "translatey", "rotate", "scale", "cubic-bezier", "steps",
+]);
+const keyframeSelector = /^\s*(?:from|to|\d+(?:\.\d+)?%)(?:\s*,\s*(?:from|to|\d+(?:\.\d+)?%))*\s*$/i;
 
 const dropElements = new Set([
   "script", "iframe", "object", "embed", "link", "meta", "base", "form",
@@ -176,11 +179,10 @@ function isLocalRef(value: string): boolean {
   return /^#[^\s"\x27<>\x60]+$/.test(value.trim());
 }
 
-function hasRemoteUrl(value: string): boolean {
-  for (const match of value.matchAll(urlValue)) {
-    if (cssRemote.test(match[1] ?? "")) return true;
-  }
-  return false;
+function isSafeCssValue(value: string): boolean {
+  if (value.includes("\\")) return false;
+  const rest = value.replace(localUrl, "");
+  return [...rest.matchAll(cssFunction)].every(([, name = ""]) => cssFunctions.has(name.toLowerCase()));
 }
 
 function scrubDeclarations(block: string): string {
@@ -193,7 +195,7 @@ function scrubDeclarations(block: string): string {
     const property = declaration.slice(0, colon).trim().toLowerCase();
     const value = declaration.slice(colon + 1).trim();
     if (!/^[a-z-]+$/.test(property)) continue;
-    if (value === "" || value.length > 500 || cssExpression.test(value) || cssRemote.test(value)) continue;
+    if (value === "" || value.length > 500 || !isSafeCssValue(value)) continue;
     kept.push(property + ": " + value);
   }
   return kept.join("; ");
@@ -220,13 +222,11 @@ function scrubAtRule(text: string, start: number): Scrubbed {
   const end = readBalanced(text, open);
   if (end < 0) return { end: text.length };
   const keyframes = /^@keyframes\s+([A-Za-z_][\w-]*)\s*$/.exec(text.slice(start, open).trim());
-  if (!keyframes?.[1] || bannedCss(text.slice(open, end))) return { end: end + 1 };
-  const inner = text.slice(open + 1, end).replace(/\{([^{}]*)\}/g, (block, declarations: string) => "{ " + scrubDeclarations(declarations) + "; }");
-  return { end: end + 1, rule: "@keyframes " + keyframes[1] + " {" + inner + "}" };
-}
-
-function bannedCss(block: string): boolean {
-  return cssImport.test(block) || cssExpression.test(block) || cssRemote.test(block);
+  if (!keyframes?.[1]) return { end: end + 1 };
+  const frames = [...text.slice(open + 1, end).matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+    .filter(([, selector = ""]) => keyframeSelector.test(selector))
+    .map(([, selector = "", declarations = ""]) => selector.trim() + " { " + scrubDeclarations(declarations) + "; }");
+  return { end: end + 1, rule: "@keyframes " + keyframes[1] + " { " + frames.join(" ") + " }" };
 }
 
 function scrubQualifiedRule(text: string, start: number): Scrubbed {
@@ -306,7 +306,7 @@ function specialStep(name: string, value: string): AttrStep | undefined {
 
 function plainStep(name: string, value: string): AttrStep | undefined {
   if (name.toLowerCase().startsWith("aria-")) return { attr: [name.toLowerCase(), value] };
-  if (!keepAttributes.has(name) || hasRemoteUrl(value)) return undefined;
+  if (!keepAttributes.has(name) || !isSafeCssValue(value)) return undefined;
   return { attr: [name, value] };
 }
 

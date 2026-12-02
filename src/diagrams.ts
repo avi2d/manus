@@ -1,6 +1,9 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import type { Mermaid } from "mermaid";
-import type { LegacyReport } from "./board.ts";
+import mermaidPackage from "mermaid/package.json";
+import type { Report } from "./board.ts";
+import { bodyDiagrams } from "./body-parts.ts";
+import { charWidth, cssEscape, measureShape, type Shape } from "./diagram-dom.ts";
 import { sanitizeSvg } from "./diagram-sanitize.ts";
 
 export class DiagramStoreError extends Schema.TaggedError<DiagramStoreError>()("DiagramStoreError", {
@@ -11,6 +14,9 @@ export class DiagramRenderError extends Schema.TaggedError<DiagramRenderError>()
   diagram: Schema.String,
   message: Schema.String,
 }) {}
+
+// Bump the revision when the converter options, the DOM stand-ins or the cleaning change, so older pictures redraw.
+const rendererVersion = "mermaid " + mermaidPackage.version + ", manus 2";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -29,15 +35,15 @@ const loadConverter = Effect.fnUntraced(function*() {
     const dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true });
     const globals: Record<string, unknown> = isRecord(globalThis) ? globalThis : {};
     const provided: Record<string, unknown> = isRecord(dom.window) ? dom.window : {};
-    for (const key of ["window", "document", "navigator", "Element", "HTMLElement", "SVGElement", "Node", "DOMParser", "XMLSerializer", "getComputedStyle", "requestAnimationFrame", "MutationObserver"]) {
+    for (const key of ["window", "document", "navigator", "screen", "Element", "HTMLElement", "SVGElement", "Node", "DOMParser", "XMLSerializer", "getComputedStyle", "requestAnimationFrame", "MutationObserver"]) {
       if (globals[key] === undefined) globals[key] = provided[key];
     }
+    if (globals["CSS"] === undefined) globals["CSS"] = { escape: cssEscape };
     const svgPrototype = dom.window.SVGElement.prototype;
     if (!("getBBox" in svgPrototype)) {
       Object.defineProperty(svgPrototype, "getBBox", {
-        value: function (this: { textContent?: string | null }) {
-          const lines = (this.textContent ?? "").split("\n");
-          return { x: 0, y: 0, width: Math.max(10, ...lines.map((line) => line.length * 7)), height: Math.max(14, lines.length * 14) };
+        value: function (this: Shape) {
+          return measureShape(this);
         },
         configurable: true,
         writable: true,
@@ -47,7 +53,7 @@ const loadConverter = Effect.fnUntraced(function*() {
     if (!("getComputedTextLength" in elementPrototype)) {
       Object.defineProperty(elementPrototype, "getComputedTextLength", {
         value: function (this: { textContent?: string | null }) {
-          return (this.textContent ?? "").length * 7;
+          return (this.textContent ?? "").length * charWidth;
         },
         configurable: true,
         writable: true,
@@ -65,7 +71,9 @@ const loadConverter = Effect.fnUntraced(function*() {
         look: "handDrawn",
         theme: "base",
         securityLevel: "strict",
+        htmlLabels: false,
         flowchart: { htmlLabels: false },
+        class: { htmlLabels: false },
       });
     },
     catch: () => new DiagramRenderError({ diagram: "", message: "Cannot start the diagram converter" }),
@@ -91,20 +99,40 @@ export const renderDiagram = Effect.fnUntraced(function*(diagram: string, source
   return sanitizeSvg(result.svg);
 });
 
-export function sourceHash(source: string): string {
-  return new Bun.CryptoHasher("sha256").update(source).digest("hex").slice(0, 16);
+export function diagramHash(source: string): string {
+  return new Bun.CryptoHasher("sha256").update(rendererVersion + "\n" + source).digest("hex").slice(0, 16);
 }
 
-export function diagramFileName(base: string, diagramId: string, source: string): string {
-  return base + ".diagram." + diagramId + "." + sourceHash(source) + ".svg";
+function reportStem(file: string): string {
+  return file.replace(/\.(?:json|html)$/, "");
 }
 
-export type DiagramFile = { readonly file: string; readonly report: LegacyReport };
+export function diagramFileName(file: string, diagramKey: string, source: string): string {
+  return reportStem(file) + ".diagram." + diagramKey + "." + diagramHash(source) + ".svg";
+}
+
+const diagramFilePattern = /\.diagram\..+\.[0-9a-f]{16}\.svg$/;
+
+export function reportDiagrams(report: Report): ReadonlyArray<{ readonly key: string; readonly source: string }> {
+  if (report.type === "brief") return bodyDiagrams(report.body).map(({ key, node }) => ({ key, source: node.source }));
+  return (report.diagrams ?? []).map((diagram) => ({ key: diagram.diagramId, source: diagram.source }));
+}
+
+export type DiagramFile = { readonly file: string; readonly report: Report };
+
+function staleDiagramFiles(listing: readonly string[], documents: ReadonlyArray<DiagramFile>): string[] {
+  const expected = new Set(documents.flatMap(({ file, report }) =>
+    reportDiagrams(report).map(({ key, source }) => diagramFileName(file, key, source))));
+  const owners = documents.map(({ file }) => reportStem(file) + ".diagram.");
+  const reportOwners = listing.filter((name) => reportStem(name) !== name).map((name) => reportStem(name) + ".diagram.");
+  return listing.filter((name) => diagramFilePattern.test(name) && !expected.has(name) &&
+    (owners.some((owner) => name.startsWith(owner)) || !reportOwners.some((owner) => name.startsWith(owner))));
+}
 export type DiagramFailure = { readonly file: string; readonly diagramId: string; readonly message: string };
 export type EnsuredDiagram = { readonly file: string; readonly svg: string };
 export type ReportDiagrams = {
-  readonly images: ReadonlyMap<string, EnsuredDiagram>;
-  readonly errors: ReadonlyMap<string, string>;
+  readonly images: Map<string, EnsuredDiagram>;
+  readonly errors: Map<string, string>;
 };
 export type EnsuredDiagrams = {
   readonly reports: ReadonlyMap<string, ReportDiagrams>;
@@ -113,7 +141,7 @@ export type EnsuredDiagrams = {
   readonly skipped: number;
 };
 
-export const diagramReportKey = (report: Pick<LegacyReport, "reportId" | "version">): string =>
+export const diagramReportKey = (report: Pick<Report, "reportId" | "version">): string =>
   report.reportId + "@" + report.version;
 
 export const ensureDiagrams = Effect.fnUntraced(function*(
@@ -142,45 +170,32 @@ export const ensureDiagrams = Effect.fnUntraced(function*(
       Effect.catchTag("DiagramRenderError", (error) => Effect.succeed({ ok: false as const, message: error.message })),
     );
   const present = new Set(listing);
-  const ensureFile = Effect.fnUntraced(function*(file: string, report: LegacyReport) {
-    const diagrams = report.diagrams ?? [];
-    if (diagrams.length === 0) return;
-    const base = file.replace(/\.json$/, "");
-    const images = new Map<string, EnsuredDiagram>();
-    const errors = new Map<string, string>();
-    const expected = new Set<string>();
-      for (const diagram of diagrams) {
-        const name = diagramFileName(base, diagram.diagramId, diagram.source);
-        expected.add(name);
-        if (present.has(name)) {
-          skipped += 1;
-          images.set(diagram.diagramId, { file: name, svg: yield* readSvg(name) });
-          continue;
-        }
-        const outcome = yield* drawOne(diagram.diagramId, diagram.source);
-        if (!outcome.ok) {
-          const message = outcome.message === "" ? "The diagram source did not parse" : outcome.message;
-          failures.push({ file, diagramId: diagram.diagramId, message });
-          errors.set(diagram.diagramId, message);
-          continue;
-        }
-        yield* writeSvg(name, outcome.svg);
-        rendered += 1;
-        images.set(diagram.diagramId, { file: name, svg: outcome.svg });
-      }
-      for (const name of listing) {
-        if (name.startsWith(base + ".diagram.") && name.endsWith(".svg") && !expected.has(name)) {
-          yield* dropSvg(name);
-        }
-      }
-    reports.set(diagramReportKey(report), { images, errors });
-  });
   const reports = new Map<string, ReportDiagrams>();
   const failures: DiagramFailure[] = [];
   let rendered = 0;
   let skipped = 0;
+  const ensureOne = Effect.fnUntraced(function*(file: string, key: string, source: string, into: ReportDiagrams) {
+    const name = diagramFileName(file, key, source);
+    if (present.has(name)) {
+      skipped += 1;
+      into.images.set(key, { file: name, svg: sanitizeSvg(yield* readSvg(name)) });
+      return;
+    }
+    const outcome = yield* drawOne(key, source);
+    if (!outcome.ok) {
+      failures.push({ file, diagramId: key, message: outcome.message });
+      into.errors.set(key, outcome.message);
+      return;
+    }
+    yield* writeSvg(name, outcome.svg);
+    rendered += 1;
+    into.images.set(key, { file: name, svg: outcome.svg });
+  });
   for (const { file, report } of documents) {
-    yield* ensureFile(file, report);
+    const drawn: ReportDiagrams = { images: new Map(), errors: new Map() };
+    for (const { key, source } of reportDiagrams(report)) yield* ensureOne(file, key, source, drawn);
+    reports.set(diagramReportKey(report), drawn);
   }
+  yield* Effect.forEach(staleDiagramFiles(listing, documents), dropSvg, { discard: true });
   return { reports, rendered, skipped, failures };
 });
