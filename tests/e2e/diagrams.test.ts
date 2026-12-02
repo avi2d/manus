@@ -77,7 +77,7 @@ test("shows the drawn diagram with its description and the source behind a toggl
       expect(page).toContain("<figure");
       expect(page).toContain(`id="diagram-flow"`);
       expect(page).toContain("The timer switches the lamp.");
-      expect(page).toContain("<summary>Source</summary>");
+      expect(page).toMatch(/<summary[^>]*>Source<\/summary>/);
       expect(page).toContain("flowchart LR");
       const image = page.match(/\/diagrams\/[^"]+/)?.[0];
       expect(image?.endsWith(".svg")).toBe(true);
