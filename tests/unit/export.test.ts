@@ -82,6 +82,24 @@ test("keeps link text without a path to the network instead of an anchor to anot
   expect(page).toContain("default-src 'none'");
 });
 
+test("keeps markup in a link URL as text instead of writing it into the copy as tags", async () => {
+  const url = "https://example.com/a<meta/http-equiv=refresh/content=0;url=https://example.net>";
+  const linked = { ...research, conclusion: "Follow the [timer guide](" + url + ") for the retry." };
+  const entry = await entryFor([linked]);
+  const page = renderExportHtml(entry, css, { images: new Map(), errors: new Map() });
+  expect(checkExportHtml(page)).toEqual([]);
+  expect(page).not.toContain("<meta/http-equiv");
+  expect(page).toContain("&lt;meta/http-equiv=refresh/content=0;url=https://example.net&gt;");
+});
+
+test("writes a bare link URL with a query once instead of repeating it after the text", async () => {
+  const url = "https://example.com/timer?a=1&b=2";
+  const linked = { ...research, conclusion: "See [" + url + "](" + url + ")." };
+  const entry = await entryFor([linked]);
+  const page = renderExportHtml(entry, css, { images: new Map(), errors: new Map() });
+  expect(page.split("https://example.com/timer?a=1&amp;b=2").length - 1).toBe(1);
+});
+
 test("renders a brief body table and question instead of only the summary", async () => {
   const records = {
     schemaVersion: 1,
@@ -132,5 +150,9 @@ test("refuses scripts, handlers, forms and remote targets instead of passing the
   expect(checkExportHtml(shell('<img src="https://example.com/lamp.png">'))).not.toEqual([]);
   expect(checkExportHtml(shell('<p style="background:url(https://example.com/lamp.png)">Lamp</p>'))).not.toEqual([]);
   expect(checkExportHtml(shell('<a href="/reports/other/1">Other</a>'))).not.toEqual([]);
+  expect(checkExportHtml(shell("<img/src/onerror=alert(1)>"))).not.toEqual([]);
+  expect(checkExportHtml(shell("<img src=https://example.com/lamp.png>"))).not.toEqual([]);
+  expect(checkExportHtml(shell("<img src='https://example.com/lamp.png'>"))).not.toEqual([]);
+  expect(checkExportHtml(shell("<meta http-equiv=Refresh content=0;url=https://example.com>"))).not.toEqual([]);
   expect(checkExportHtml(shell("<p>Keep the lamp.</p>"))).toEqual([]);
 });

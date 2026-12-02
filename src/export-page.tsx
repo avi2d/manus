@@ -9,10 +9,6 @@ export function svgDataUrl(svg: string): string {
 const inlinePolicy =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'";
 
-function decodeAttr(value: string): string {
-  return value.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
-}
-
 function stripTags(value: string): string {
   return value.replace(/<[^<>]*>/g, "");
 }
@@ -21,32 +17,18 @@ function withoutHref(open: string): string {
   return open.replace(/\shref="[^"]*"/, "");
 }
 
-function spanFor(open: string, inner: string, href: string): string {
-  const text = stripTags(inner);
-  const suffix = /^https?:\/\//.test(href) && !text.includes(decodeAttr(href)) ? " (" + decodeAttr(href) + ")" : "";
+function spanFor(open: string, inner: string, escapedHref: string): string {
+  const suffix = /^https?:\/\//.test(escapedHref) && !stripTags(inner).includes(escapedHref) ? " (" + escapedHref + ")" : "";
   return "<span" + withoutHref(open) + ">" + inner + suffix + "</span>";
 }
 
-function neutralizeOnce(page: string): { readonly page: string; readonly changed: boolean } {
-  const pattern = /<a(\s[^<>]*)>((?:(?!<\/?a[\s>])[\s\S])*)<\/a>/g;
-  let changed = false;
-  const next = page.replace(pattern, (match, open: string, inner: string) => {
-    const href = /href="([^"]*)"/.exec(open)?.[1];
-    if (href === undefined || href.startsWith("#")) return match;
-    changed = true;
-    return spanFor(open, inner, href);
-  });
-  return { page: next, changed };
-}
-
 function neutralizeAnchors(page: string): string {
-  let current = page;
-  for (let round = 0; round < 4; round += 1) {
-    const { page: next, changed } = neutralizeOnce(current);
-    current = next;
-    if (!changed) return current;
-  }
-  return current;
+  const pattern = /<a(\s[^<>]*)>((?:(?!<\/?a[\s>])[\s\S])*)<\/a>/g;
+  return page.replace(pattern, (match, open: string, inner: string) => {
+    const escapedHref = /href="([^"]*)"/.exec(open)?.[1];
+    if (escapedHref === undefined || escapedHref.startsWith("#")) return match;
+    return spanFor(open, inner, escapedHref);
+  });
 }
 
 export function renderExportHtml(
@@ -63,21 +45,33 @@ export function renderExportHtml(
   return "<!doctype html>" + neutralizeAnchors(headed);
 }
 
+const referenceAttributes = new Set(["href", "src", "srcset", "action", "formaction", "poster", "data", "xlink:href"]);
+
+function attributesOf(tag: string): ReadonlyArray<readonly [string, string]> {
+  const afterName = tag.replace(/^<\/?[^\s/>]*/, "");
+  const pattern = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+  return [...afterName.matchAll(pattern)].map((match) =>
+    [(match[1] ?? "").toLowerCase(), match[2] ?? match[3] ?? match[4] ?? ""] as const);
+}
+
 function tagViolations(tag: string): string[] {
+  const name = /^<\/?([a-z][^\s/>]*)/i.exec(tag)?.[1]?.toLowerCase();
+  if (name === undefined) return [];
+  const attributes = attributesOf(tag);
   const found: string[] = [];
-  if (/^<\/?script[\s>]/i.test(tag)) found.push("Inline scripts are not allowed");
-  if (/^<form[\s>]/i.test(tag)) found.push("Forms are not allowed");
-  if (/\son[a-z]+\s*=/i.test(tag)) found.push("Event handler attributes are not allowed");
-  if (/^<link[^>]*href=/i.test(tag)) found.push("Linked files are not allowed");
-  const attr = /\s(?:href|src|srcset|action|formaction|poster|data|xlink:href)="([^"]*)"/gi;
-  for (let match = attr.exec(tag); match !== null; match = attr.exec(tag)) {
-    const value = match[1] ?? "";
-    if (value.startsWith("#")) continue;
-    if (value.startsWith("data:image/")) continue;
-    found.push("External references are not allowed: " + value);
+  if (name === "script") found.push("Inline scripts are not allowed");
+  if (name === "form") found.push("Forms are not allowed");
+  if (name === "link" && attributes.some(([key]) => key === "href")) found.push("Linked files are not allowed");
+  if (name === "meta" && attributes.some(([key, value]) => key === "http-equiv" && value.toLowerCase() === "refresh")) {
+    found.push("Page redirects are not allowed");
   }
-  const style = /\sstyle="([^"]*)"/i.exec(tag)?.[1] ?? "";
-  if (/url\(\s*["']?(?!#|data:image\/)/i.test(style)) found.push("External style references are not allowed");
+  for (const [key, value] of attributes) {
+    if (/^on[a-z]/.test(key)) found.push("Event handler attributes are not allowed");
+    if (referenceAttributes.has(key) && !value.startsWith("#") && !value.startsWith("data:image/")) {
+      found.push("External references are not allowed: " + value);
+    }
+    if (key === "style" && /url\(\s*["']?(?!#|data:image\/)/i.test(value)) found.push("External style references are not allowed");
+  }
   return found;
 }
 

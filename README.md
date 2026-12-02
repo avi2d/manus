@@ -92,7 +92,8 @@ bun src/cli.ts export csv-export ./reports --out ./copy.html
 The file carries the board styles, each drawn picture, the recorded answers, and any report links as plain text.
 It opens from disk with no server and requests nothing from the network.
 The command draws missing pictures first, so drawing needs no separate step.
-It refuses an output that names a report it reads, and skips its own output when it sits beside the reports.
+Write the copy outside the reports directory.
+The command refuses an `.html` or `.json` output there, because the board would read it as a report.
 
 ## Run the tests
 

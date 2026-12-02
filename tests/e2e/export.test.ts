@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -18,6 +18,12 @@ const newline = String.fromCharCode(10);
 function runExport(reportId: string, directory: string, out: string) {
   const proc = Bun.spawnSync([process.execPath, cli, "export", reportId, directory, "--out", out], { stderr: "pipe", stdout: "pipe" });
   return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
+}
+
+function copyOutside(directory: string, name: string): string {
+  const copies = join(directory, "copies");
+  mkdirSync(copies, { recursive: true });
+  return join(copies, name);
 }
 
 function reviewedChoice(version: number) {
@@ -62,7 +68,7 @@ test("writes the current revision instead of the revision the directory lists fi
     writeFileSync(join(directory, "v1.json"), JSON.stringify(reviewedChoice(1)));
     writeFileSync(join(directory, "v2.json"), JSON.stringify(reviewedChoice(2)));
     writeFileSync(join(directory, "decision.json"), JSON.stringify(decidedChoice(2)));
-    const out = join(directory, "current.html");
+    const out = copyOutside(directory, "current.html");
     const first = runExport("csv-retry", directory, out);
     expect(first.code).toBe(0);
     expect(runExport("csv-retry", directory, out).code).toBe(0);
@@ -90,7 +96,7 @@ test.each([
   const directory = mkdtempSync(join(tmpdir(), "manus-export-"));
   try {
     writeFileSync(join(directory, "report.json"), JSON.stringify(sample));
-    const out = join(directory, "copy.html");
+    const out = copyOutside(directory, "copy.html");
     expect(runExport(reportId, directory, out).code).toBe(0);
     const page = readFileSync(out, "utf8");
     expect(page).toContain('http-equiv="Content-Security-Policy"');
@@ -133,7 +139,7 @@ test("exports a brief with its body table and question instead of only JSON repo
     const source = "---" + newline + JSON.stringify(records) + newline + "---" + newline +
       "<section><h2>Lamp</h2>" + table + "</section>" + newline;
     writeFileSync(join(directory, "desk.html"), source);
-    const out = join(directory, "copy.html");
+    const out = copyOutside(directory, "copy.html");
     expect(runExport("desk-light", directory, out).code).toBe(0);
     const page = readFileSync(out, "utf8");
     expect(page).toContain('id="questions"');
@@ -149,7 +155,7 @@ test("refuses an unknown report instead of writing an empty copy", () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-export-"));
   try {
     writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
-    const result = runExport("missing-report", directory, join(directory, "copy.html"));
+    const result = runExport("missing-report", directory, copyOutside(directory, "copy.html"));
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('Unknown report "missing-report"');
   } finally {
@@ -163,8 +169,35 @@ test("refuses an output that names a report it reads instead of overwriting the 
     writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
     const result = runExport("csv-retry", directory, join(directory, "report.json"));
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain("names a report file");
+    expect(result.stderr).toContain("sits among the reports");
     expect(readFileSync(join(directory, "report.json"), "utf8")).toContain("csv-retry");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("refuses an unparsed draft as output instead of overwriting it", () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-export-"));
+  try {
+    writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
+    writeFileSync(join(directory, "draft.json"), "{ half written");
+    const result = runExport("csv-retry", directory, join(directory, "draft.json"));
+    expect(result.code).toBe(1);
+    expect(readFileSync(join(directory, "draft.json"), "utf8")).toBe("{ half written");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("refuses a copy beside the reports instead of leaving a file that stops the board", () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-export-"));
+  try {
+    writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
+    const result = runExport("csv-retry", directory, join(directory, "copy.html"));
+    expect(result.code).toBe(1);
+    expect(existsSync(join(directory, "copy.html"))).toBe(false);
+    const render = Bun.spawnSync([process.execPath, cli, "render", directory], { stderr: "pipe", stdout: "pipe" });
+    expect(render.exitCode).toBe(0);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -191,7 +224,7 @@ test("opens the exported copy with the network blocked instead of depending on t
   try {
     writeFileSync(join(directory, "report.json"), JSON.stringify(reviewedChoice(1)));
     writeFileSync(join(directory, "decision.json"), JSON.stringify(decidedChoice(1)));
-    const out = join(directory, "copy.html");
+    const out = copyOutside(directory, "copy.html");
     expect(runExport("csv-retry", directory, out).code).toBe(0);
     if (!browser) throw new Error("The browser did not start.");
     for (const width of [1280, 390]) {
