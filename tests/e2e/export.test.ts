@@ -242,15 +242,15 @@ test("opens the exported copy with the network blocked instead of depending on t
         expect(blocked).toEqual([]);
         expect(seen.every((url) => url.startsWith("file:") || url.startsWith("data:"))).toBe(true);
         for (const section of ["details", "evidence", "diagrams", "decisions", "claims"]) {
-          expect(await page.locator("section#" + section).count()).toBe(1);
+          expect(await page.locator(`section[aria-labelledby="${section}"]`).count()).toBe(1);
         }
-        expect(await page.locator("section#details table").count()).toBeGreaterThan(0);
-        const images = page.locator("#diagrams img");
+        expect(await page.locator('section[aria-labelledby="details"] table').count()).toBeGreaterThan(0);
+        const images = page.locator('section[aria-labelledby="diagrams"] img');
         expect(await images.count()).toBe(1);
         expect(await images.first().getAttribute("src")).toStartWith("data:image/svg+xml");
         expect(await page.evaluate(() =>
           [...document.images].every((image) => image.complete && image.naturalWidth > 0))).toBe(true);
-        expect(await page.locator("#decisions").getByText("Decided by").count()).toBeGreaterThan(0);
+        expect(await page.locator('section[aria-labelledby="decisions"]').getByText("Decided by").count()).toBeGreaterThan(0);
         expect(await page.evaluate(() =>
           document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content") ?? ""))
           .toContain("default-src 'none'");
