@@ -1,0 +1,103 @@
+---
+kind: reference
+---
+# Pilot report bodies
+
+manus accepts `.html` and `.report.json` briefs for the format pilot.
+Both extensions place the same parts on the same report page.
+Plain `.json` files still use the [version 1 format](file-format.md).
+
+## Records
+
+Both formats use these JSON records:
+
+| Field | Value |
+| --- | --- |
+| `schemaVersion`, `type` | `1`, `"brief"`. |
+| `reportId`, `version` | Report ID and positive integer revision. |
+| `subject`, `scope`, `conclusion` | Short title, what the report covers, and the answer. |
+| `author` | Actor with `kind` set to `"person"` or `"agent"`, and a `name`. |
+| `nextStep` | `null` if no step remains, or an object with `action` and an actor as `owner`. |
+| `limits` | Array of limits on the conclusion. |
+| `claims`, `evidence` | Arrays of the [version 1 records](file-format.md#claims-and-evidence). |
+| `questions` | Array of records with `questionId`, `question`, at least two `options`, and `recommendation`. |
+
+A claim has `claimId`, `kind`, `text`, `checkStatus`, and an array of `evidenceIds`.
+Set `kind` to `observation`, `inference`, or `unknown`.
+Set `checkStatus` to `checked`, `partially-checked`, or `not-checked`.
+Checked and partially checked claims need at least one evidence ID.
+An evidence record has `evidenceId`, `source`, `excerpt`, `artifactVersion`, `environment`, and a UTC timestamp as `observedAt`.
+Set its `kind` to `artifact` or `run`.
+A run also has `input`, `command`, `expectation` with `source` and `result`, `observedResult`, and `output`.
+An option has `optionId`, `label`, and `result`.
+A recommendation has `optionId` and `basis`.
+IDs use letters, digits, dots, underscores, or hyphens, starting with a letter or digit.
+
+A question is not an answer.
+A recorded choice uses a [separate decision file](file-format.md#decisions) tied to the brief's exact revision.
+
+## Body parts
+
+The board displays the records for the conclusion and the next step above the body.
+A body contains one or more block parts in reading order.
+
+| Part | Allowed content |
+| --- | --- |
+| Body | Paragraphs, blocks below, `h2` headings, and `section`. |
+| `section` | `h2` and `h3` headings, paragraphs, and blocks below. |
+| `p`, `h2`, `h3` | Text and inline parts. |
+| `blockquote` | Paragraphs. |
+| `ul`, `ol` | `li` items with text, inline parts, paragraphs, or nested lists. |
+| `pre` | `code` containing literal text. |
+| `figure` | Paragraphs, code blocks, tables, and `figcaption` with text and inline parts. |
+| `table` | `caption`, `thead` with one `tr` of `th` cells, then `tbody` with one or more `tr` rows of `td` cells of the same width. |
+| `caption`, `th`, `td` | Text and inline parts. |
+| Inline parts | `strong`, `em`, `code`, `br`, and `a`. |
+
+Use one `href` on a link.
+It accepts an absolute HTTP or HTTPS URL without credentials, `#evidence-ID`, or `#question-ID`.
+Do not nest links.
+No other attributes are allowed.
+Scripts, styles, form controls, images, and drawn diagrams are outside the pilot vocabulary.
+A figure can show Mermaid source as code with a text caption.
+
+## HTML source
+
+Start with `---` on its own line, then write the JSON records object, then another `---` on its own line.
+Write the body below that line.
+
+```html
+---
+{"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]}
+---
+<section>
+  <h2>What we checked</h2>
+  <p>The switch works after restart.</p>
+</section>
+```
+
+Close each tag except `<br>`, quote links, and write `&lt;` for literal less-than signs.
+The body reads `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, and `&#39;`.
+Write any other character itself: `manus validate` refuses other entities such as `&mdash;`.
+Write `<br>` without a slash.
+Indentation between block-only children does not appear on the page.
+
+## JSON source
+
+Write a JSON object with `records` and `body`.
+The `records` object is identical to the HTML records object.
+The `body` array contains parts in the same order as the HTML body.
+A part is `{ "tag": "...", "children": [...] }` or `{ "text": "..." }`.
+A link adds `"href"` and a `br` has an empty `children` array.
+
+```json
+{
+  "records": {"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]},
+  "body": [
+    {"tag":"section","children":[
+      {"tag":"h2","children":[{"text":"What we checked"}]},
+      {"tag":"p","children":[{"text":"The switch works after restart."}]}
+    ]}
+  ]
+}
+```

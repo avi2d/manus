@@ -6,6 +6,7 @@ kind: reference
 manus accepts UTF-8 JSON reports and decision records with `schemaVersion: 1`.
 The `type` field selects the document shape.
 The schema in [`src/schema.ts`](../src/schema.ts) defines the field names and types.
+The `.html` and `.report.json` extensions use the separate [pilot report body format](report-body.md).
 
 ## Reports
 

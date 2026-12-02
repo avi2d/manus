@@ -2,18 +2,26 @@ import { BunFileSystem, BunPath } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Path, Result, Schema } from "effect";
 import { makeBoard } from "./board.ts";
 import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
+import { briefFormat, decodeBrief } from "./brief.ts";
 import { decodeDocumentJson } from "./schema.ts";
 import { buildStyles } from "./styles.ts";
 
 class BoardError extends Schema.TaggedError<BoardError>()("BoardError", { message: Schema.String }) {}
 
+const readDocument = Effect.fnUntraced(function*(name: string, source: string) {
+  const format = briefFormat(name);
+  if (format) return yield* decodeBrief(source, format);
+  return yield* decodeDocumentJson(source);
+});
+
 const loadBoard = Effect.fnUntraced(function*(directory: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const names = yield* fs.readDirectory(directory);
-  const documents = yield* Effect.forEach(names.filter((name) => name.endsWith(".json")).sort(), (name) =>
+  const reports = names.filter((name) => briefFormat(name) !== undefined || name.endsWith(".json")).sort();
+  const documents = yield* Effect.forEach(reports, (name) =>
     fs.readFileString(path.join(directory, name)).pipe(
-      Effect.flatMap(decodeDocumentJson),
+      Effect.flatMap((source) => readDocument(name, source)),
       Effect.mapError((error) => new BoardError({ message: `${name}: ${error.message}` })),
     ));
   return yield* makeBoard(documents);
