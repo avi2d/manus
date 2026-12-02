@@ -105,7 +105,7 @@ const checkBrief = Effect.fnUntraced(function*(
 function nodeAt(body: readonly BodyNode[], [index, ...children]: readonly number[]): BodyNode | undefined {
   const node = index === undefined ? undefined : body[index];
   if (!children.length) return node;
-  if (node && "tag" in node) return nodeAt(node.children, children);
+  if (node && "tag" in node && "children" in node) return nodeAt(node.children, children);
 }
 
 const decodeHtmlBrief = Effect.fnUntraced(function*(source: string) {

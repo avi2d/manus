@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import type { LegacyReport as Report } from "./board.ts";
+import { DiagramFigure } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
 import { Actor, Disclosure, Field, Link, RecordCard, Section, Subsection, TextField } from "./page-ui.tsx";
 import { claimId, claimStatement, EvidenceLink, optionAnchor, StatementLink } from "./report-links.tsx";
@@ -141,6 +142,20 @@ function VisualReview({ report }: { readonly report: OfType<"visual-review"> }) 
       <Field label="Viewport">{report.viewport.width} × {report.viewport.height} CSS px</Field>
     </dl></Disclosure>
   </RecordCard>;
+}
+
+export function Diagrams({ report }: { readonly report: Report }): ReactElement | null {
+  const diagrams = report.diagrams ?? [];
+  if (!diagrams.length) return null;
+  return <Section id="diagrams" title={diagrams.length === 1 ? "Diagram" : "Diagrams"}>
+    {diagrams.map((diagram) => <div key={diagram.diagramId}>
+      <DiagramFigure id={`diagram-${diagram.diagramId}`}
+        title={diagram.title} source={diagram.source} description={diagram.description} />
+      {diagram.evidenceIds?.length ? <ul role="list" className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+        {diagram.evidenceIds.map((id) => <li key={id}><EvidenceLink report={report} id={id} /></li>)}
+      </ul> : null}
+    </div>)}
+  </Section>;
 }
 
 export function ReportDetails({ report, active, showChoiceQuestion }: {

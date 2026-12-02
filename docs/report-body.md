@@ -43,13 +43,14 @@ A body contains one or more block parts in reading order.
 
 | Part | Allowed content |
 | --- | --- |
-| Body | Paragraphs, blocks below, `h2` headings, and `section`. |
-| `section` | `h2` and `h3` headings, paragraphs, and blocks below. |
+| Body | Paragraphs, blocks below, `diagram`, `h2` headings, and `section`. |
+| `section` | `h2` and `h3` headings, paragraphs, blocks below, and `diagram`. |
 | `p`, `h2`, `h3` | Text and inline parts. |
 | `blockquote` | Paragraphs. |
 | `ul`, `ol` | `li` items with text, inline parts, paragraphs, or nested lists. |
 | `pre` | `code` containing literal text. |
-| `figure` | Paragraphs, code blocks, tables, and `figcaption` with text and inline parts. |
+| `figure` | Paragraphs, code blocks, tables, `diagram`, and `figcaption` with text and inline parts. |
+| `diagram` | Mermaid source as text with a title, a text description, and optional evidence links. No children. |
 | `table` | `caption`, `thead` with one `tr` of `th` cells, then `tbody` with one or more `tr` rows of `td` cells of the same width. |
 | `caption`, `th`, `td` | Text and inline parts. |
 | Inline parts | `strong`, `em`, `code`, `br`, and `a`. |
@@ -59,7 +60,11 @@ It accepts an absolute HTTP or HTTPS URL without credentials, `#evidence-ID`, or
 Do not nest links.
 No other attributes are allowed.
 Scripts, styles, form controls, images, and drawn diagrams are outside the pilot vocabulary.
-A figure can show Mermaid source as code with a text caption.
+A diagram shows Mermaid source as code with a title and a text description.
+Write a diagram as `<diagram>` with `notation`, `title`, and `description` attributes and the source as its text.
+Write `&lt;` for a literal `<` in the source, as in a Mermaid `<<interface>>` stereotype.
+Name evidence records in an optional `evidence` attribute with IDs separated by spaces.
+The matching JSON part holds the same fields and no children.
 
 ## HTML source
 

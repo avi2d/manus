@@ -1,17 +1,23 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
 import type { BodyNode } from "./body-parts.ts";
 import type { Brief } from "./brief.ts";
+import { DiagramFigure } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
 import { RecordCard, Section } from "./page-ui.tsx";
 import { Badge } from "./ui.tsx";
 
 function textOf(node: BodyNode): string {
-  return "text" in node ? node.text : node.children.map(textOf).join("");
+  if ("text" in node) return node.text;
+  if (node.tag === "diagram") return node.title;
+  return node.children.map(textOf).join("");
 }
 
 function part(node: BodyNode, key: number): ReactNode {
   if ("text" in node) return node.text;
   if (node.tag === "br") return <br key={key} />;
+  if (node.tag === "diagram") {
+    return <DiagramFigure key={key} title={node.title} source={node.source} description={node.description} />;
+  }
   const children = node.children.map(part);
   if (node.tag === "a") return <a key={key} href={node.href} className="text-link">{children}</a>;
   if (node.tag === "table") {

@@ -4,7 +4,16 @@ import { acceptsText, elementTag, isBodyLink, maxBodyDepth, type BodyNode, type 
 type Body = { readonly nodes: readonly BodyNode[]; readonly offsets: ReadonlyMap<BodyNode, number> };
 type BodyProblem = { readonly offset: number; readonly fix: string };
 type Frame = (
-  { readonly tag: "a"; readonly href: string } | { readonly tag: Exclude<BodyTag, "a"> }
+  { readonly tag: "a"; readonly href: string } |
+  {
+    readonly tag: "diagram";
+    readonly notation: string;
+    readonly title: string;
+    readonly description: string;
+    readonly evidence: string;
+    source: string;
+  } |
+  { readonly tag: Exclude<BodyTag, "a" | "diagram"> }
 ) & { readonly offset: number; readonly children: BodyNode[] };
 
 const entities: Readonly<Record<string, string>> = {
@@ -31,31 +40,38 @@ type Builder = {
   readonly append: (node: BodyNode, offset: number) => void;
 };
 
-function readHref(builder: Builder, tag: string, attrs: string, offset: number): string | undefined {
-  let href: string | undefined;
+function readAttrs(
+  builder: Builder,
+  tag: string,
+  attrs: string,
+  offset: number,
+  allowed: readonly string[],
+): ReadonlyMap<string, string> {
+  const found = new Map<string, string>();
   const attribute = /\s+([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gyu;
   while (/\S/u.test(attrs.slice(attribute.lastIndex))) {
     const start = attribute.lastIndex;
     const match = attribute.exec(attrs);
     if (!match) {
       builder.problems.push({ offset: offset + start, fix: `Remove the malformed attribute from <${tag}>.` });
-      return href;
+      break;
     }
-    const [text, name, doubleQuoted, singleQuoted] = match;
+    const [text, name = "", doubleQuoted, singleQuoted] = match;
     const at = offset + start + text.search(/\S/u);
     const value = doubleQuoted ?? singleQuoted;
-    if (tag !== "a" || name !== "href") {
+    if (!allowed.includes(name)) {
       builder.problems.push({ offset: at, fix: `Remove ${name} from <${tag}>; that attribute is not allowed.` });
-    } else if (href !== undefined) {
-      builder.problems.push({ offset: at, fix: "Keep exactly one href on <a>." });
+    } else if (found.has(name)) {
+      builder.problems.push({ offset: at, fix: `Keep exactly one ${name} on <${tag}>.` });
     } else if (value === undefined) {
-      href = "";
-      builder.problems.push({ offset: at, fix: "Put the href value in quotes." });
+      found.set(name, "");
+      builder.problems.push({ offset: at, fix: `Put the ${name} value in quotes.` });
     } else {
-      href = decodeText(value);
+      const decoded = decodeText(value);
+      found.set(name, decoded);
       const unknown = entityProblems(value, offset + start + text.length - value.length - 1);
       if (unknown.length) builder.problems.push(...unknown);
-      else if (!isBodyLink(href)) {
+      else if (tag === "a" && name === "href" && !isBodyLink(decoded)) {
         builder.problems.push({
           offset: at,
           fix: "Use an absolute HTTP or HTTPS URL without credentials, or link to a record.",
@@ -63,10 +79,37 @@ function readHref(builder: Builder, tag: string, attrs: string, offset: number):
       }
     }
   }
-  return href;
+  return found;
+}
+
+function readDiagramAttrs(builder: Builder, attrs: string, offset: number): {
+  readonly notation: string; readonly title: string; readonly description: string; readonly evidence: string;
+} {
+  const found = readAttrs(builder, "diagram", attrs, offset, ["notation", "title", "description", "evidence"]);
+  for (const name of ["notation", "title", "description"] as const) {
+    if (!found.has(name)) builder.problems.push({ offset, fix: `Add a quoted ${name} to <diagram>.` });
+  }
+  return {
+    notation: found.get("notation") ?? "",
+    title: found.get("title") ?? "",
+    description: found.get("description") ?? "",
+    evidence: found.get("evidence") ?? "",
+  };
 }
 
 function closeFrame(builder: Builder, frame: Frame): void {
+  if (frame.tag === "diagram") {
+    const evidenceIds = frame.evidence.trim().split(/\s+/u).filter((id) => id.length > 0);
+    builder.append({
+      tag: frame.tag,
+      notation: frame.notation,
+      source: frame.source.trim(),
+      title: frame.title,
+      description: frame.description,
+      ...(evidenceIds.length > 0 ? { evidenceIds } : {}),
+    }, frame.offset);
+    return;
+  }
   builder.append(frame.tag === "a"
     ? { tag: frame.tag, href: frame.href, children: frame.children }
     : { tag: frame.tag, children: frame.children }, frame.offset);
@@ -87,6 +130,23 @@ function closeTag(builder: Builder, tag: BodyTag, attrs: string, offset: number)
   }
 }
 
+function openDiagramTag(
+  builder: Builder,
+  attrs: string,
+  selfClosed: boolean,
+  attrsAt: number,
+  offset: number,
+): void {
+  const seen = readDiagramAttrs(builder, attrs, attrsAt);
+  const diagram: Frame = { tag: "diagram", offset, children: [], source: "", ...seen };
+  if (selfClosed) {
+    closeFrame(builder, diagram);
+    return;
+  }
+  if (builder.stack.length === maxBodyDepth) builder.problems.push({ offset, fix: `Limit nesting to ${maxBodyDepth} levels.` });
+  builder.stack.push(diagram);
+}
+
 function openTag(builder: Builder, tag: BodyTag, attrs: string, offset: number): void {
   const attrsAt = offset + 1 + tag.length;
   const slash = /(?<=^|[\s"'])\/\s*$/u.exec(attrs);
@@ -96,7 +156,11 @@ function openTag(builder: Builder, tag: BodyTag, attrs: string, offset: number):
       fix: tag === "br" ? "Write <br> without a slash." : `Close <${tag}> with </${tag}> instead of a slash.`,
     });
   }
-  const href = readHref(builder, tag, slash ? attrs.slice(0, slash.index) : attrs, attrsAt);
+  if (tag === "diagram") {
+    openDiagramTag(builder, slash ? attrs.slice(0, slash.index) : attrs, slash !== null, attrsAt, offset);
+    return;
+  }
+  const href = readAttrs(builder, tag, slash ? attrs.slice(0, slash.index) : attrs, attrsAt, tag === "a" ? ["href"] : []).get("href");
   if (tag === "a" && href === undefined) builder.problems.push({ offset, fix: "Add a quoted href to <a>." });
   const frame: Frame = tag === "a" ? { tag, href: href ?? "", offset, children: [] } : { tag, offset, children: [] };
   if (tag === "br" || slash) {
@@ -122,13 +186,22 @@ function parsePart(builder: Builder, match: RegExpExecArray): void {
   const offset = match.index;
   if (content !== undefined) {
     builder.problems.push(...entityProblems(content, offset));
+    const top = builder.stack.at(-1);
+    if (top?.tag === "diagram") {
+      top.source += decodeText(content);
+      return;
+    }
     const firstText = content.search(/\S/u);
-    if (acceptsText(builder.stack.at(-1)?.tag ?? "body") || firstText >= 0) {
+    if (acceptsText(top?.tag ?? "body") || firstText >= 0) {
       builder.append({ text: decodeText(content) }, offset + Math.max(0, firstText));
     }
     return;
   }
   const tag = originalTag?.toLowerCase() ?? "";
+  if (builder.stack.at(-1)?.tag === "diagram" && !(closing && tag === "diagram")) {
+    builder.problems.push({ offset, fix: `Move <${closing ? "/" : ""}${tag}> out of <diagram> or write &lt; for a literal <.` });
+    return;
+  }
   if (tag !== "a" && !elementTag(tag)) refuseTag(builder, tag, Boolean(closing), offset);
   else if (closing) closeTag(builder, tag, attrs, offset);
   else openTag(builder, tag, attrs, offset);

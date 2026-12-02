@@ -52,6 +52,19 @@ Text supports paragraphs, line breaks, emphasis, bold, lists, code, and absolute
 Raw HTML, images, and other Markdown constructs are not allowed.
 Use code spans or blocks to quote markup as literal text.
 
+## Diagrams
+
+Each report type accepts an optional `diagrams` array beside its claims and evidence.
+Diagram records version with the report format, so they carry no separate version.
+Each diagram names its ID, notation, source text, title, text description, and optional evidence links.
+The notation is `mermaid` and the source holds the diagram text under 4000 characters.
+The title names the diagram and the description carries the same point as the picture.
+Both hold [text](#text), so a heading or image in either is refused.
+Each evidence link names an evidence record in the same report.
+Inline text fields such as subjects, option labels, and criteria hold only text and never diagrams.
+The board shows each report-level diagram as a titled figure with its description, its source as code, and links to its evidence.
+A diagram inside a report body shows the figure without evidence links.
+
 ## What validation checks
 
 The CLI checks the shape and links within one file.

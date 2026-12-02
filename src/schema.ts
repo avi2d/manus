@@ -12,7 +12,8 @@ const UtcTimestamp = Schema.String.check(Schema.makeFilter((value) => {
   }
   return "Expected a UTC timestamp such as 2026-01-01T09:00:00Z";
 }));
-const Id = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9._-]*$/iu, {
+export const recordIdPattern = /^[a-z0-9][a-z0-9._-]*$/iu;
+const Id = Schema.String.check(Schema.isPattern(recordIdPattern, {
   message: "Expected an ID made of letters, digits, dots, underscores, or hyphens",
 }));
 const GitSha = Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/iu, {
@@ -73,6 +74,25 @@ const Claim = Schema.Union([
   Schema.Struct({ ...claimFields, checkStatus: Schema.Literal("not-checked"), evidenceIds: Schema.Array(Id) }),
 ]);
 
+export const maxDiagramSource = 4000;
+export const DiagramNotation = Schema.String.check(Schema.makeFilter((notation) => {
+  if (notation === "mermaid") return;
+  return "Use mermaid as the diagram notation.";
+}));
+export const DiagramSource = Schema.String.check(Schema.makeFilter((source) => {
+  if (!/\S/u.test(source)) return "Expected diagram source text";
+  if (source.length >= maxDiagramSource) return `Keep diagram source under ${maxDiagramSource} characters.`;
+}));
+const Diagram = Schema.Struct({
+  diagramId: Id,
+  notation: DiagramNotation,
+  source: DiagramSource,
+  title: Markdown,
+  description: Markdown,
+  evidenceIds: Schema.optionalKey(Schema.Array(Id)),
+});
+type Diagram = typeof Diagram.Type;
+
 const commonReportFields = {
   schemaVersion: SchemaVersion,
   reportId: Id,
@@ -86,7 +106,11 @@ const commonReportFields = {
   limits: Schema.Array(Markdown),
 };
 
-const reportFields = { ...commonReportFields, nextStepOwner: Schema.NullOr(Actor) };
+const reportFields = {
+  ...commonReportFields,
+  nextStepOwner: Schema.NullOr(Actor),
+  diagrams: Schema.optionalKey(Schema.Array(Diagram)),
+};
 
 const Brief = Schema.Struct({
   ...commonReportFields,
@@ -219,6 +243,17 @@ function checkOptions(
   return optionIds;
 }
 
+function checkDiagrams(
+  issues: Issue[],
+  diagrams: ReadonlyArray<Diagram>,
+  evidenceIds: ReadonlySet<string>,
+): void {
+  collectIds(issues, diagrams.map((diagram, i) => [diagram.diagramId, ["diagrams", i, "diagramId"]]));
+  diagrams.forEach((diagram, i) => {
+    checkReferences(issues, evidenceIds, diagram.evidenceIds ?? [], ["diagrams", i, "evidenceIds"], "evidence record");
+  });
+}
+
 function checkReportLinks(issues: Issue[], report: Pick<typeof Brief.Type, "claims" | "evidence">) {
   const claimIds = collectIds(issues, report.claims.map((claim, i) => [claim.claimId, ["claims", i, "claimId"]]));
   const evidenceIds = collectIds(
@@ -248,6 +283,7 @@ const ReportShape = Schema.Union([Research, Choice, Review, Status, VisualReview
 const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
   const issues: Issue[] = [];
   const { claimIds, evidenceIds } = checkReportLinks(issues, report);
+  checkDiagrams(issues, report.diagrams ?? [], evidenceIds);
 
   switch (report.type) {
     case "research": {

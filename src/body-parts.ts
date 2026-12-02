@@ -1,13 +1,16 @@
 import { Predicate, Schema, SchemaParser } from "effect";
-import { isWebLink } from "./markdown.ts";
+import { isWebLink, Markdown } from "./markdown.ts";
+import { DiagramNotation, DiagramSource, maxDiagramSource, recordIdPattern } from "./schema.ts";
 
 const prose = ["p", "ul", "ol", "pre", "figure", "table", "blockquote"] as const;
 const inline = ["strong", "em", "code", "br"] as const;
-const tags = [
+const elementTags = [
   ...prose, ...inline, "section", "h2", "h3", "li", "figcaption",
   "caption", "thead", "tbody", "tr", "th", "td",
 ] as const;
+const tags = [...elementTags, "diagram"] as const;
 const ElementTag = Schema.Literals(tags);
+const ElementName = Schema.Literals(elementTags);
 export const elementTag = Schema.is(ElementTag);
 const isEvidenceLink = (href: string) => /^#evidence-[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(href);
 const isQuestionLink = (href: string) => /^#question-[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(href);
@@ -21,21 +24,33 @@ const Link = Schema.Struct({
   href: Schema.String.check(Schema.makeFilter((href) =>
     isBodyLink(href) ? undefined : "Use an absolute HTTP or HTTPS URL without credentials, or link to a record")),
 });
-const Element = Schema.Struct({ tag: ElementTag });
-type Tag = (typeof Element.Type | typeof Link.Type)["tag"];
-type NodeShape = typeof Text.Type | (
+const Element = Schema.Struct({ tag: ElementName });
+type Tag = (typeof Element.Type | typeof Link.Type)["tag"] | "diagram";
+type DiagramShape = typeof DiagramNode.Type;
+type NodeShape = typeof Text.Type | DiagramShape | (
   (typeof Element.Type | typeof Link.Type) & { readonly children: readonly NodeShape[] }
 );
 
 const childrenSchema = Schema.Array(Schema.suspend((): Schema.Codec<NodeShape> => Node));
 const LinkNode = Schema.Struct({ ...Link.fields, children: childrenSchema });
 const ElementNode = Schema.Struct({ ...Element.fields, children: childrenSchema });
+const DiagramNode = Schema.Struct({
+  tag: Schema.Literal("diagram"),
+  notation: DiagramNotation,
+  source: DiagramSource,
+  title: Markdown,
+  description: Markdown,
+  evidenceIds: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isPattern(recordIdPattern, {
+    message: "Expected an ID made of letters, digits, dots, underscores, or hyphens",
+  })))),
+});
 // Schema.Union reports every member's issues, so one wrong field would also ask for the fields of other part shapes.
 const Node: Schema.Codec<NodeShape> = Schema.declareConstructor<NodeShape>()(
-  [Text, LinkNode, ElementNode],
-  ([text, link, element]) => (input, _ast, options) => {
+  [Text, LinkNode, DiagramNode, ElementNode],
+  ([text, link, diagram, element]) => (input, _ast, options) => {
     if (Predicate.isObject(input) && Object.hasOwn(input, "text")) return SchemaParser.decodeUnknownEffect(text)(input, options);
     if (Predicate.isObject(input) && input.tag === "a") return SchemaParser.decodeUnknownEffect(link)(input, options);
+    if (Predicate.isObject(input) && input.tag === "diagram") return SchemaParser.decodeUnknownEffect(diagram)(input, options);
     return SchemaParser.decodeUnknownEffect(element)(input, options);
   },
 );
@@ -48,8 +63,8 @@ const phrasing = [...inline, "a", "text"] as const;
 const noLink = [...inline, "text"] as const;
 const flow = [...prose, "h2", "section"] as const;
 const allowedChildren: Readonly<Record<Tag | "body", readonly (Tag | "text")[]>> = {
-  body: flow,
-  section: [...prose, "h2", "h3"],
+  body: [...flow, "diagram"],
+  section: [...prose, "h2", "h3", "diagram"],
   blockquote: ["p"],
   h2: phrasing,
   h3: phrasing,
@@ -63,7 +78,8 @@ const allowedChildren: Readonly<Record<Tag | "body", readonly (Tag | "text")[]>>
   ol: ["li"],
   li: [...phrasing, "p", "ul", "ol"],
   pre: ["code"],
-  figure: ["p", "pre", "table", "figcaption"],
+  figure: ["p", "pre", "table", "figcaption", "diagram"],
+  diagram: [],
   figcaption: phrasing,
   table: ["caption", "thead", "tbody"],
   caption: phrasing,
@@ -113,6 +129,20 @@ function linkIssue(href: string, records: RecordLinks, insideLink: boolean): str
 
 type Location = { readonly parent: Tag | "body"; readonly path: readonly number[]; readonly insideLink: boolean };
 
+function diagramIssue(node: DiagramShape, records: RecordLinks): string | undefined {
+  if (node.notation !== "mermaid") return "Use mermaid as the diagram notation.";
+  if (!/\S/u.test(node.title)) return "Add a title to the diagram.";
+  if (!/\S/u.test(node.description)) return "Add a text description to the diagram.";
+  if (!Schema.is(Markdown)(node.title)) return "Use supported Markdown for the diagram title.";
+  if (!Schema.is(Markdown)(node.description)) return "Use supported Markdown for the diagram description.";
+  if (!/\S/u.test(node.source)) return "Add diagram source text to the diagram.";
+  if (node.source.length >= maxDiagramSource) return `Keep diagram source under ${maxDiagramSource} characters.`;
+  for (const id of node.evidenceIds ?? []) {
+    if (!recordIdPattern.test(id)) return `Fix the diagram evidence ID: ${id}.`;
+    if (!records.evidence.has(id)) return `Add the evidence record for ${id} or fix the diagram evidence.`;
+  }
+}
+
 function partIssue(node: BodyNode, location: Location, records: RecordLinks): string | undefined {
   if (location.path.length > maxBodyDepth) return `Limit nesting to ${maxBodyDepth} levels.`;
   const tag = "tag" in node ? node.tag : "text";
@@ -126,16 +156,23 @@ function partIssue(node: BodyNode, location: Location, records: RecordLinks): st
 export function checkBody(body: readonly BodyNode[], records: RecordLinks): readonly BodyIssue[] {
   if (!body.length) return [{ path: [], fix: "Add a report part, such as <p>." }];
   const issues: BodyIssue[] = [];
-  function visit(nodes: readonly BodyNode[], location: Location): void {
-    for (const [index, node] of nodes.entries()) {
-      const path = [...location.path, index];
-      const fix = partIssue(node, { ...location, path }, records);
-      if (fix) issues.push({ path, fix });
-      if (!("tag" in node) || path.length > maxBodyDepth) continue;
-      visit(node.children, { parent: node.tag, path, insideLink: location.insideLink || node.tag === "a" });
-      const tableFix = node.tag === "table" ? tableIssue(node.children) : undefined;
+  function checkPart(node: BodyNode, path: readonly number[], location: Location): void {
+    const fix = partIssue(node, { ...location, path }, records);
+    if (fix) issues.push({ path, fix });
+    if (!("tag" in node) || path.length > maxBodyDepth) return;
+    if (node.tag === "diagram") {
+      const diagramFix = diagramIssue(node, records);
+      if (diagramFix) issues.push({ path, fix: diagramFix });
+      return;
+    }
+    visit(node.children, { parent: node.tag, path, insideLink: location.insideLink || node.tag === "a" });
+    if (node.tag === "table") {
+      const tableFix = tableIssue(node.children);
       if (tableFix) issues.push({ path, fix: tableFix });
     }
+  }
+  function visit(nodes: readonly BodyNode[], location: Location): void {
+    for (const [index, node] of nodes.entries()) checkPart(node, [...location.path, index], location);
   }
   visit(body, { parent: "body", path: [], insideLink: false });
   return issues;
