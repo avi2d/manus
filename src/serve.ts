@@ -16,11 +16,12 @@ export const readDocument = Effect.fnUntraced(function*(name: string, source: st
   return yield* decodeDocumentJson(source);
 });
 
-const loadBoard = Effect.fnUntraced(function*(directory: string) {
+export const loadBoard = Effect.fnUntraced(function*(directory: string, exclude: ReadonlySet<string> = new Set()) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const names = yield* fs.readDirectory(directory);
-  const reports = names.filter((name) => briefFormat(name) !== undefined || name.endsWith(".json")).sort();
+  const kept = names.filter((name) => !exclude.has(name));
+  const reports = kept.filter((name) => briefFormat(name) !== undefined || name.endsWith(".json")).sort();
   const loaded = yield* Effect.forEach(reports, (name) =>
     fs.readFileString(path.join(directory, name)).pipe(
       Effect.flatMap((source) => readDocument(name, source)),

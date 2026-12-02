@@ -81,6 +81,13 @@ Cleaning keeps the shape geometry, arrowheads, label offsets, and inline PNG ima
 A diagram whose source does not parse keeps its title, description, and source on the page with a named error.
 The failed picture never invalidates the report.
 
+## Offline copies
+
+The export command writes the current revision of one report as a single HTML file.
+The file inlines the board styles and each drawn picture, and carries the recorded answers.
+It holds no scripts, forms, handlers, or external references.
+Links to other reports become plain text, and a diagram with no picture keeps its title, description, and source.
+
 ## What validation checks
 
 The CLI checks the shape and links within one file.
