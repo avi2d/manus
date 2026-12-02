@@ -54,10 +54,9 @@ function attributesOf(tag: string): ReadonlyArray<readonly [string, string]> {
     [(match[1] ?? "").toLowerCase(), match[2] ?? match[3] ?? match[4] ?? ""] as const);
 }
 
-function tagViolations(tag: string): string[] {
-  const name = /^<\/?([a-z][^\s/>]*)/i.exec(tag)?.[1]?.toLowerCase();
-  if (name === undefined) return [];
-  const attributes = attributesOf(tag);
+type Attributes = ReturnType<typeof attributesOf>;
+
+function elementViolations(name: string, attributes: Attributes): string[] {
   const found: string[] = [];
   if (name === "script") found.push("Inline scripts are not allowed");
   if (name === "form") found.push("Forms are not allowed");
@@ -65,14 +64,24 @@ function tagViolations(tag: string): string[] {
   if (name === "meta" && attributes.some(([key, value]) => key === "http-equiv" && value.toLowerCase() === "refresh")) {
     found.push("Page redirects are not allowed");
   }
-  for (const [key, value] of attributes) {
-    if (/^on[a-z]/.test(key)) found.push("Event handler attributes are not allowed");
-    if (referenceAttributes.has(key) && !value.startsWith("#") && !value.startsWith("data:image/")) {
-      found.push("External references are not allowed: " + value);
-    }
-    if (key === "style" && /url\(\s*["']?(?!#|data:image\/)/i.test(value)) found.push("External style references are not allowed");
-  }
   return found;
+}
+
+function attributeViolation([key, value]: readonly [string, string]): string | undefined {
+  if (/^on[a-z]/.test(key)) return "Event handler attributes are not allowed";
+  if (referenceAttributes.has(key) && !value.startsWith("#") && !value.startsWith("data:image/")) {
+    return "External references are not allowed: " + value;
+  }
+  if (key === "style" && /url\(\s*["']?(?!#|data:image\/)/i.test(value)) return "External style references are not allowed";
+  return undefined;
+}
+
+function tagViolations(tag: string): string[] {
+  const name = /^<\/?([a-z][^\s/>]*)/i.exec(tag)?.[1]?.toLowerCase();
+  if (name === undefined) return [];
+  const attributes = attributesOf(tag);
+  const attributeFound = attributes.map(attributeViolation).filter((message) => message !== undefined);
+  return [...elementViolations(name, attributes), ...attributeFound];
 }
 
 function styleViolations(page: string): string[] {

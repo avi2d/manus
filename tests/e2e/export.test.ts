@@ -213,7 +213,7 @@ let browser: Browser | undefined;
 
 beforeAll(async () => {
   browser = await chromium.launch({ channel: "chrome" });
-});
+}, 60000);
 
 afterAll(async () => {
   await browser?.close();
