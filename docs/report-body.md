@@ -62,6 +62,7 @@ No other attributes are allowed.
 Scripts, styles, form controls, images, and drawn diagrams are outside the pilot vocabulary.
 A diagram shows Mermaid source as code with a title and a text description.
 Write a diagram as `<diagram>` with `notation`, `title`, and `description` attributes and the source as its text.
+Write `&lt;` for a literal `<` in the source, as in a Mermaid `<<interface>>` stereotype.
 Name evidence records in an optional `evidence` attribute with IDs separated by spaces.
 The matching JSON part holds the same fields and no children.
 
