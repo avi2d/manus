@@ -2,7 +2,7 @@ import { reportType, reportUrl, type BoardEntry, type Decision, type Report } fr
 import { BriefBody, BriefQuestions } from "./brief-view.tsx";
 import { Markdown, markdownTitle } from "./markdown-view.tsx";
 import { Actor, Disclosure, Empty, Field, Link, RecordCard, TextField, page } from "./page-ui.tsx";
-import { ReportDetails } from "./report-details.tsx";
+import { Diagrams, ReportDetails } from "./report-details.tsx";
 import { ClaimSection } from "./report-claims.tsx";
 import { Decisions } from "./report-decisions.tsx";
 import { EvidenceSection } from "./report-evidence.tsx";
@@ -192,6 +192,7 @@ function ReportSections({ entry, showChoiceQuestion }: {
   return <>
     {isChoice ? details : null}
     <EvidenceSection report={report} />
+    <Diagrams diagrams={report.diagrams ?? []} />
     <Decisions decisions={decisions} report={report} />
     {!isChoice ? details : null}
     <ClaimSection report={report} />
