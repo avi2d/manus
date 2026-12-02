@@ -78,7 +78,8 @@ The file name carries the report file, the diagram ID, and a hash of the diagram
 A second run reuses pictures whose source and converter did not change, and removes pictures no report names.
 The board runs the same step at startup and serves each picture with its figure.
 Restart the board to show a report saved while it runs.
-A diagram whose source does not parse keeps its title, description, and source on the page with a named error, and the command exits with code 1 after naming the file and diagram.
+A diagram whose source does not parse keeps its title, description, and source on the page with a named error.
+The command then names the file and diagram, and exits with code 1.
 
 ## Run the tests
 

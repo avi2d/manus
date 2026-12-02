@@ -113,7 +113,7 @@ export function diagramFileName(file: string, diagramKey: string, source: string
 
 const diagramFilePattern = /\.diagram\..+\.[0-9a-f]{16}\.svg$/;
 
-export function reportDiagrams(report: Report): ReadonlyArray<{ readonly key: string; readonly source: string }> {
+function reportDiagrams(report: Report): ReadonlyArray<{ readonly key: string; readonly source: string }> {
   if (report.type === "brief") return bodyDiagrams(report.body).map(({ key, node }) => ({ key, source: node.source }));
   return (report.diagrams ?? []).map((diagram) => ({ key: diagram.diagramId, source: diagram.source }));
 }
@@ -129,7 +129,7 @@ function staleDiagramFiles(listing: readonly string[], documents: ReadonlyArray<
     (owners.some((owner) => name.startsWith(owner)) || !reportOwners.some((owner) => name.startsWith(owner))));
 }
 export type DiagramFailure = { readonly file: string; readonly diagramId: string; readonly message: string };
-export type EnsuredDiagram = { readonly file: string; readonly svg: string };
+type EnsuredDiagram = { readonly file: string; readonly svg: string };
 export type ReportDiagrams = {
   readonly images: Map<string, EnsuredDiagram>;
   readonly errors: Map<string, string>;
