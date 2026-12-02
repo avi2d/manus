@@ -103,6 +103,12 @@ test("wraps bare shapes in a labeled svg root instead of returning fragments", (
   expect(svg).toContain(`xmlns="http://www.w3.org/2000/svg"`);
 });
 
+test("gives the cleaned picture its viewBox width instead of a full width", () => {
+  const svg = sanitizeSvg(`<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 200 100"><rect width="10" height="10"/></svg>`);
+  expect(svg).toContain(`width="200"`);
+  expect(svg).not.toContain("100%");
+});
+
 test("hashes diagram sources to sixteen hex characters", () => {
   const first = diagramHash(flow);
   expect(first).toMatch(/^[0-9a-f]{16}$/);

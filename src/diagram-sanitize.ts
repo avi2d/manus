@@ -348,12 +348,20 @@ function serialize(node: SvgNode): string {
   return "<" + node.tag + attrs + ">" + node.children.map(serialize).join("") + "</" + node.tag + ">";
 }
 
+function viewBoxWidth(attrs: readonly Attr[]): string | undefined {
+  const parts = attrs.find(([name]) => name === "viewBox")?.[1].trim().split(/[\s,]+/);
+  const width = parts?.[2] === undefined ? Number.NaN : Number(parts[2]);
+  return Number.isFinite(width) && width > 0 ? String(width) : undefined;
+}
+
 export function sanitizeSvg(source: string): string {
   const nodes = parseSvg(source).flatMap(sanitizeNode);
   const figures = nodes.filter((node): node is Extract<SvgNode, { tag: string }> => "tag" in node);
   if (figures.length === 1 && figures[0]?.tag === "svg") {
     const figure = figures[0];
-    const attrs = figure.attrs.filter(([name]) => name !== "xmlns");
+    const natural = viewBoxWidth(figure.attrs);
+    const attrs = figure.attrs.filter(([name]) => name !== "xmlns" && (name !== "width" || natural === undefined));
+    if (natural !== undefined) attrs.push(["width", natural]);
     return serialize({ tag: "svg", attrs: [["xmlns", "http://www.w3.org/2000/svg"], ...attrs], children: figure.children });
   }
   return serialize({

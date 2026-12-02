@@ -82,7 +82,8 @@ test("shows the drawn diagram with its description and the source behind a toggl
       const image = page.match(/\/diagrams\/[^"]+/)?.[0];
       expect(image?.endsWith(".svg")).toBe(true);
       expect(page).toContain(`<img src="${image ?? ""}"`);
-      expect(page).toContain(`alt="Timer circuit. The timer switches the lamp."`);
+      expect(page).toContain(`alt="Timer circuit"`);
+      expect(page).toContain("max-w-full");
       const drawing = await fetch(new URL(image ?? "", base));
       expect(drawing.status).toBe(200);
       expect(drawing.headers.get("content-type")).toStartWith("image/svg+xml");
@@ -165,7 +166,7 @@ test("draws a diagram inside a brief body instead of showing only its source", a
       const page = await html(base, "/reports/desk-brief/1");
       const image = page.match(/\/diagrams\/[^"]+/)?.[0];
       expect(image?.endsWith(".svg")).toBe(true);
-      expect(page).toContain(`alt="Timer circuit. The timer switches the lamp."`);
+      expect(page).toContain(`alt="Timer circuit"`);
       const drawing = await fetch(new URL(image ?? "", base));
       expect(drawing.status).toBe(200);
       const svg = await drawing.text();

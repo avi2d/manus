@@ -11,11 +11,11 @@ export function DiagramFigure({ title, source, description, id, name, image, err
   readonly title: string; readonly source: string; readonly description: string; readonly id?: string | undefined;
   readonly name?: string | undefined; readonly image?: string | undefined; readonly error?: string | undefined;
 }): ReactElement {
-  const alt = markdownTitle(title) + ". " + markdownTitle(description);
+  const alt = markdownTitle(title);
   return <figure id={id} tabIndex={id ? -1 : undefined}>
     <figcaption><Markdown text={title} inline /></figcaption>
     {error !== undefined ? <p role="alert">Diagram "{name ?? "diagram"}" did not render: {error}</p> : null}
-    {image !== undefined ? <img src={image} alt={alt} className="h-auto w-full" /> : null}
+    {image !== undefined ? <img src={image} alt={alt} className="h-auto max-w-full" /> : null}
     <Markdown text={description} />
     <Disclosure label="Source"><pre><code>{source}</code></pre></Disclosure>
   </figure>;
