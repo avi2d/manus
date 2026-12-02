@@ -1,7 +1,7 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
-import type { BodyNode } from "./body-parts.ts";
+import { bodyDiagramKey, type BodyNode } from "./body-parts.ts";
 import type { Brief } from "./brief.ts";
-import { DiagramFigure } from "./diagram-view.tsx";
+import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
 import { RecordCard, Section } from "./page-ui.tsx";
 import { Badge } from "./ui.tsx";
@@ -12,13 +12,16 @@ function textOf(node: BodyNode): string {
   return node.children.map(textOf).join("");
 }
 
-function part(node: BodyNode, key: number): ReactNode {
+function part(node: BodyNode, path: readonly number[], assets: DiagramAssets | undefined): ReactNode {
+  const key = path.at(-1);
   if ("text" in node) return node.text;
   if (node.tag === "br") return <br key={key} />;
   if (node.tag === "diagram") {
-    return <DiagramFigure key={key} title={node.title} source={node.source} description={node.description} />;
+    const name = bodyDiagramKey(path);
+    return <DiagramFigure key={key} name={name} title={node.title} source={node.source} description={node.description}
+      image={assets?.images.get(name)} error={assets?.errors.get(name)} />;
   }
-  const children = node.children.map(part);
+  const children = node.children.map((child, index) => part(child, [...path, index], assets));
   if (node.tag === "a") return <a key={key} href={node.href} className="text-link">{children}</a>;
   if (node.tag === "table") {
     const [caption] = node.children;
@@ -30,8 +33,10 @@ function part(node: BodyNode, key: number): ReactNode {
   return createElement(node.tag, { key }, children);
 }
 
-export function BriefBody({ body }: { readonly body: Brief["body"] }): ReactElement {
-  return <div className="report-body markdown">{body.map(part)}</div>;
+export function BriefBody({ body, assets }: {
+  readonly body: Brief["body"]; readonly assets?: DiagramAssets | undefined;
+}): ReactElement {
+  return <div className="report-body markdown">{body.map((node, index) => part(node, [index], assets))}</div>;
 }
 
 type Question = Brief["questions"][number];

@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
-import { BunRuntime } from "@effect/platform-bun";
-import { Console, Effect, Result, Schema, SchemaAST, SchemaIssue } from "effect";
+import { BunFileSystem, BunPath, BunRuntime } from "@effect/platform-bun";
+import { Console, Effect, FileSystem, Path, Result, Schema, SchemaAST, SchemaIssue } from "effect";
 import { briefFormat, decodeBrief } from "./brief.ts";
+import { ensureDiagrams, type DiagramFile } from "./diagrams.ts";
 import { guide } from "./guide.ts";
 import { decodeDocument } from "./schema.ts";
-import { serve } from "./serve.ts";
+import { readDocument, serve } from "./serve.ts";
 
 class FileReadError extends Schema.TaggedError<FileReadError>()("FileReadError", {
   path: Schema.String,
@@ -61,13 +62,54 @@ function printErrors(issues: Issues) {
   return Effect.forEach(issues, (issue) => Console.error(`${formatPath(issue.path)}: ${issue.message}`));
 }
 
+const render = Effect.fnUntraced(function*(args: readonly string[]) {
+  const [directory = "examples", ...extra] = args;
+  if (extra.length > 0 || directory.startsWith("-")) {
+    yield* Console.error("Usage: manus render [dir]");
+    return 2;
+  }
+  const program = Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const listing = yield* fs.readDirectory(directory).pipe(
+      Effect.mapError((cause) => "Cannot list " + directory + ": " + String(cause)),
+    );
+    const names = listing.filter((name) => briefFormat(name) !== undefined || name.endsWith(".json")).sort();
+    const documents: DiagramFile[] = [];
+    const problems: string[] = [];
+    for (const name of names) {
+      const source = yield* fs.readFileString(path.join(directory, name)).pipe(
+        Effect.mapError((cause) => "Cannot read " + name + ": " + String(cause)),
+      );
+      const decoded = yield* readDocument(name, source).pipe(Effect.result);
+      if (Result.isFailure(decoded)) {
+        problems.push(name + ": " + decoded.failure.message);
+        continue;
+      }
+      if (decoded.success.type !== "decision") documents.push({ file: name, report: decoded.success });
+    }
+    const ensured = yield* ensureDiagrams({ directory, documents }).pipe(
+      Effect.mapError((cause) => cause.message),
+    );
+    const failures = [...problems, ...ensured.failures.map((failure) =>
+      failure.file + ": diagram \"" + failure.diagramId + "\" did not render: " + failure.message)];
+    if (failures.length > 0) yield* Console.error(failures.join("\n"));
+    yield* Console.log("Rendered " + ensured.rendered + " diagram(s), " + ensured.skipped + " up to date.");
+    return failures.length > 0 ? 1 : 0;
+  });
+  return yield* program.pipe(
+    Effect.provide([BunFileSystem.layer, BunPath.layer]),
+    Effect.catch((message) => Console.error(message).pipe(Effect.as(1))),
+  );
+});
 const main = Effect.gen(function*() {
   const [command, ...args] = process.argv.slice(2);
   if (command === "serve") return yield* serve(args);
+  if (command === "render") return yield* render(args);
   if (command === "guide") return yield* guide(args);
   const [path, ...extra] = args;
   if (command !== "validate" || !path || extra.length > 0) {
-    yield* Console.error("Usage: manus validate <file> | manus serve [dir] [--port <0-65535>] | manus guide [topic]");
+    yield* Console.error("Usage: manus validate <file> | manus render [dir] | manus serve [dir] [--port <0-65535>] | manus guide [topic]");
     return 2;
   }
 

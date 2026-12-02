@@ -59,6 +59,22 @@ export const Body = Schema.Array(Node);
 export type BodyNode = typeof Body.Type[number];
 export type BodyTag = Tag;
 
+export function bodyDiagramKey(path: readonly number[]): string {
+  return "body-" + path.join(".");
+}
+
+export function bodyDiagrams(
+  body: readonly BodyNode[],
+  path: readonly number[] = [],
+): ReadonlyArray<{ readonly key: string; readonly node: DiagramShape }> {
+  return body.flatMap((node, index) => {
+    const at = [...path, index];
+    if (!("tag" in node)) return [];
+    if (node.tag === "diagram") return [{ key: bodyDiagramKey(at), node }];
+    return bodyDiagrams(node.children, at);
+  });
+}
+
 const phrasing = [...inline, "a", "text"] as const;
 const noLink = [...inline, "text"] as const;
 const flow = [...prose, "h2", "section"] as const;

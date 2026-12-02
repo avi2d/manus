@@ -1,0 +1,193 @@
+import { expect, test } from "bun:test";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import status from "../../examples/status.json";
+
+const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
+const newline = String.fromCharCode(10);
+const flow = "flowchart LR" + newline + " Timer[Timer] --> Lamp[Lamp]";
+const broken = "not mermaid at all((((";
+
+function timerJson(diagrams: unknown): string {
+  return JSON.stringify({ ...status, reportId: "timer", version: 1, diagrams });
+}
+
+function lampDiagrams() {
+  return [{ diagramId: "flow", notation: "mermaid", source: flow, title: "Timer circuit", description: "The timer switches the lamp." }];
+}
+
+function brokenDiagrams() {
+  return [...lampDiagrams(),
+    { diagramId: "broken", notation: "mermaid", source: broken, title: "Broken", description: "A broken diagram." },
+  ];
+}
+
+function diagramFiles(directory: string): string[] {
+  return readdirSync(directory).filter((name) => name.includes(".diagram."));
+}
+
+function startBoard(directory: string) {
+  return Bun.spawn([process.execPath, cli, "serve", directory, "--port", "0"], { stdout: "pipe", stderr: "pipe" });
+}
+
+async function firstLine(stream: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) throw new Error("The board exited without printing its URL.");
+      text += decoder.decode(chunk.value, { stream: true });
+      const end = text.indexOf(newline);
+      if (end >= 0) return text.slice(0, end);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function withBoard<T>(directory: string, check: (base: URL) => Promise<T>): Promise<T> {
+  const server = startBoard(directory);
+  try {
+    const base = new URL(await firstLine(server.stdout));
+    expect(base.hostname).toBe("127.0.0.1");
+    return await check(base);
+  } finally {
+    server.kill();
+    await server.exited;
+  }
+}
+
+async function html(base: URL, path: string): Promise<string> {
+  const response = await fetch(new URL(path, base));
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toStartWith("text/html");
+  return response.text();
+}
+
+test("shows the drawn diagram with its description and the source behind a toggle", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    writeFileSync(join(directory, "timer.json"), timerJson(lampDiagrams()));
+    await withBoard(directory, async (base) => {
+      const page = await html(base, "/reports/timer/1");
+      expect(page).toContain("<figure");
+      expect(page).toContain(`id="diagram-flow"`);
+      expect(page).toContain("The timer switches the lamp.");
+      expect(page).toMatch(/<summary[^>]*>Source<\/summary>/);
+      expect(page).toContain("flowchart LR");
+      const image = page.match(/\/diagrams\/[^"]+/)?.[0];
+      expect(image?.endsWith(".svg")).toBe(true);
+      expect(page).toContain(`<img src="${image ?? ""}"`);
+      expect(page).toContain(`alt="Timer circuit"`);
+      expect(page).toContain("max-w-full");
+      const drawing = await fetch(new URL(image ?? "", base));
+      expect(drawing.status).toBe(200);
+      expect(drawing.headers.get("content-type")).toStartWith("image/svg+xml");
+      const svg = await drawing.text();
+      expect(svg.startsWith("<svg")).toBe(true);
+      expect(svg).toContain(">Timer</");
+      expect(svg).toContain(">Lamp</");
+      expect(svg).not.toContain("<script");
+      expect(svg).not.toContain("https://");
+      expect(diagramFiles(directory)).toHaveLength(1);
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("names the broken diagram on the page instead of refusing the board", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    writeFileSync(join(directory, "timer.json"), timerJson(brokenDiagrams()));
+    await withBoard(directory, async (base) => {
+      const page = await html(base, "/reports/timer/1");
+      expect(page).toContain(`<img src="/diagrams/`);
+      expect(page).toContain(`role="alert"`);
+      expect(page).toContain("broken");
+      expect(page).toContain("did not render:");
+      expect(page).toContain("No diagram type detected");
+      await html(base, "/");
+      expect(diagramFiles(directory)).toHaveLength(1);
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("writes diagram files when rendering a directory instead of serving it", () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-render-"));
+  try {
+    writeFileSync(join(directory, "timer.json"), timerJson(lampDiagrams()));
+    const first = Bun.spawnSync([process.execPath, cli, "render", directory]);
+    expect(first.exitCode).toBe(0);
+    expect(first.stderr.toString()).toBe("");
+    expect(diagramFiles(directory)).toHaveLength(1);
+    const second = Bun.spawnSync([process.execPath, cli, "render", directory]);
+    expect(second.exitCode).toBe(0);
+    expect(second.stdout.toString()).toContain("up to date");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("exits nonzero and names the broken diagram instead of writing it", () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-render-"));
+  try {
+    writeFileSync(join(directory, "timer.json"), timerJson([{ diagramId: "broken", notation: "mermaid", source: broken, title: "Broken", description: "A broken diagram." }]));
+    const result = Bun.spawnSync([process.execPath, cli, "render", directory]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain(`timer.json: diagram "broken" did not render:`);
+    expect(diagramFiles(directory)).toHaveLength(0);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+function briefWithDiagram(): string {
+  const records = {
+    schemaVersion: 1, type: "brief", reportId: "desk-brief", version: 1, subject: "Desk light", scope: "Window desk",
+    conclusion: "Keep the lamp.", author: { kind: "agent", name: "Desk agent" }, nextStep: null,
+    limits: [], claims: [], evidence: [], questions: [],
+  };
+  const body = `<section><h2>Timer</h2><diagram notation="mermaid" title="Timer circuit" description="The timer switches the lamp.">${flow}</diagram></section>`;
+  return `---\n${JSON.stringify(records)}\n---\n${body}\n`;
+}
+
+test("draws a diagram inside a brief body instead of showing only its source", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    writeFileSync(join(directory, "desk.html"), briefWithDiagram());
+    await withBoard(directory, async (base) => {
+      const page = await html(base, "/reports/desk-brief/1");
+      const image = page.match(/\/diagrams\/[^"]+/)?.[0];
+      expect(image?.endsWith(".svg")).toBe(true);
+      expect(page).toContain(`alt="Timer circuit"`);
+      const drawing = await fetch(new URL(image ?? "", base));
+      expect(drawing.status).toBe(200);
+      const svg = await drawing.text();
+      expect(svg).toContain(">Timer</");
+      expect(svg).not.toContain("<script");
+      expect(diagramFiles(directory)).toEqual([expect.stringMatching(/^desk\.diagram\.body-0\.1\.[0-9a-f]{16}\.svg$/)]);
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("draws brief body diagrams when rendering a directory instead of skipping briefs", () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-render-"));
+  try {
+    writeFileSync(join(directory, "desk.html"), briefWithDiagram());
+    const result = Bun.spawnSync([process.execPath, cli, "render", directory]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toContain("Rendered 1 diagram(s)");
+    expect(diagramFiles(directory)).toHaveLength(1);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

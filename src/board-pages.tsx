@@ -1,5 +1,6 @@
 import { reportType, reportUrl, type BoardEntry, type Decision, type Report } from "./board.ts";
 import { BriefBody, BriefQuestions } from "./brief-view.tsx";
+import type { DiagramAssets } from "./diagram-view.tsx";
 import { Markdown, markdownTitle } from "./markdown-view.tsx";
 import { Actor, Disclosure, Empty, Field, Link, RecordCard, TextField, page } from "./page-ui.tsx";
 import { Diagrams, ReportDetails } from "./report-details.tsx";
@@ -176,12 +177,12 @@ function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   </aside>;
 }
 
-function ReportSections({ entry, showChoiceQuestion }: {
-  readonly entry: BoardEntry; readonly showChoiceQuestion: boolean;
+function ReportSections({ entry, showChoiceQuestion, assets }: {
+  readonly entry: BoardEntry; readonly showChoiceQuestion: boolean; readonly assets?: DiagramAssets | undefined;
 }) {
   const { report, decisions, state } = entry;
   if (report.type === "brief") return <>
-    <BriefBody body={report.body} />
+    <BriefBody body={report.body} assets={assets} />
     <BriefQuestions questions={report.questions} />
     <EvidenceSection report={report} />
     <Decisions decisions={decisions} report={report} />
@@ -192,7 +193,7 @@ function ReportSections({ entry, showChoiceQuestion }: {
   return <>
     {isChoice ? details : null}
     <EvidenceSection report={report} />
-    <Diagrams report={report} />
+    <Diagrams report={report} assets={assets} />
     <Decisions decisions={decisions} report={report} />
     {!isChoice ? details : null}
     <ClaimSection report={report} />
@@ -205,7 +206,7 @@ function hasSidebar(entry: BoardEntry): boolean {
     (stepOwner(entry) !== null || activeStep(entry) !== undefined);
 }
 
-export function reportPage(entry: BoardEntry): string {
+export function reportPage(entry: BoardEntry, assets?: DiagramAssets): string {
   const { report, state } = entry;
   const active = state.kind === "active";
   const owner = stepOwner(entry);
@@ -230,7 +231,7 @@ export function reportPage(entry: BoardEntry): string {
       <Summary entry={entry} />
       {showSidebar ? <ReportSidebar entry={entry} /> : null}
       <div className="min-w-0 space-y-6 lg:col-start-1">
-        <ReportSections entry={entry} showChoiceQuestion={!showSidebar} />
+        <ReportSections entry={entry} showChoiceQuestion={!showSidebar} assets={assets} />
         <Disclosure label="Report details" id="context">
           <dl className="space-y-3">
             <Field label="Author">{sameAuthor ? <Link href="#next-step">Same as next owner</Link> : <Actor value={report.author} />}</Field>

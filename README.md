@@ -65,6 +65,22 @@ The server listens only on IPv4 loopback.
 The default port is 3000.
 If it is in use, pass `--port 0` to choose a free port.
 
+## Draw the diagrams
+
+Save a report with diagrams, then draw its pictures:
+
+```sh
+bun src/cli.ts render ./reports
+```
+
+The command reads the directory reports, briefs included, and writes one sanitized SVG per diagram beside the report that names it.
+The file name carries the report file, the diagram ID, and a hash of the diagram source and the converter version.
+A second run reuses pictures whose source and converter did not change, and removes pictures no report names.
+The board runs the same step at startup and serves each picture with its figure.
+Restart the board to show a report saved while it runs.
+A diagram whose source does not parse keeps its title, description, and source on the page with a named error.
+The command then names the file and diagram, and exits with code 1.
+
 ## Run the tests
 
 ```sh
