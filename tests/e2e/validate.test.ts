@@ -173,6 +173,12 @@ test("refuses an unknown diagram notation instead of saving source the board can
   refusal({ ...research, diagrams: [{ ...diagram, notation: "plantuml" }] }, "$.diagrams[0].notation");
 });
 
+test("refuses diagram source at 4000 characters instead of treating the limit as inclusive", () => {
+  expect(validateJson(JSON.stringify({ ...research, diagrams: [{ ...diagram, source: "A".repeat(3999) }] })).code).toBe(0);
+  expect(refusal({ ...research, diagrams: [{ ...diagram, source: "A".repeat(4000) }] }, "$.diagrams[0].source"))
+    .toContain("Keep diagram source under 4000 characters.");
+});
+
 test("refuses an oversized diagram source instead of saving text the page cannot show", () => {
   refusal({ ...research, diagrams: [{ ...diagram, source: "A-->B\n".repeat(700) }] }, "$.diagrams[0].source");
 });

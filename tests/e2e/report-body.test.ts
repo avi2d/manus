@@ -176,6 +176,57 @@ test("accepts a JSON diagram part instead of refusing a titled figure", () => {
   expect(validate("report.json", source).code).toBe(0);
 });
 
+test.each([
+  ["title", "# Timer flow"],
+  ["title", "![Timer](https://example.test/timer.png)"],
+  ["description", "# The timer turns off the lamp."],
+  ["description", "![Timer](https://example.test/timer.png)"],
+] as const)("refuses diagram %s with unsupported Markdown %s instead of rendering empty text", (field, value) => {
+  const attrs = {
+    notation: "mermaid",
+    title: "Timer flow",
+    description: "The timer turns off the lamp.",
+    [field]: value,
+  };
+  const attributes = Object.entries(attrs).map(([name, text]) => `${name}="${text}"`).join(" ");
+  const result = validate("html", html(`<diagram ${attributes}>${diagramSource}</diagram>`));
+  expect(result.code).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toContain(`Line 4: Use supported Markdown for the diagram ${field}.`);
+});
+
+test.each(["html", "report.json"] as const)(
+  "refuses diagram source at 4000 characters in %s instead of treating the limit as inclusive",
+  (extension) => {
+    function document(length: number) {
+      const source = "A".repeat(length);
+      return extension === "html" ? html(`<diagram ${diagramAttrs}>${source}</diagram>`)
+        : JSON.stringify({ records, body: [{
+          tag: "diagram", notation: "mermaid", title: "Timer flow",
+          description: "The timer turns off the lamp.", source,
+        }] });
+    }
+    expect(validate(extension, document(3999)).code).toBe(0);
+    const result = validate(extension, document(4000));
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("Keep diagram source under 4000 characters.");
+  },
+);
+
+test.each(["<<interface>> A", "<widget>", "</widget>", "<p>", "</p>", "<diagram>"])(
+  "refuses diagram literal markup %s with escape advice instead of telling the author to delete it",
+  (source) => {
+    const result = validate("html", html(`<diagram ${diagramAttrs}>classDiagram\n${source}</diagram>`));
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("write &lt; for a literal <.");
+    expect(result.stderr).not.toContain("Remove <");
+    expect(result.stderr).not.toContain("Add a quoted");
+    expect(result.stderr).not.toContain("no matching tag");
+    const escaped = source.replaceAll("<", "&lt;");
+    expect(validate("html", html(`<diagram ${diagramAttrs}>classDiagram\n${escaped}</diagram>`)).code).toBe(0);
+  },
+);
+
 test("refuses a diagram without a text description instead of showing a figure no one can check", () => {
   const body = `<section><h2>Timer</h2><diagram notation="mermaid" title="Timer flow">${diagramSource}</diagram></section>`;
   expect(validate("html", html(body)).stderr).toBe("Line 4: Add a quoted description to <diagram>.\n");

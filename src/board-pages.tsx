@@ -192,7 +192,7 @@ function ReportSections({ entry, showChoiceQuestion }: {
   return <>
     {isChoice ? details : null}
     <EvidenceSection report={report} />
-    <Diagrams diagrams={report.diagrams ?? []} />
+    <Diagrams report={report} />
     <Decisions decisions={decisions} report={report} />
     {!isChoice ? details : null}
     <ClaimSection report={report} />

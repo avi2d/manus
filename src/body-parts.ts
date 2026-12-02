@@ -133,8 +133,10 @@ function diagramIssue(node: DiagramShape, records: RecordLinks): string | undefi
   if (node.notation !== "mermaid") return "Use mermaid as the diagram notation.";
   if (!/\S/u.test(node.title)) return "Add a title to the diagram.";
   if (!/\S/u.test(node.description)) return "Add a text description to the diagram.";
+  if (!Schema.is(Markdown)(node.title)) return "Use supported Markdown for the diagram title.";
+  if (!Schema.is(Markdown)(node.description)) return "Use supported Markdown for the diagram description.";
   if (!/\S/u.test(node.source)) return "Add diagram source text to the diagram.";
-  if (node.source.length > maxDiagramSource) return `Keep diagram source under ${maxDiagramSource} characters.`;
+  if (node.source.length >= maxDiagramSource) return `Keep diagram source under ${maxDiagramSource} characters.`;
   for (const id of node.evidenceIds ?? []) {
     if (!recordIdPattern.test(id)) return `Fix the diagram evidence ID: ${id}.`;
     if (!records.evidence.has(id)) return `Add the evidence record for ${id} or fix the diagram evidence.`;

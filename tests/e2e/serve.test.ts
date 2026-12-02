@@ -418,7 +418,7 @@ test("escapes HTML written as literal text instead of turning it into elements",
   }
 });
 
-test("shows each diagram as a titled figure with its description and source instead of plain code", async () => {
+test("shows diagram evidence links beside its title, description, and source instead of hiding the references", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
   try {
     const diagram = {
@@ -427,7 +427,7 @@ test("shows each diagram as a titled figure with its description and source inst
       source: "flowchart LR; Timer -->|turns off| Lamp",
       title: "Timer flow",
       description: "The timer turns off the lamp.",
-      evidenceIds: [],
+      evidenceIds: ["export-run"],
     };
     writeFileSync(join(directory, "research.json"), JSON.stringify({ ...research, diagrams: [diagram] }));
     const briefRecords = {
@@ -457,7 +457,12 @@ test("shows each diagram as a titled figure with its description and source inst
         expect(page).toContain("The timer turns off the lamp.");
         expect(page).toContain("flowchart LR; Timer --&gt;|turns off| Lamp");
       }
-      expect(await html(base, "/reports/csv-export/1")).toContain('id="diagram-timer-flow"');
+      const reportPage = await html(base, "/reports/csv-export/1");
+      expect(reportPage).toContain('id="diagram-timer-flow"');
+      const diagrams = reportPage.match(/<section[^>]*aria-labelledby="diagrams"[\s\S]*?<\/section>/)?.[0];
+      expect(diagrams).toContain('href="#evidence-export-run"');
+      expect(diagrams).toContain("Evidence 1");
+      expect(reportPage).toContain('id="evidence-export-run"');
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });

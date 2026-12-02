@@ -81,7 +81,7 @@ export const DiagramNotation = Schema.String.check(Schema.makeFilter((notation) 
 }));
 export const DiagramSource = Schema.String.check(Schema.makeFilter((source) => {
   if (!/\S/u.test(source)) return "Expected diagram source text";
-  if (source.length > maxDiagramSource) return `Keep diagram source under ${maxDiagramSource} characters.`;
+  if (source.length >= maxDiagramSource) return `Keep diagram source under ${maxDiagramSource} characters.`;
 }));
 export const Diagram = Schema.Struct({
   diagramId: Id,

@@ -40,31 +40,38 @@ type Builder = {
   readonly append: (node: BodyNode, offset: number) => void;
 };
 
-function readHref(builder: Builder, tag: string, attrs: string, offset: number): string | undefined {
-  let href: string | undefined;
+function readAttrs(
+  builder: Builder,
+  tag: string,
+  attrs: string,
+  offset: number,
+  allowed: readonly string[],
+): ReadonlyMap<string, string> {
+  const found = new Map<string, string>();
   const attribute = /\s+([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gyu;
   while (/\S/u.test(attrs.slice(attribute.lastIndex))) {
     const start = attribute.lastIndex;
     const match = attribute.exec(attrs);
     if (!match) {
       builder.problems.push({ offset: offset + start, fix: `Remove the malformed attribute from <${tag}>.` });
-      return href;
+      break;
     }
-    const [text, name, doubleQuoted, singleQuoted] = match;
+    const [text, name = "", doubleQuoted, singleQuoted] = match;
     const at = offset + start + text.search(/\S/u);
     const value = doubleQuoted ?? singleQuoted;
-    if (tag !== "a" || name !== "href") {
+    if (!allowed.includes(name)) {
       builder.problems.push({ offset: at, fix: `Remove ${name} from <${tag}>; that attribute is not allowed.` });
-    } else if (href !== undefined) {
-      builder.problems.push({ offset: at, fix: "Keep exactly one href on <a>." });
+    } else if (found.has(name)) {
+      builder.problems.push({ offset: at, fix: `Keep exactly one ${name} on <${tag}>.` });
     } else if (value === undefined) {
-      href = "";
-      builder.problems.push({ offset: at, fix: "Put the href value in quotes." });
+      found.set(name, "");
+      builder.problems.push({ offset: at, fix: `Put the ${name} value in quotes.` });
     } else {
-      href = decodeText(value);
+      const decoded = decodeText(value);
+      found.set(name, decoded);
       const unknown = entityProblems(value, offset + start + text.length - value.length - 1);
       if (unknown.length) builder.problems.push(...unknown);
-      else if (!isBodyLink(href)) {
+      else if (tag === "a" && name === "href" && !isBodyLink(decoded)) {
         builder.problems.push({
           offset: at,
           fix: "Use an absolute HTTP or HTTPS URL without credentials, or link to a record.",
@@ -72,44 +79,21 @@ function readHref(builder: Builder, tag: string, attrs: string, offset: number):
       }
     }
   }
-  return href;
+  return found;
 }
 
 function readDiagramAttrs(builder: Builder, attrs: string, offset: number): {
   readonly notation: string; readonly title: string; readonly description: string; readonly evidence: string;
 } {
-  const found: { notation?: string; title?: string; description?: string; evidence?: string } = {};
-  const attribute = /\s+([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gyu;
-  while (/\S/u.test(attrs.slice(attribute.lastIndex))) {
-    const start = attribute.lastIndex;
-    const match = attribute.exec(attrs);
-    if (!match) {
-      builder.problems.push({ offset: offset + start, fix: "Remove the malformed attribute from <diagram>." });
-      break;
-    }
-    const [text, name, doubleQuoted, singleQuoted] = match;
-    const at = offset + start + text.search(/\S/u);
-    const value = doubleQuoted ?? singleQuoted;
-    if (name !== "notation" && name !== "title" && name !== "description" && name !== "evidence") {
-      builder.problems.push({ offset: at, fix: `Remove ${name} from <diagram>; that attribute is not allowed.` });
-    } else if (found[name] !== undefined) {
-      builder.problems.push({ offset: at, fix: `Keep exactly one ${name} on <diagram>.` });
-    } else if (value === undefined) {
-      found[name] = "";
-      builder.problems.push({ offset: at, fix: `Put the ${name} value in quotes.` });
-    } else {
-      found[name] = decodeText(value);
-      builder.problems.push(...entityProblems(value, offset + start + text.length - value.length - 1));
-    }
-  }
+  const found = readAttrs(builder, "diagram", attrs, offset, ["notation", "title", "description", "evidence"]);
   for (const name of ["notation", "title", "description"] as const) {
-    if (found[name] === undefined) builder.problems.push({ offset, fix: `Add a quoted ${name} to <diagram>.` });
+    if (!found.has(name)) builder.problems.push({ offset, fix: `Add a quoted ${name} to <diagram>.` });
   }
   return {
-    notation: found.notation ?? "",
-    title: found.title ?? "",
-    description: found.description ?? "",
-    evidence: found.evidence ?? "",
+    notation: found.get("notation") ?? "",
+    title: found.get("title") ?? "",
+    description: found.get("description") ?? "",
+    evidence: found.get("evidence") ?? "",
   };
 }
 
@@ -155,9 +139,6 @@ function openDiagramTag(
 ): void {
   const seen = readDiagramAttrs(builder, attrs, attrsAt);
   const diagram: Frame = { tag: "diagram", offset, children: [], source: "", ...seen };
-  if (builder.stack.at(-1)?.tag === "diagram") {
-    builder.problems.push({ offset, fix: "Move <diagram> out of <diagram> or write &lt; for a literal <." });
-  }
   if (selfClosed) {
     closeFrame(builder, diagram);
     return;
@@ -179,12 +160,9 @@ function openTag(builder: Builder, tag: BodyTag, attrs: string, offset: number):
     openDiagramTag(builder, slash ? attrs.slice(0, slash.index) : attrs, slash !== null, attrsAt, offset);
     return;
   }
-  const href = readHref(builder, tag, slash ? attrs.slice(0, slash.index) : attrs, attrsAt);
+  const href = readAttrs(builder, tag, slash ? attrs.slice(0, slash.index) : attrs, attrsAt, tag === "a" ? ["href"] : []).get("href");
   if (tag === "a" && href === undefined) builder.problems.push({ offset, fix: "Add a quoted href to <a>." });
   const frame: Frame = tag === "a" ? { tag, href: href ?? "", offset, children: [] } : { tag, offset, children: [] };
-  if (builder.stack.at(-1)?.tag === "diagram") {
-    builder.problems.push({ offset, fix: `Move <${tag}> out of <diagram> or write &lt; for a literal <.` });
-  }
   if (tag === "br" || slash) {
     closeFrame(builder, frame);
     return;
@@ -220,6 +198,10 @@ function parsePart(builder: Builder, match: RegExpExecArray): void {
     return;
   }
   const tag = originalTag?.toLowerCase() ?? "";
+  if (builder.stack.at(-1)?.tag === "diagram" && !(closing && tag === "diagram")) {
+    builder.problems.push({ offset, fix: `Move <${closing ? "/" : ""}${tag}> out of <diagram> or write &lt; for a literal <.` });
+    return;
+  }
   if (tag !== "a" && !elementTag(tag)) refuseTag(builder, tag, Boolean(closing), offset);
   else if (closing) closeTag(builder, tag, attrs, offset);
   else openTag(builder, tag, attrs, offset);
