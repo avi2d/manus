@@ -13,7 +13,7 @@ const UtcTimestamp = Schema.String.check(Schema.makeFilter((value) => {
   return "Expected a UTC timestamp such as 2026-01-01T09:00:00Z";
 }));
 export const recordIdPattern = /^[a-z0-9][a-z0-9._-]*$/iu;
-export const Id = Schema.String.check(Schema.isPattern(recordIdPattern, {
+const Id = Schema.String.check(Schema.isPattern(recordIdPattern, {
   message: "Expected an ID made of letters, digits, dots, underscores, or hyphens",
 }));
 const GitSha = Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/iu, {
@@ -83,7 +83,7 @@ export const DiagramSource = Schema.String.check(Schema.makeFilter((source) => {
   if (!/\S/u.test(source)) return "Expected diagram source text";
   if (source.length >= maxDiagramSource) return `Keep diagram source under ${maxDiagramSource} characters.`;
 }));
-export const Diagram = Schema.Struct({
+const Diagram = Schema.Struct({
   diagramId: Id,
   notation: DiagramNotation,
   source: DiagramSource,
@@ -91,7 +91,7 @@ export const Diagram = Schema.Struct({
   description: Markdown,
   evidenceIds: Schema.optionalKey(Schema.Array(Id)),
 });
-export type Diagram = typeof Diagram.Type;
+type Diagram = typeof Diagram.Type;
 
 const commonReportFields = {
   schemaVersion: SchemaVersion,
