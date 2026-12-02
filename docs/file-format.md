@@ -64,6 +64,13 @@ Each evidence link names an evidence record in the same report.
 Inline text fields such as subjects, option labels, and criteria hold only text and never diagrams.
 The board shows each report-level diagram as a titled figure with its description, its source as code, and links to its evidence.
 A diagram inside a report body shows the figure without evidence links.
+Saving a report draws each diagram to a sanitized SVG file beside the report.
+The file name carries the report file stem, the diagram ID, and a hash of the diagram source.
+The board draws with a pinned converter on the local machine and uses no network.
+The picture uses a hand drawn look and keeps the diagram meaning unchanged.
+Active content, remote references, and embedded markup leave the file during cleaning.
+A diagram whose source does not parse keeps its title, description, and source on the page with a named error.
+The failed picture never invalidates the report.
 
 ## What validation checks
 
