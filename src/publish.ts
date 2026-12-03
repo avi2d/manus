@@ -25,21 +25,11 @@ const publish = Effect.fnUntraced(function*(file: string, directory: string) {
   const url = reportUrl(report);
   const destination = path.resolve(directory, report.reportId + "-v" + report.version + reportSuffix(file));
   yield* fs.makeDirectory(directory, { recursive: true });
-  const lock = path.join(directory, ".manus-publish.lock");
-  yield* Effect.acquireRelease(
-    fs.makeDirectory(lock).pipe(
-      Effect.mapError((cause) => new PublishError({ message: "Cannot lock the reports: " + cause.message })),
-    ),
-    () => fs.remove(lock, { recursive: true }).pipe(
-      Effect.catch((cause) => Console.error("Cannot clear the publish lock: " + cause.message)),
-    ),
-  );
-
   const { board } = yield* loadBoard(directory);
   if (board.has(url)) {
     return yield* new PublishError({ message: "Report revision already exists: " + url + ". Publish a new version." });
   }
-  const staged = path.join(lock, "report");
+  const staged = yield* fs.makeTempFileScoped({ directory, prefix: ".manus-publish-", suffix: ".tmp" });
   yield* fs.writeFileString(staged, source);
   // A rename could overwrite a report that another writer just added.
   yield* fs.link(staged, destination);

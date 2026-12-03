@@ -34,6 +34,12 @@ Join the `url` from `publish` to the loopback base URL from `serve` to open the 
    If Send fails, the draft stays and you can retry from the same card.
    If a Send succeeds but you miss the response, retrying that draft cannot deliver it twice.
 
+After Send, the question shows **Sent** with your choice instead of the option form.
+Until the agent replies, you cannot save or send another choice for that question on the same revision.
+This includes drafts saved in another tab.
+To change your mind, send a text note against the question with no proposed selection.
+After the agent replies, reload the report to choose again.
+
 ## Read the choice and write the reply
 
 List sent notes the agent has not answered:
@@ -44,6 +50,7 @@ bun src/cli.ts notes pending ./reports
 
 The command prints a JSON array.
 For a decision, match `reportId`, `version`, and `questionId` before using `selectedOptionId` as the person's choice.
+A text-only note can target the same question without making another choice.
 `text` holds any accompanying note.
 Use the matching `noteId` to post a reply:
 
@@ -67,11 +74,3 @@ bun src/cli.ts export malformed-quota-resets ./reports --out ./quota-review.html
 
 Open `quota-review.html` from disk.
 It has no review controls and makes no network requests.
-
-## Troubleshooting
-
-### Cannot lock the reports
-
-Another `publish` command may be writing to the same directory.
-Retry after it exits.
-If a terminated publisher left `.manus-publish.lock` in the reports directory, stop any publishers before removing that lock directory.

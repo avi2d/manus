@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { chromium } from "playwright-core";
+import { JSDOM } from "jsdom";
 
 import { cli, withBoard } from "./support/board.ts";
 
@@ -31,10 +32,11 @@ function runPilotCommand(...args: string[]): string {
   return result.stdout;
 }
 
-test("refuses invalid reports and same-revision replacements instead of changing what the board can read", () => {
+test("publishes past stale locks without accepting invalid reports or overwriting revisions", () => {
   const scratch = mkdtempSync(join(tmpdir(), "manus-publish-"));
   try {
     const directory = join(scratch, "reports");
+    mkdirSync(join(directory, ".manus-publish.lock"), { recursive: true });
     const first = decodePublication(runPilotCommand("publish", pilotFixture, directory));
     const other = join(scratch, "other.html");
     const original = readFileSync(pilotFixture, "utf8");
@@ -49,10 +51,84 @@ test("refuses invalid reports and same-revision replacements instead of changing
     const second = decodePublication(runPilotCommand("publish", other, directory));
     expect(second.url).toBe("/reports/malformed-quota-resets/2");
     expect(readFileSync(first.path, "utf8")).toBe(original);
+    expect(readdirSync(directory).sort()).toEqual([
+      ".manus-publish.lock", "malformed-quota-resets-v1.html", "malformed-quota-resets-v2.html",
+    ]);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+test.each([
+  { file: pilotFixture, question: "reset-policy", first: "keep-window", second: "fail-read" },
+  { file: fileURLToPath(new URL("../../examples/option-choice.json", import.meta.url)), question: "question", first: "manual", second: "retry" },
+])("refuses competing choices from stale drafts and new forms until the agent replies: $question", async ({ file, question, first, second }) => {
+  const scratch = mkdtempSync(join(tmpdir(), "manus-choice-lock-"));
+  try {
+    const directory = join(scratch, "reports");
+    const published = decodePublication(runPilotCommand("publish", file, directory));
+    const nextFile = join(scratch, file === pilotFixture ? "next.html" : "next.json");
+    writeFileSync(nextFile, readFileSync(file, "utf8").replace('"version": 1', '"version": 2'));
+    const next = decodePublication(runPilotCommand("publish", nextFile, directory));
+    await withBoard(directory, async (base) => {
+      const fields = { report: published.reportId, version: String(published.version) };
+      const post = (path: string, values: Record<string, string>) => fetch(new URL(path, base), {
+        method: "POST", redirect: "manual", headers: { Origin: base.origin },
+        body: new URLSearchParams({ ...fields, ...values }),
+      });
+      const save = (selected: string, fromQuestion = "") => post("/notes/drafts", {
+        kind: "decision", target: question, selected, text: "", "from-question": fromQuestion,
+      });
+      const sendForms = async (revisionUrl = published.url) => {
+        const response = await fetch(new URL(revisionUrl, base));
+        const dom = new JSDOM(await response.text());
+        try {
+          return Array.from(dom.window.document.querySelectorAll('form[action="/notes/sends#notes"]')).map((form) => {
+            const draft = form.querySelector<HTMLInputElement>('input[name="draft"]')?.value;
+            const key = form.querySelector<HTMLInputElement>('input[name="key"]')?.value;
+            if (!draft || !key) throw new Error("Send form needs a draft and a key.");
+            return { draft, key };
+          });
+        } finally {
+          dom.window.close();
+        }
+      };
+      expect((await save(first)).status).toBe(303);
+      expect((await save(second, file === pilotFixture ? "yes" : "")).status).toBe(303);
+      const [original, stale] = await sendForms();
+      if (!original || !stale) throw new Error("Both tabs need a saved draft.");
+      expect((await post("/notes/sends", original)).status).toBe(303);
+      expect((await post("/notes/sends", stale)).status).toBe(400);
+      expect((await post("/notes/sends", { ...stale, version: "2" })).status).toBe(400);
+      expect((await post("/notes/sends", original)).status).toBe(303);
+      expect((await save(second)).status).toBe(400);
+      expect((await save(second, "yes")).status).toBe(400);
+      expect(await sendForms()).toEqual([]);
+      const pending = decodePilotPending(runPilotCommand("notes", "pending", directory));
+      expect(pending).toHaveLength(1);
+      const [note] = pending;
+      if (!note) throw new Error("The original choice must remain pending.");
+      expect(note.selectedOptionId).toBe(first);
+      expect((await post("/notes/drafts", {
+        version: "2", kind: "decision", target: question, selected: second, text: "",
+      })).status).toBe(303);
+      const [nextChoice] = await sendForms(next.url);
+      if (!nextChoice) throw new Error("Another revision must remain sendable.");
+      expect((await post("/notes/sends", { ...nextChoice, version: "2" })).status).toBe(303);
+      expect((await post("/notes/drafts", {
+        kind: "decision", target: question, text: "I changed my mind. Please discuss the other option.",
+      })).status).toBe(303);
+      const [textNote] = await sendForms();
+      if (!textNote) throw new Error("A text note must remain sendable during the choice lock.");
+      expect((await post("/notes/sends", textNote)).status).toBe(303);
+      runPilotCommand("notes", "answer", directory, "--note", note.noteId, "--text", "Choice received.");
+      expect((await post("/notes/sends", stale)).status).toBe(303);
+      expect((await post("/notes/sends", original)).status).toBe(303);
+    });
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}, 60000);
 
 test("publishes a report and returns one decision receipt instead of losing or duplicating a failed Send", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "manus-pilot-"));
@@ -113,6 +189,10 @@ test("publishes a report and returns one decision receipt instead of losing or d
         expect(await clickSend()).toBe(303);
         await page.waitForURL(url + "#notes");
         expect(await send.count()).toBe(0);
+        await page.reload();
+        expect(await page.getByRole("radio").count()).toBe(0);
+        expect(await page.getByText("Sent: Keep the window and report an unknown reset", { exact: true }).count()).toBe(1);
+        expect(await page.getByRole("button", { name: "Save decision draft" }).count()).toBe(0);
         const [note] = pending();
         if (!note) throw new Error("Send did not deliver the choice.");
         expect(note).toMatchObject({
@@ -130,6 +210,8 @@ test("publishes a report and returns one decision receipt instead of losing or d
         expect(receipt.acceptedAt).toBe(note.sentAt);
         expect(pending()).toEqual([]);
         await page.reload();
+        expect(await page.getByRole("radio").count()).toBe(3);
+        expect(await page.getByRole("button", { name: "Save decision draft" }).count()).toBe(1);
         const card = page.locator("#note-" + note.noteId);
         expect(await card.getByText(reply, { exact: true }).count()).toBe(1);
         const timestamps = await card.locator("time").evaluateAll((items) => items.map((item) => item.getAttribute("datetime")));

@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
 import { noteKinds, targetLabel } from "./note-targets.ts";
-import type { NoteDraft, NotesForRevision, SentNote } from "./notes.ts";
+import { pendingDecisionChoice, type NoteDraft, type NotesForRevision, type SentNote } from "./notes.ts";
 import { RecordCard, Section } from "./page-ui.tsx";
 
 function SelectedOption({ note }: { readonly note: NoteDraft | SentNote }) {
@@ -40,7 +40,7 @@ function SentCard({ note, report, live }: { readonly note: SentNote; readonly re
   </RecordCard>;
 }
 
-function DraftCard({ note, report }: { readonly note: NoteDraft; readonly report: Report }) {
+function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonly report: Report; readonly locked: boolean }) {
   const { reportId, version } = report;
   return <RecordCard id={"draft-" + note.draftId}>
     <div className="space-y-1">
@@ -49,13 +49,13 @@ function DraftCard({ note, report }: { readonly note: NoteDraft; readonly report
       <SelectedOption note={note} />
     </div>
     <div className="flex flex-wrap gap-2">
-      <form method="post" action="/notes/sends#notes">
+      {!locked ? <form method="post" action="/notes/sends#notes">
         <input type="hidden" name="report" value={reportId} />
         <input type="hidden" name="version" value={version} />
         <input type="hidden" name="draft" value={note.draftId} />
         <input type="hidden" name="key" value={note.idempotencyKey} />
         <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Send</button>
-      </form>
+      </form> : null}
       <form method="post" action="/notes/discards">
         <input type="hidden" name="report" value={reportId} />
         <input type="hidden" name="version" value={version} />
@@ -63,7 +63,9 @@ function DraftCard({ note, report }: { readonly note: NoteDraft; readonly report
         <button type="submit" className="rounded-md border px-3 py-1.5 text-sm">Discard</button>
       </form>
     </div>
-    <p className="text-sm text-muted-foreground">The agent can read this only after you press Send.</p>
+    <p className="text-sm text-muted-foreground">{locked
+      ? "A choice is already sent for this question. Wait for the agent reply, or discard this draft."
+      : "The agent can read this only after you press Send."}</p>
   </RecordCard>;
 }
 
@@ -115,7 +117,9 @@ export function NotesSection({ report, notes, controls, message, draftForm }: {
     {notes.sent.length ? notes.sent.map((note) => <SentCard key={note.noteId} note={note} report={report} live={controls} />)
       : <p className="text-sm text-muted-foreground">No sent notes on this revision.</p>}
     {controls ? <>
-      {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} report={report} />)}
+      {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} report={report}
+        locked={note.target.kind === "decision" && note.selectedOptionId !== undefined &&
+          pendingDecisionChoice(notes.sent, note.target.questionId) !== undefined} />)}
       <NewDraftForm reportId={report.reportId} version={report.version} values={draftForm} />
     </> : null}
   </Section>;

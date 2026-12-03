@@ -187,6 +187,7 @@ function ReportSections({ entry, showChoiceQuestion, assets, view }: {
   if (report.type === "brief") return <>
     <BriefBody body={report.body} assets={assets} />
     <BriefQuestions questions={report.questions} revision={view?.controls && state.kind === "active" ? report : undefined}
+      sent={view?.notes?.sent}
       failure={view?.draftForm?.fromQuestion ? { values: view.draftForm, message: view.message } : undefined} />
     <EvidenceSection report={report} />
     <Decisions decisions={decisions} report={report} />
