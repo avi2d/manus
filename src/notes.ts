@@ -128,7 +128,6 @@ export function createDraft(
   const anchored = checkNoteTarget(report, input.target, hasRecordedDecisions);
   if (anchored !== undefined) return { error: anchored };
   const text = input.text.trim();
-  if (!text) return { error: "Write the note before saving it." };
   if (input.selectedOptionId !== undefined && input.target.kind !== "decision") {
     return { error: "Only a decision note takes a proposed selection." };
   }
@@ -138,6 +137,7 @@ export function createDraft(
     !snapshot.options.some((option) => option.optionId === input.selectedOptionId)) {
     return { error: "The proposed selection names no option on this revision." };
   }
+  if (!text && input.selectedOptionId === undefined) return { error: "Write the note before saving it." };
   const draft: NoteDraft = {
     state: "draft",
     draftId: input.draftId,

@@ -426,7 +426,7 @@ test("keeps reviewer proposals separate from agent selections in board and offli
       reportPage(entry, undefined, { notes: revision, controls: true }),
       renderExportHtml(entry, "", { images: new Map(), errors: new Map() }, revision.sent),
     ]) {
-      expect(page).toContain("Proposed selection: retry");
+      expect(page).toContain("Proposed selection: Добавить кнопку повтора");
       expect(page).not.toContain("Selected retry");
     }
   }

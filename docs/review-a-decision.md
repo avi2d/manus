@@ -1,0 +1,77 @@
+---
+kind: how-to
+---
+# Send a decision from a local report
+
+Use one reports directory for the board, the agent's commands, and the notes they exchange.
+Run the commands from the manus repository root.
+
+## Publish the report
+
+Prepare a report with a question, options, and a recommendation in the [brief format](report-body.md).
+Set `nextStep` to the choice you need from the reviewer.
+To try the loop with an existing report, use the quota-reset fixture:
+
+```sh
+bun src/cli.ts publish tests/fixtures/malformed-quota-resets.html ./reports
+bun src/cli.ts serve ./reports --port 0
+```
+
+`publish` creates the reports directory if needed and copies the validated file without changing its contents.
+On success it prints one JSON object with `reportId`, `version`, the absolute file `path`, and the board-relative `url` for that revision.
+It refuses an existing revision, even when the file name is different.
+To change the report, raise its `version` and publish the new file.
+If the board is already running, restart it to load the new revision.
+Join the `url` from `publish` to the loopback base URL from `serve` to open the revision.
+
+## Send the choice
+
+1. Under **Question**, pick an option.
+   Add a note if the agent needs your reason.
+1. Press **Save decision draft**.
+   The board takes you to **Review notes**, but the agent cannot read the draft.
+1. Check the choice in the draft and press **Send**.
+   If Send fails, the draft stays and you can retry from the same card.
+   If a Send succeeds but you miss the response, retrying that draft cannot deliver it twice.
+
+## Read the choice and write the reply
+
+List sent notes the agent has not answered:
+
+```sh
+bun src/cli.ts notes pending ./reports
+```
+
+The command prints a JSON array.
+For a decision, match `reportId`, `version`, and `questionId` before using `selectedOptionId` as the person's choice.
+`text` holds any accompanying note.
+Use the matching `noteId` to post a reply:
+
+```sh
+bun src/cli.ts notes answer ./reports --note <noteId> --text "Received your choice."
+```
+
+The command prints a JSON receipt with `noteId`, `acceptedAt`, and `answeredAt`.
+The note no longer appears in `notes pending`.
+Reload the report to see the reply under **Review notes**.
+A sent choice and its reply stay on the report revision as review notes.
+They do not write a separate decision record or carry out the choice.
+
+## Keep an offline copy
+
+Export the latest revision with its sent notes and replies:
+
+```sh
+bun src/cli.ts export malformed-quota-resets ./reports --out ./quota-review.html
+```
+
+Open `quota-review.html` from disk.
+It has no review controls and makes no network requests.
+
+## Troubleshooting
+
+### Cannot lock the reports
+
+Another `publish` command may be writing to the same directory.
+Retry after it exits.
+If a terminated publisher left `.manus-publish.lock` in the reports directory, stop any publishers before removing that lock directory.

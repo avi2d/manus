@@ -5,12 +5,29 @@ import { noteKinds, targetLabel } from "./note-targets.ts";
 import type { NoteDraft, NotesForRevision, SentNote } from "./notes.ts";
 import { RecordCard, Section } from "./page-ui.tsx";
 
-function SentCard({ note, reportType }: { readonly note: SentNote; readonly reportType: Report["type"] }) {
+function SelectedOption({ note }: { readonly note: NoteDraft | SentNote }) {
+  if (!note.selectedOptionId) return null;
+  const label = note.options?.find((option) => option.optionId === note.selectedOptionId)?.label ?? note.selectedOptionId;
+  return <p className="text-sm text-muted-foreground">Proposed selection: <Markdown text={label} inline /></p>;
+}
+
+function NoteHeading({ note, report }: { readonly note: NoteDraft | SentNote; readonly report: Report }) {
+  const { target } = note;
+  const question = report.type === "brief" && target.kind === "decision"
+    ? report.questions.find(({ questionId }) => questionId === target.questionId)?.question
+    : undefined;
+  return <h3 className="font-semibold">
+    {note.state === "draft" ? "Draft for " : null}
+    {question ? <Markdown text={question} inline /> : targetLabel(target, report.type)}
+  </h3>;
+}
+
+function SentCard({ note, report, live }: { readonly note: SentNote; readonly report: Report; readonly live: boolean }) {
   return <RecordCard id={"note-" + note.noteId}>
     <div className="space-y-1">
-      <h3 className="font-semibold">{targetLabel(note.target, reportType)}</h3>
-      <Markdown text={note.text} />
-      {note.selectedOptionId ? <p className="text-sm text-muted-foreground">Proposed selection: {note.selectedOptionId}</p> : null}
+      <NoteHeading note={note} report={report} />
+      {note.text ? <Markdown text={note.text} /> : null}
+      <SelectedOption note={note} />
     </div>
     <dl className="space-y-1 text-sm">
       <div><dt className="font-medium text-muted-foreground">Receipt</dt><dd>Sent <time dateTime={note.sentAt}>{note.sentAt}</time>.</dd></div>
@@ -18,22 +35,21 @@ function SentCard({ note, reportType }: { readonly note: SentNote; readonly repo
         {note.answer ? <dd><time dateTime={note.answer.answeredAt}>{note.answer.answeredAt}</time>
           {note.answer.selectedOptionId ? " · Selected " + note.answer.selectedOptionId : ""}
           {note.answer.text ? <Markdown text={note.answer.text} /> : null}</dd>
-          : <dd className="text-muted-foreground">Waiting for the agent answer.</dd>}</div>
+          : <dd className="text-muted-foreground">Waiting for the agent answer.{live ? " Reload this page to check for a reply." : null}</dd>}</div>
     </dl>
   </RecordCard>;
 }
 
-function DraftCard({ note, reportType, reportId, version }: {
-  readonly note: NoteDraft; readonly reportType: Report["type"]; readonly reportId: string; readonly version: number;
-}) {
+function DraftCard({ note, report }: { readonly note: NoteDraft; readonly report: Report }) {
+  const { reportId, version } = report;
   return <RecordCard id={"draft-" + note.draftId}>
     <div className="space-y-1">
-      <h3 className="font-semibold">Draft for {targetLabel(note.target, reportType)}</h3>
-      <Markdown text={note.text} />
-      {note.selectedOptionId ? <p className="text-sm text-muted-foreground">Proposed selection: {note.selectedOptionId}</p> : null}
+      <NoteHeading note={note} report={report} />
+      {note.text ? <Markdown text={note.text} /> : null}
+      <SelectedOption note={note} />
     </div>
     <div className="flex flex-wrap gap-2">
-      <form method="post" action="/notes/sends">
+      <form method="post" action="/notes/sends#notes">
         <input type="hidden" name="report" value={reportId} />
         <input type="hidden" name="version" value={version} />
         <input type="hidden" name="draft" value={note.draftId} />
@@ -47,11 +63,12 @@ function DraftCard({ note, reportType, reportId, version }: {
         <button type="submit" className="rounded-md border px-3 py-1.5 text-sm">Discard</button>
       </form>
     </div>
-    <p className="text-sm text-muted-foreground">Nothing leaves the machine before you press Send.</p>
+    <p className="text-sm text-muted-foreground">The agent can read this only after you press Send.</p>
   </RecordCard>;
 }
 
 export type DraftFormValues = {
+  readonly fromQuestion: boolean;
   readonly kind: string;
   readonly target: string;
   readonly text: string;
@@ -88,18 +105,18 @@ function NewDraftForm({ reportId, version, values }: {
   </RecordCard>;
 }
 
-export function NotesSection({ reportType, reportId, version, notes, controls, message, draftForm }: {
-  readonly reportType: Report["type"]; readonly reportId: string; readonly version: number; readonly notes: NotesForRevision;
+export function NotesSection({ report, notes, controls, message, draftForm }: {
+  readonly report: Report; readonly notes: NotesForRevision;
   readonly controls: boolean; readonly message?: string | undefined;
   readonly draftForm?: DraftFormValues | undefined;
 }): ReactElement {
   return <Section id="notes" title="Review notes">
     {message ? <p role="status" className="text-sm font-medium">{message}</p> : null}
-    {notes.sent.length ? notes.sent.map((note) => <SentCard key={note.noteId} note={note} reportType={reportType} />)
+    {notes.sent.length ? notes.sent.map((note) => <SentCard key={note.noteId} note={note} report={report} live={controls} />)
       : <p className="text-sm text-muted-foreground">No sent notes on this revision.</p>}
     {controls ? <>
-      {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} reportType={reportType} reportId={reportId} version={version} />)}
-      <NewDraftForm reportId={reportId} version={version} values={draftForm} />
+      {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} report={report} />)}
+      <NewDraftForm reportId={report.reportId} version={report.version} values={draftForm} />
     </> : null}
   </Section>;
 }

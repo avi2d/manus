@@ -6,6 +6,7 @@ import { runExport } from "./export.ts";
 import { ensureDiagrams, type DiagramFile } from "./diagrams.ts";
 import { guide } from "./guide.ts";
 import { notesUsage, runNotes } from "./notes-cli.ts";
+import { runPublish } from "./publish.ts";
 import { decodeDocument } from "./schema.ts";
 import { readDocument, serve } from "./serve.ts";
 
@@ -107,7 +108,7 @@ const render = Effect.fnUntraced(function*(args: readonly string[]) {
 const runValidate = Effect.fnUntraced(function*(command: string | undefined, args: readonly string[]) {
   const [path, ...extra] = args;
   if (command !== "validate" || !path || extra.length > 0) {
-    yield* Console.error("Usage: manus validate <file> | manus render [dir] | manus serve [dir] [--port <0-65535>] | manus export <reportId> [dir] --out <file> | manus guide [topic] | " + notesUsage);
+    yield* Console.error("Usage: manus validate <file> | manus publish <file> <dir> | manus render [dir] | manus serve [dir] [--port <0-65535>] | manus export <reportId> [dir] --out <file> | manus guide [topic] | " + notesUsage);
     return 2;
   }
 
@@ -148,6 +149,7 @@ const runValidate = Effect.fnUntraced(function*(command: string | undefined, arg
 });
 const main = Effect.gen(function*() {
   const [command, ...args] = process.argv.slice(2);
+  if (command === "publish") return yield* runPublish(args);
   if (command === "serve") return yield* serve(args);
   if (command === "render") return yield* render(args);
   if (command === "export") return yield* runExport(args);

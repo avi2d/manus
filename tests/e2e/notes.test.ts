@@ -2,44 +2,10 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import choice from "../../examples/option-choice.json";
 
-const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-
-function startBoard(directory: string) {
-  return Bun.spawn([process.execPath, cli, "serve", directory, "--port", "0"], { stdout: "pipe", stderr: "pipe" });
-}
-
-async function firstLine(stream: ReadableStream<Uint8Array>): Promise<string> {
-  const reader = stream.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) throw new Error("The board exited without printing its URL.");
-      text += decoder.decode(chunk.value, { stream: true });
-      const newline = text.indexOf("\n");
-      if (newline >= 0) return text.slice(0, newline);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-async function withBoard<T>(directory: string, check: (base: URL) => Promise<T>): Promise<T> {
-  const server = startBoard(directory);
-  try {
-    const base = new URL(await firstLine(server.stdout));
-    expect(base.hostname).toBe("127.0.0.1");
-    return await check(base);
-  } finally {
-    server.kill();
-    await server.exited;
-  }
-}
+import { cli, withBoard } from "./support/board.ts";
 
 function draftForm(base: URL, note: string, kind = "decision", target = "question", selected = "retry") {
   const form = new URLSearchParams({

@@ -145,4 +145,5 @@ Remove its `.manus-notes/write.lock` directory, then restart the board and retry
 
 ## Related topics
 
+- [Send a decision from a local report](docs/review-a-decision.md)
 - [Version 1 file format](docs/file-format.md)

@@ -1,0 +1,103 @@
+---
+{
+  "schemaVersion": 1,
+  "type": "brief",
+  "reportId": "malformed-quota-resets",
+  "version": 1,
+  "subject": "Malformed absolute quota resets",
+  "scope": "What subquo reports when an absolute quota reset is malformed, and what Firstmate can infer from the saved observation.",
+  "conclusion": "Keep an otherwise valid quota window and its measured percentage. Use a valid absolute reset first, then a valid relative reset, then an explicit null.",
+  "author": {"kind": "agent", "name": "Quota research agent"},
+  "nextStep": {"action": "Choose what subquo should keep when a quota reset is malformed.", "owner": {"kind": "person", "name": "Report reviewer"}},
+  "limits": [
+    "The investigation used synthetic provider replies and did not contact vendors or inspect real logins.",
+    "The replay checks current behavior. The proposed Claude parser change was not implemented or tested."
+  ],
+  "claims": [
+    {
+      "claimId": "malformed-reset",
+      "kind": "observation",
+      "text": "Claude rejected the malformed reset, but Codex kept the measured percentage with a null reset and OpenCode Go accepted a valid delay.",
+      "checkStatus": "checked",
+      "evidenceIds": ["collector-replay"]
+    },
+    {
+      "claimId": "headroom",
+      "kind": "observation",
+      "text": "Firstmate kept measured headroom with a null reset, but did not use the unknown reset to skip a floor or set a wake time.",
+      "checkStatus": "checked",
+      "evidenceIds": ["reader-replay"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "artifact",
+      "evidenceId": "collector-replay",
+      "source": "Malformed absolute quota resets, Verification",
+      "excerpt": "Claude with a malformed reset reported unavailable. Codex with a malformed reset and no delay reported fresh, 75%, null. OpenCode Go with a malformed reset and a 90-second delay reported fresh, 25%, observedAt plus 90 seconds.",
+      "artifactVersion": "Subquo f1eedc3af82cd2a2759bf961f44ae5216bd98157",
+      "environment": "Source report records a synthetic refresh and both CLI read modes with a stubbed fetch.",
+      "observedAt": "2026-12-03T13:49:51Z"
+    },
+    {
+      "kind": "artifact",
+      "evidenceId": "reader-replay",
+      "source": "Malformed absolute quota resets, Verification",
+      "excerpt": "Firstmate decoded 75% with a null reset as known headroom, below an 80% floor. At 0% with a null reset it reported exhaustion and fell back for the reset lookup.",
+      "artifactVersion": "Firstmate 2c6e2f6104aeb866e1eddf8ef74b103f44a86c23",
+      "environment": "Source report records the Firstmate reader on the synthetic saved snapshot.",
+      "observedAt": "2026-12-03T13:49:51Z"
+    }
+  ],
+  "questions": [
+    {
+      "questionId": "reset-policy",
+      "question": "What should subquo report when an otherwise valid quota window has a malformed absolute reset and no valid fallback?",
+      "options": [
+        {
+          "optionId": "keep-window",
+          "label": "Keep the window and report an unknown reset",
+          "result": "Preserve measured percentages and valid sibling windows. Firstmate can use the headroom while it is fresh, but the unknown reset cannot justify a floor skip or wake time."
+        },
+        {
+          "optionId": "fail-read",
+          "label": "Fail the provider read",
+          "result": "Keep Claude's behavior and also discard usable windows from Codex and OpenCode Go. Codex would retry its second endpoint more often."
+        },
+        {
+          "optionId": "drop-window",
+          "label": "Drop the affected window",
+          "result": "Keep sibling windows, but risk hiding the binding limit and making the account look less constrained than reported."
+        }
+      ],
+      "recommendation": {
+        "optionId": "keep-window",
+        "basis": "Null already means the reset is unknown. It keeps the measured percentage without claiming there is a reset time."
+      }
+    }
+  ]
+}
+---
+<section>
+  <h2>What collectors do today</h2>
+  <table>
+    <caption>Results for a malformed absolute reset</caption>
+    <thead><tr><th>Provider</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Claude</td><td>Rejects the payload. A missing reset, unlike a malformed reset, keeps the window with a null reset.</td></tr>
+      <tr><td>Codex</td><td>Uses a valid relative delay if supplied. Without a delay, keeps the window and reports a null reset.</td></tr>
+      <tr><td>OpenCode Go</td><td>Uses a valid nonnegative delay if supplied. Without a delay, keeps the window and reports a null reset.</td></tr>
+    </tbody>
+  </table>
+  <p>The <a href="#evidence-collector-replay">collector replay</a> exercised refresh, text output, and the saved JSON. A provider read that fails parsing can report <code>auth_unverified</code> without any windows.</p>
+</section>
+<section>
+  <h2>What a null reset changes</h2>
+  <p>Subquo keeps the measured percentage and caps freshness at the first known reset or two minutes. The pick helper still refuses a window with an unknown reset.</p>
+  <p>The <a href="#evidence-reader-replay">Firstmate replay</a> shows that Firstmate can rank and enforce a floor with known headroom. It cannot skip the floor or set a wake time from an unknown reset.</p>
+</section>
+<section>
+  <h2>What stays out of the proposed change</h2>
+  <p>Keep the existing alias order, accepted date formats, percentage and identity checks, and invalid relative delay rules. Handle finite relative delays that overflow as a separate fix.</p>
+  <p>Check Claude's limits and legacy fields with a malformed reset beside a valid sibling. Check Codex and OpenCode Go with a valid delay, no delay, and a valid absolute reset that takes precedence. Replay the saved JSON through the Firstmate reader.</p>
+</section>
