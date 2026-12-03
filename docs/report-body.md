@@ -16,6 +16,7 @@ Both formats use these JSON records:
 | --- | --- |
 | `schemaVersion`, `type` | `1`, `"brief"`. |
 | `reportId`, `version` | Report ID and positive integer revision. |
+| `reportedAt` | Optional UTC timestamp of when the revision was written, such as `2026-01-01T09:00:00Z`. |
 | `subject`, `scope`, `conclusion` | Short title, what the report covers, and the answer. |
 | `author` | Actor with `kind` set to `"person"` or `"agent"`, and a `name`. |
 | `nextStep` | `null` if no step remains, or an object with `action` and an actor as `owner`. |
@@ -105,7 +106,7 @@ A link adds `"href"` and a `br` has an empty `children` array.
 
 ```json
 {
-  "records": {"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]},
+  "records": {"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"reportedAt":"2026-01-01T09:00:00Z","subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]},
   "body": [
     {"tag":"ul","children":[{"tag":"li","children":[{"text":"The "},{"tag":"strong","children":[{"text":"timer"}]},{"text":" switches the lamp off."}]}]},
     {"tag":"diagram","notation":"mermaid","title":"Lamp timer","description":"The timer switches the lamp off.","source":"flowchart LR; Timer -->|switches off| Lamp"},

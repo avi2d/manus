@@ -117,6 +117,7 @@ test("exports a brief with its body table and question instead of only JSON repo
       type: "brief",
       reportId: "desk-light",
       version: 1,
+      reportedAt: "2026-01-01T09:00:00Z",
       subject: "Desk light",
       scope: "Window desk",
       conclusion: "Keep the new lamp.",

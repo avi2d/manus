@@ -26,6 +26,7 @@ Run the commands from the repository root.
 2. Open the URL the command prints.
    The board lists reports under Active and Inactive.
    Each report revision has its own URL.
+   A row shows the revision's `reportedAt` date and time in UTC, when the file records one.
 
 ## What the board shows
 

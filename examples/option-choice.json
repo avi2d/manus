@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "reportId": "csv-retry",
   "version": 1,
+  "reportedAt": "2026-01-01T09:00:00Z",
   "type": "option-choice",
   "subject": "Повторное скачивание CSV",
   "author": {

@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
 import { noteKinds, targetLabel } from "./note-targets.ts";
-import { pendingDecisionChoice, type NoteDraft, type NotesForRevision, type SentNote } from "./notes.ts";
+import { isChoiceLocked, type NoteDraft, type NotesForRevision, type SentNote } from "./notes.ts";
 import { RecordCard, Section } from "./page-ui.tsx";
 
 function SelectedOption({ note }: { readonly note: NoteDraft | SentNote }) {
@@ -118,8 +118,7 @@ export function NotesSection({ report, notes, controls, message, draftForm }: {
       : <p className="text-sm text-muted-foreground">No sent notes on this revision.</p>}
     {controls ? <>
       {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} report={report}
-        locked={note.target.kind === "decision" && note.selectedOptionId !== undefined &&
-          pendingDecisionChoice(notes.sent, note.target.questionId) !== undefined} />)}
+        locked={isChoiceLocked(notes.sent, note.target, note.selectedOptionId)} />)}
       <NewDraftForm reportId={report.reportId} version={report.version} values={draftForm} />
     </> : null}
   </Section>;

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "reportId": "retry-release",
   "version": 1,
+  "reportedAt": "2026-01-01T09:00:00Z",
   "type": "option-choice",
   "subject": "Повторная загрузка в следующем выпуске",
   "author": { "kind": "agent", "name": "Агент проверки" },

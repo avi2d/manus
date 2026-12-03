@@ -12,6 +12,9 @@ The `.html` and `.report.json` extensions use the separate [pilot report body fo
 
 Each report names its subject, author, scope, conclusion, limits, and next-step owner.
 A report's `version` is a positive integer revision of that `reportId`, not the format version.
+Each revision may record when it was written as `reportedAt`.
+Use a UTC timestamp such as `2026-01-01T09:00:00Z`.
+The board shows that date and time on the report's row, and shows no date when the field is missing.
 Set `nextStepOwner` to `null` if no one has a next step.
 
 | Report type | Content in addition to the common fields |
