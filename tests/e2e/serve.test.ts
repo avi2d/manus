@@ -507,6 +507,47 @@ test("names a decision and its missing revision instead of dropping the record",
   }
 });
 
+test("hides the next-step sidebar on superseded briefs instead of presenting an old revision as actionable", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    const records = (version: number, nextStep: unknown) => ({
+      schemaVersion: 1,
+      type: "brief",
+      reportId: "desk-light",
+      version,
+      subject: "Desk light",
+      scope: "Window desk",
+      conclusion: "Keep the lamp.",
+      author: { kind: "agent", name: "Desk agent" },
+      nextStep,
+      limits: [],
+      claims: [],
+      evidence: [],
+      questions: [],
+    });
+    const body = [{ tag: "p", children: [{ text: "The lamp is ready." }] }];
+    const retired = { action: "Order one spare bulb.", owner: { kind: "person", name: "Room owner" } };
+    const current = { action: "Order two spare bulbs.", owner: { kind: "person", name: "Room owner" } };
+    writeFileSync(join(directory, "v1.report.json"), JSON.stringify({ records: records(1, null), body }));
+    writeFileSync(join(directory, "v2.report.json"), JSON.stringify({ records: records(2, retired), body }));
+    writeFileSync(join(directory, "v3.report.json"), JSON.stringify({ records: records(3, current), body }));
+    await withBoard(directory, async (base) => {
+      for (const route of ["/reports/desk-light/1", "/reports/desk-light/2"]) {
+        const page = await html(base, route);
+        expect(page).toContain(">Superseded</span>");
+        expect(page).not.toContain("<aside");
+      }
+      const live = await html(base, "/reports/desk-light/3");
+      const sidebar = live.match(/<aside\b[^>]*>[\s\S]*?<\/aside>/)?.[0];
+      expect(sidebar).toContain("Next step");
+      expect(sidebar).toContain("Order two spare bulbs.");
+      expect(sidebar).toContain("Room owner");
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("refuses raw HTML in a report instead of serving an undecoded file", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
   try {

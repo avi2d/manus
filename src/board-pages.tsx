@@ -201,6 +201,7 @@ function ReportSections({ entry, showChoiceQuestion, assets }: {
 }
 
 function hasSidebar(entry: BoardEntry): boolean {
+  if (entry.state.kind === "superseded") return false;
   if (entry.report.type === "brief") return entry.state.kind === "active" || entry.report.nextStep === null;
   return entry.state.kind === "active" && entry.report.type !== "status" &&
     (stepOwner(entry) !== null || activeStep(entry) !== undefined);
