@@ -17,12 +17,13 @@ Bad: Columns: Name | Number | Color. Row: Window | 510 | Green.`,
   input: `Ask one question at a time. Name what each answer causes, and say what you recommend and why. Use the typed question and decision records. The report cannot send a draft, record a choice, or claim a receipt.
 Good: “Which lamp should we keep? Desk: leave the wiring alone. Wall: schedule an electrician. I recommend Desk because no wiring changes are needed. Waiting for the room owner.”
 Bad: “Desk is preselected. We counted your choice as sent.”`,
-  diagram: `Use a diagram field when a flow, boundary, or sequence takes less work to read as a picture. Set the notation to Mermaid and give the source, a title, and a text description that carries the same point.
+  diagram: `Put the diagram in the report's diagrams field when a flow, boundary, or sequence takes less work to read as a picture. Set the notation to Mermaid and give the source, a title, and a text description that carries the same point.
 Good: Title “What happens when the timer ends?” Source: flowchart LR; Timer -->|turns off| Lamp. Description: “The timer turns off the lamp.”
 Bad: “Room architecture.” Four unlabeled arrows and no text description.
 The manus render command draws the picture, and so does the board at startup. Restart the board to show a report saved while it runs.
 A source that does not parse shows the title, description, and a named error instead.
-The manus export command carries the drawn picture into the offline copy.`,
+The manus export command carries the drawn picture into the offline copy.
+The pilot shows the Mermaid source as code with the title and the text description.`,
   plan: `Name the starting state and the result you want. Give each step a check and name the owner of any next action. Label proposed screens and results as proposals.
 Good: “The timer loses its schedule on restart. Save the schedule in settings, then restart and check that the next switch-off time is unchanged. The maintainer owns the change.”
 Bad: “Improve timer reliability, then test.”`,
