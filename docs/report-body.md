@@ -59,7 +59,7 @@ Use one `href` on a link.
 It accepts an absolute HTTP or HTTPS URL without credentials, `#evidence-ID`, or `#question-ID`.
 Do not nest links.
 No other attributes are allowed.
-Scripts, styles, form controls, images, and drawn diagrams are outside the pilot vocabulary.
+Scripts, styles, form controls, and images are outside the pilot vocabulary.
 The board draws a diagram as a picture with its title and text description, and keeps the Mermaid source behind a Source disclosure.
 Write a diagram as `<diagram>` with `notation`, `title`, and `description` attributes and the source as its text.
 Write `&lt;` for a literal `<` in the source, as in a Mermaid `<<interface>>` stereotype.
