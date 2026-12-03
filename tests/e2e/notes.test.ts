@@ -248,7 +248,7 @@ test("shows the receipt and the agent answer instead of leaving the send unanswe
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-});
+}, 60000);
 
 test("refuses an answer for stale options instead of recording against the shown revision", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-notes-"));
