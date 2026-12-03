@@ -5,6 +5,7 @@ import { briefFormat, decodeBrief } from "./brief.ts";
 import { runExport } from "./export.ts";
 import { ensureDiagrams, type DiagramFile } from "./diagrams.ts";
 import { guide } from "./guide.ts";
+import { notesUsage, runNotes } from "./notes-cli.ts";
 import { decodeDocument } from "./schema.ts";
 import { readDocument, serve } from "./serve.ts";
 
@@ -106,7 +107,7 @@ const render = Effect.fnUntraced(function*(args: readonly string[]) {
 const runValidate = Effect.fnUntraced(function*(command: string | undefined, args: readonly string[]) {
   const [path, ...extra] = args;
   if (command !== "validate" || !path || extra.length > 0) {
-    yield* Console.error("Usage: manus validate <file> | manus render [dir] | manus serve [dir] [--port <0-65535>] | manus export <reportId> [dir] --out <file> | manus guide [topic]");
+    yield* Console.error("Usage: manus validate <file> | manus render [dir] | manus serve [dir] [--port <0-65535>] | manus export <reportId> [dir] --out <file> | manus guide [topic] | " + notesUsage);
     return 2;
   }
 
@@ -151,6 +152,7 @@ const main = Effect.gen(function*() {
   if (command === "render") return yield* render(args);
   if (command === "export") return yield* runExport(args);
   if (command === "guide") return yield* guide(args);
+  if (command === "notes") return yield* runNotes(args);
   return yield* runValidate(command, args);
 });
 

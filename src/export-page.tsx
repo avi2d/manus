@@ -1,6 +1,7 @@
 import { reportPage } from "./board-pages.tsx";
 import type { BoardEntry } from "./board.ts";
 import type { DiagramAssets } from "./diagram-view.tsx";
+import type { SentNote } from "./notes.ts";
 
 export function svgDataUrl(svg: string): string {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -35,8 +36,9 @@ export function renderExportHtml(
   entry: BoardEntry,
   css: string,
   assets: DiagramAssets,
+  sent: readonly SentNote[] = [],
 ): string {
-  const live = reportPage(entry, assets);
+  const live = reportPage(entry, assets, sent.length ? { notes: { drafts: [], sent }, controls: false } : undefined);
   const styled = live.replace(
     /<link[^>]*href="\/board\.css"[^>]*>/,
     () => "<style>" + css + "</style>",

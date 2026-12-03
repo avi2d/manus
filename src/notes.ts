@@ -1,0 +1,284 @@
+import { Effect, FileSystem, Path, Schema } from "effect";
+import type { Report } from "./board.ts";
+import { checkNoteTarget, NoteOption, NoteTarget, reportQuestionOptions } from "./note-targets.ts";
+
+const PositiveInt = Schema.Int.check(Schema.isGreaterThan(0));
+
+const NoteCore = {
+  reportId: Schema.String,
+  version: PositiveInt,
+  target: NoteTarget,
+  text: Schema.String,
+  questionId: Schema.optionalKey(Schema.String),
+  options: Schema.optionalKey(Schema.Array(NoteOption)),
+  selectedOptionId: Schema.optionalKey(Schema.String),
+};
+const NoteDraft = Schema.Struct({
+  ...NoteCore,
+  state: Schema.Literal("draft"),
+  draftId: Schema.String,
+  idempotencyKey: Schema.String,
+  createdAt: Schema.String,
+});
+export type NoteDraft = typeof NoteDraft.Type;
+const NoteAnswer = Schema.Struct({
+  text: Schema.String,
+  selectedOptionId: Schema.optionalKey(Schema.String),
+  answeredAt: Schema.String,
+});
+type NoteAnswer = typeof NoteAnswer.Type;
+const SentNote = Schema.Struct({
+  ...NoteCore,
+  state: Schema.Literal("sent"),
+  noteId: Schema.String,
+  idempotencyKey: Schema.String,
+  sentAt: Schema.String,
+  answer: Schema.optionalKey(NoteAnswer),
+});
+export type SentNote = typeof SentNote.Type;
+const StoredNote = Schema.Union([NoteDraft, SentNote]);
+const NotesFile = Schema.Struct({
+  notes: Schema.Record(Schema.String, StoredNote),
+  keys: Schema.Record(Schema.String, Schema.String),
+});
+export type NotesFile = typeof NotesFile.Type;
+export type NotesForRevision = {
+  readonly drafts: readonly NoteDraft[];
+  readonly sent: readonly SentNote[];
+};
+
+class NotesError extends Schema.TaggedError<NotesError>()("NotesError", {
+  message: Schema.String,
+}) {}
+
+const notesDirectoryName = ".manus-notes";
+const notesFileName = "notes.json";
+
+export function emptyNotes(): NotesFile {
+  return { notes: {}, keys: {} };
+}
+
+export function makeNoteId(prefix: string): string {
+  return prefix + "-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+}
+
+export function notesFor(store: NotesFile, reportId: string, version: number): NotesForRevision {
+  const drafts: NoteDraft[] = [];
+  const sent: SentNote[] = [];
+  for (const note of Object.values(store.notes)) {
+    if (note.reportId !== reportId || note.version !== version) continue;
+    if (note.state === "draft") drafts.push(note);
+    else sent.push(note);
+  }
+  drafts.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  sent.sort((left, right) => left.sentAt.localeCompare(right.sentAt));
+  return { drafts, sent };
+}
+
+export function pendingNotes(store: NotesFile): readonly SentNote[] {
+  return Object.values(store.notes)
+    .filter((note): note is SentNote => note.state === "sent" && note.answer === undefined)
+    .sort((left, right) => left.sentAt.localeCompare(right.sentAt));
+}
+
+function snapshotDecisionNote(
+  report: Report,
+  target: NoteTarget,
+): { questionId: string; options: NoteOption[] } | { error: string } {
+  if (target.kind !== "decision") return { questionId: "", options: [] };
+  const options = reportQuestionOptions(report, target.questionId);
+  if (!options) return { error: "The decision target names no question on this revision." };
+  return { questionId: target.questionId, options };
+}
+
+export function checkDecisionOptions(
+  report: Report,
+  questionId: string,
+  stored: readonly NoteOption[],
+): string | undefined {
+  const current = reportQuestionOptions(report, questionId);
+  if (!current) return "The revision asks no question " + JSON.stringify(questionId);
+  const same = stored.length === current.length && stored.every((option, index) =>
+    option.optionId === current.at(index)?.optionId && option.label === current.at(index)?.label &&
+    option.result === current.at(index)?.result);
+  if (!same) return "The stored options do not match " + report.reportId + " version " + report.version;
+  return undefined;
+}
+
+export type NewDraft = {
+  readonly draftId: string;
+  readonly idempotencyKey: string;
+  readonly reportId: string;
+  readonly version: number;
+  readonly target: NoteTarget;
+  readonly text: string;
+  readonly selectedOptionId?: string | undefined;
+  readonly createdAt: string;
+};
+
+export function createDraft(
+  store: NotesFile,
+  report: Report,
+  input: NewDraft,
+): { store: NotesFile } | { error: string } {
+  if (input.reportId !== report.reportId || input.version !== report.version) {
+    return { error: "The note names another revision. Reload the revision shown." };
+  }
+  const anchored = checkNoteTarget(report, input.target);
+  if (anchored !== undefined) return { error: anchored };
+  const text = input.text.trim();
+  if (!text) return { error: "Write the note before saving it." };
+  if (input.selectedOptionId !== undefined && input.target.kind !== "decision") {
+    return { error: "Only a decision note takes a proposed selection." };
+  }
+  const snapshot = snapshotDecisionNote(report, input.target);
+  if ("error" in snapshot) return snapshot;
+  if (input.selectedOptionId !== undefined &&
+    !snapshot.options.some((option) => option.optionId === input.selectedOptionId)) {
+    return { error: "The proposed selection names no option on this revision." };
+  }
+  const draft: NoteDraft = {
+    state: "draft",
+    draftId: input.draftId,
+    idempotencyKey: input.idempotencyKey,
+    reportId: input.reportId,
+    version: input.version,
+    target: input.target,
+    text,
+    ...(snapshot.questionId ? { questionId: snapshot.questionId } : {}),
+    ...(snapshot.options.length ? { options: snapshot.options } : {}),
+    ...(input.selectedOptionId === undefined ? {} : { selectedOptionId: input.selectedOptionId }),
+    createdAt: input.createdAt,
+  };
+  return { store: { notes: { ...store.notes, [draft.draftId]: draft }, keys: store.keys } };
+}
+
+export function deliverDraft(
+  store: NotesFile,
+  draftId: string,
+  idempotencyKey: string,
+  sentAt: string,
+): { store: NotesFile; noteId: string; duplicate: boolean } | { error: string } {
+  const replay = store.keys[draftId];
+  // Rejecting a replay would break a retry whose first receipt never arrived.
+  if (replay !== undefined) {
+    if (replay !== idempotencyKey) return { error: "The send key does not match the draft. Reload the revision." };
+    return { store, noteId: draftId, duplicate: true };
+  }
+  const draft = store.notes[draftId];
+  if (!draft || draft.state !== "draft") return { error: "The draft is gone. Save the note again." };
+  if (draft.idempotencyKey !== idempotencyKey) {
+    return { error: "The send key does not match the draft. Reload the revision." };
+  }
+  const sent: SentNote = {
+    state: "sent",
+    reportId: draft.reportId,
+    version: draft.version,
+    target: draft.target,
+    text: draft.text,
+    ...(draft.questionId === undefined ? {} : { questionId: draft.questionId }),
+    ...(draft.options === undefined ? {} : { options: draft.options }),
+    ...(draft.selectedOptionId === undefined ? {} : { selectedOptionId: draft.selectedOptionId }),
+    noteId: draft.draftId,
+    idempotencyKey: draft.idempotencyKey,
+    sentAt,
+  };
+  const notes = { ...store.notes };
+  delete notes[draftId];
+  notes[sent.noteId] = sent;
+  return { store: { notes, keys: { ...store.keys, [sent.noteId]: sent.idempotencyKey } }, noteId: sent.noteId, duplicate: false };
+}
+
+export function discardDraft(store: NotesFile, draftId: string): { store: NotesFile } | { error: string } {
+  const draft = store.notes[draftId];
+  if (!draft || draft.state !== "draft") return { error: "The draft is gone." };
+  const notes = { ...store.notes };
+  delete notes[draftId];
+  return { store: { notes, keys: store.keys } };
+}
+
+export type NoteAnswerInput = {
+  readonly text: string;
+  readonly selectedOptionId?: string | undefined;
+  readonly answeredAt: string;
+};
+
+function withAnswer(store: NotesFile, noteId: string, found: SentNote, answer: NoteAnswer): NotesFile {
+  return { notes: { ...store.notes, [noteId]: { ...found, answer } }, keys: store.keys };
+}
+
+function checkDecisionAnswer(
+  report: Report,
+  found: SentNote,
+  incoming: NoteAnswerInput,
+): { error: string } | { selected: string | undefined } {
+  if (report.version !== found.version) {
+    return { error: "The note belongs to " + found.reportId + " version " + found.version + ", not this revision." };
+  }
+  const mismatch = checkDecisionOptions(report, found.questionId ?? "question", found.options ?? []);
+  if (mismatch !== undefined) return { error: mismatch + ". Refresh the note from the revision shown." };
+  const selected = incoming.selectedOptionId;
+  if (selected !== undefined && !(found.options ?? []).some((option) => option.optionId === selected)) {
+    return { error: "The stored options name no " + JSON.stringify(selected) + ". Answer without a selection." };
+  }
+  return { selected };
+}
+
+export function postNoteAnswer(
+  store: NotesFile,
+  report: Report,
+  noteId: string,
+  incoming: NoteAnswerInput,
+): { store: NotesFile } | { error: string } {
+  const text = incoming.text.trim();
+  if (!text) return { error: "Write the answer before posting it." };
+  const found = store.notes[noteId];
+  if (!found || found.state !== "sent") return { error: "No sent note " + JSON.stringify(noteId) + " on this board." };
+  if (found.answer !== undefined) return { error: "The note already has an answer. Fetch it again to read it." };
+  if (found.target.kind === "decision") {
+    const checked = checkDecisionAnswer(report, found, incoming);
+    if ("error" in checked) return checked;
+    return {
+      store: withAnswer(store, noteId, found, {
+        text,
+        answeredAt: incoming.answeredAt,
+        ...(checked.selected === undefined ? {} : { selectedOptionId: checked.selected }),
+      }),
+    };
+  }
+  if (incoming.selectedOptionId !== undefined) {
+    return { error: "This note asks for text, not a selection. Post the answer without one." };
+  }
+  return { store: withAnswer(store, noteId, found, { text, answeredAt: incoming.answeredAt }) };
+}
+
+const decodeNotes = Schema.decodeUnknownEffect(NotesFile, { errors: "all", onExcessProperty: "error" });
+
+export const loadNotes = Effect.fnUntraced(function* (directory: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = path.join(directory, notesDirectoryName, notesFileName);
+  if (!(yield* fs.exists(file))) return emptyNotes();
+  const source = yield* fs.readFileString(file).pipe(
+    Effect.mapError((cause) => new NotesError({ message: "Cannot read the notes file: " + String(cause) })),
+  );
+  const parsed: unknown = yield* Effect.try({
+    try: () => JSON.parse(source),
+    catch: () => new NotesError({ message: "The notes file is not JSON. Fix or remove it and retry." }),
+  });
+  return yield* decodeNotes(parsed).pipe(
+    Effect.mapError((cause) => new NotesError({ message: "The notes file is not notes: " + cause.message })),
+  );
+});
+
+export const saveNotes = Effect.fnUntraced(function* (directory: string, store: NotesFile) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const folder = path.join(directory, notesDirectoryName);
+  yield* fs.makeDirectory(folder, { recursive: true }).pipe(
+    Effect.mapError((cause) => new NotesError({ message: "Cannot write the notes file: " + String(cause) })),
+  );
+  yield* fs.writeFileString(path.join(folder, notesFileName), JSON.stringify(store)).pipe(
+    Effect.mapError((cause) => new NotesError({ message: "Cannot write the notes file: " + String(cause) })),
+  );
+});

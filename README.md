@@ -65,6 +65,23 @@ The server listens only on IPv4 loopback.
 The default port is 3000.
 If it is in use, pass `--port 0` to choose a free port.
 
+## Answer review notes
+
+Each revision shows a review notes section on the board.
+Write a note against a section, a table row, a diagram, or a question.
+The note stays a draft until you press Send, and drafts persist across reloads.
+A failed send keeps the draft and names the error.
+A retry with the same send key delivers the note once.
+The receipt shows when manus accepted the send and when the agent answered.
+An answer to a decision note lands only when the stored options still match the revision shown.
+Drafts live in a `.manus-notes` directory beside the reports.
+Run these commands from the repository root against your reports directory:
+
+```sh
+bun src/cli.ts notes pending ./reports
+bun src/cli.ts notes answer ./reports --note <id> --text <answer> [--select <optionId>]
+```
+
 ## Draw the diagrams
 
 Save a report with diagrams, then draw its pictures:
@@ -90,6 +107,7 @@ bun src/cli.ts export csv-export ./reports --out ./copy.html
 ```
 
 The file carries the board styles, each drawn picture, the recorded answers, and any report links as plain text.
+Sent review notes and their agent answers land in the file without any controls.
 It opens from disk with no server and requests nothing from the network.
 The command draws missing pictures first, so drawing needs no separate step.
 Write the copy outside the reports directory.
@@ -107,6 +125,10 @@ bun run test
 | --- | --- |
 | [`src/schema.ts`](src/schema.ts) | Effect schemas and decoders for reports and decision records. |
 | [`src/serve.ts`](src/serve.ts) | The local board server. |
+| [`src/notes.ts`](src/notes.ts) | Review note drafts, sends, receipts, and answers. |
+| [`src/note-targets.ts`](src/note-targets.ts) | Note targets and their checks against a revision. |
+| [`src/notes-view.tsx`](src/notes-view.tsx) | Review notes section of a report page. |
+| [`src/notes-cli.ts`](src/notes-cli.ts) | Agent fetch and answer commands for sent notes. |
 | [`examples/`](examples/) | Russian examples of all five report types, a second option-choice report, and a decision record, all with invented data. |
 | [`tests/`](tests/) | Tests. |
 

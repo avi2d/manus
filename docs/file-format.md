@@ -46,6 +46,19 @@ It is separate from `recommendation.basis`, which holds the basis for the recomm
 Its `report` field identifies the exact `reportId` and `version`.
 A decision record does not execute the selected option.
 
+## Review notes
+
+Each report revision shows a review notes section on the board.
+A note targets one section, table row, diagram, or decision on that revision.
+A decision note snapshots the offered options and the proposed selection at draft time.
+Drafts persist across reloads and nothing is delivered until Send.
+A failed send keeps the draft and names the error, and a retry with the same send key delivers once.
+A sent note carries a receipt with the accepted time, then the agent answer with its time.
+An answer to a decision note lands only when the stored options still match the revision shown.
+The board reads and writes drafts in a `.manus-notes` directory beside the reports, never over the network.
+The `pending` command lists sent notes without answers, and the `answer` command posts one.
+Sent notes and their answers land in [offline copies](#offline-copies) without any controls.
+
 ## Text
 
 Text supports paragraphs, line breaks, emphasis, bold, lists, code, and absolute HTTP or HTTPS links.
