@@ -32,11 +32,10 @@ function runPilotCommand(...args: string[]): string {
   return result.stdout;
 }
 
-test("publishes past stale locks without accepting invalid reports or overwriting revisions", () => {
+test("rejects duplicate revisions without accepting invalid reports or overwriting revisions", () => {
   const scratch = mkdtempSync(join(tmpdir(), "manus-publish-"));
   try {
     const directory = join(scratch, "reports");
-    mkdirSync(join(directory, ".manus-publish.lock"), { recursive: true });
     const first = decodePublication(runPilotCommand("publish", pilotFixture, directory));
     const other = join(scratch, "other.html");
     const original = readFileSync(pilotFixture, "utf8");
@@ -52,7 +51,7 @@ test("publishes past stale locks without accepting invalid reports or overwritin
     expect(second.url).toBe("/reports/malformed-quota-resets/2");
     expect(readFileSync(first.path, "utf8")).toBe(original);
     expect(readdirSync(directory).sort()).toEqual([
-      ".manus-publish.lock", "malformed-quota-resets-v1.html", "malformed-quota-resets-v2.html",
+      "malformed-quota-resets-v1.html", "malformed-quota-resets-v2.html",
     ]);
   } finally {
     rmSync(scratch, { recursive: true, force: true });

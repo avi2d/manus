@@ -80,13 +80,21 @@ export function pendingDecisionChoice(notes: readonly SentNote[], questionId: st
     note.selectedOptionId !== undefined && note.answer === undefined);
 }
 
+export function isChoiceLocked(
+  sent: readonly SentNote[],
+  target: NoteTarget,
+  selectedOptionId: string | undefined,
+): boolean {
+  if (target.kind !== "decision" || selectedOptionId === undefined) return false;
+  return pendingDecisionChoice(sent, target.questionId) !== undefined;
+}
+
 function checkChoiceLock(
   store: NotesFile,
   note: Pick<NewDraft, "reportId" | "version" | "target" | "selectedOptionId">,
 ): string | undefined {
-  if (note.target.kind !== "decision" || note.selectedOptionId === undefined) return undefined;
   const sent = notesFor(store, note.reportId, note.version).sent;
-  if (!pendingDecisionChoice(sent, note.target.questionId)) return undefined;
+  if (!isChoiceLocked(sent, note.target, note.selectedOptionId)) return undefined;
   return "A choice is already sent for this question. Wait for the agent reply. To change your mind, send a text note without a selection.";
 }
 
