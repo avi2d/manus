@@ -34,6 +34,15 @@
       "firstCheck": "Увеличить текст до 200 процентов при ширине 320 пикселей CSS."
     }
   ],
+  "diagrams": [
+    {
+      "diagramId": "fixture-checks",
+      "notation": "mermaid",
+      "source": "flowchart TD; Fixture[Empty invoice fixture ready] --> Narrow[Check at 320 CSS pixels]; Fixture --> Zoom[Check at 200 percent text size]",
+      "title": "Empty invoice fixture checks",
+      "description": "The empty invoice fixture is ready; narrow-screen and enlarged-text checks remain."
+    }
+  ],
   "claims": [
     {
       "claimId": "empty-data",

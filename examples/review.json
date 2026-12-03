@@ -34,6 +34,15 @@
   ],
   "risk": "Новый текст может быть недоступен при чтении с экрана.",
   "rollback": "Отменить коммит с изменением текста.",
+  "diagrams": [
+    {
+      "diagramId": "copy-scope",
+      "notation": "mermaid",
+      "source": "flowchart TD; Change[Empty list text change] --> Display[Display changes]; Change --> Requests[Requests unchanged]; Change --> Data[Data unchanged]; Display --> Check[Screen reader check not run]",
+      "title": "Empty list change scope",
+      "description": "The change affects empty list text, not requests or data; the screen reader check has not run."
+    }
+  ],
   "claims": [
     {
       "claimId": "copy",

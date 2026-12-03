@@ -10,7 +10,7 @@ import review from "../../examples/review.json";
 import status from "../../examples/status.json";
 import visualReview from "../../examples/visual-review.json";
 
-import { lampContext, lampContextHtml, lampDiagram } from "../fixtures/lamp-brief.ts";
+import { lampContext, lampContextHtml, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 import { startBoard, withBoard } from "./support/board.ts";
 const examples = fileURLToPath(new URL("../../examples/", import.meta.url));
 
@@ -44,13 +44,12 @@ test("renders the same checked body from HTML and rich JSON and completes a deci
       claims: [],
       evidence: [],
       questions: [],
-      diagrams: [lampDiagram],
     };
-    const body = [lampContext, {
+    const body = [lampContext, lampDiagramPart, {
       tag: "pre",
       children: [{ tag: "code", children: [{ text: "<script>Example only</script>" }] }],
     }];
-    const source = `---\n${JSON.stringify(records)}\n---\n${lampContextHtml}\n<pre><code>&lt;script&gt;Example only&lt;/script&gt;</code></pre>\n`;
+    const source = `---\n${JSON.stringify(records)}\n---\n${lampContextHtml}\n${lampDiagramHtml}\n<pre><code>&lt;script&gt;Example only&lt;/script&gt;</code></pre>\n`;
     writeFileSync(join(htmlDirectory, "lamp.html"), source);
     writeFileSync(join(jsonDirectory, "lamp.report.json"), JSON.stringify({ records, body }));
     const route = "/reports/desk-light/1";
@@ -538,9 +537,8 @@ test("hides the next-step sidebar on superseded briefs instead of presenting an 
       claims: [],
       evidence: [],
       questions: [],
-      diagrams: [lampDiagram],
     });
-    const body = [lampContext];
+    const body = [lampContext, lampDiagramPart];
     const retired = { action: "Order one spare bulb.", owner: { kind: "person", name: "Room owner" } };
     const current = { action: "Order two spare bulbs.", owner: { kind: "person", name: "Room owner" } };
     writeFileSync(join(directory, "v1.report.json"), JSON.stringify({ records: records(1, null), body }));

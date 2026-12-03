@@ -279,11 +279,11 @@ test("reports a store problem when the directory cannot be listed", async () => 
 test("removes diagram files the report no longer references", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-diagrams-"));
   try {
-    const stale = join(directory, "timer.diagram.flow.deadbeefdeadbeef.svg");
+    const stale = join(directory, "timer.diagram.removed.deadbeefdeadbeef.svg");
     writeFileSync(stale, "<svg></svg>");
-    const report = await lampReport([]);
+    const report = await lampReport(lampDiagrams());
     const result = await ensured(directory, "timer.json", report);
-    expect(result.rendered).toBe(0);
+    expect(result.rendered).toBe(1);
     expect(result.failures).toEqual([]);
     expect(await Bun.file(stale).exists()).toBe(false);
   } finally {

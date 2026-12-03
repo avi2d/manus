@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lampContext, lampContextHtml, lampDiagram } from "../fixtures/lamp-brief.ts";
+import { lampContext, lampContextHtml, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const records = {
@@ -114,7 +114,7 @@ test("refuses an unsupported entity instead of showing its source text on the pa
 });
 
 test("keeps a bare ampersand as text instead of refusing it as an entity", () => {
-  expect(validate("html", html(lampContextHtml + "<p>Lamp &amp; desk & chair</p>", { ...records, diagrams: [lampDiagram] })).code)
+  expect(validate("html", html(lampContextHtml + lampDiagramHtml + "<p>Lamp &amp; desk & chair</p>")).code)
     .toBe(0);
 });
 
@@ -291,14 +291,14 @@ const placementCases = [
     title: "refuses a text-only brief instead of accepting theses as its visualization",
     htmlBody: lampContextHtml,
     jsonBody: [lampContext],
-    diagrams: undefined,
+    hasDiagram: false,
     rule: "Visualization over text",
   },
   {
     title: "refuses a late thesis list instead of letting detail open the brief",
     htmlBody: "<p>The switch worked after restart.</p>" + lampContextHtml,
     jsonBody: [{ tag: "p", children: [{ text: "The switch worked after restart." }] }, lampContext],
-    diagrams: [lampDiagram],
+    hasDiagram: true,
     rule: "Context first",
   },
   {
@@ -307,22 +307,29 @@ const placementCases = [
     jsonBody: [{ tag: "ol", children: [{ tag: "li", children: [
       { tag: "strong", children: [{ text: "Keep the lamp." }] }, { text: " The timer works." },
     ] }] }],
-    diagrams: [lampDiagram],
+    hasDiagram: true,
     rule: "Context first",
   },
   {
     title: "refuses an empty thesis instead of treating a blank list item as decision context",
     htmlBody: "<ul><li> </li></ul>",
     jsonBody: [{ tag: "ul", children: [{ tag: "li", children: [{ text: " " }] }] }],
-    diagrams: [lampDiagram],
+    hasDiagram: true,
+    rule: "Context first",
+  },
+  {
+    title: "refuses an unaccented thesis instead of accepting a plain text opening",
+    htmlBody: "<ul><li>The timer turns off the lamp.</li></ul>",
+    jsonBody: [{ tag: "ul", children: [{ tag: "li", children: [{ text: "The timer turns off the lamp." }] }] }],
+    hasDiagram: true,
     rule: "Context first",
   },
 ];
 
-for (const { title, htmlBody, jsonBody, diagrams, rule } of placementCases) {
+for (const { title, htmlBody, jsonBody, hasDiagram, rule } of placementCases) {
   test.each(["html", "report.json"] as const)(`%s ${title} in validate and serve`, (extension) => {
-    const manifest = { ...records, diagrams };
-    const source = extension === "html" ? html(htmlBody, manifest) : JSON.stringify({ records: manifest, body: jsonBody });
+    const source = extension === "html" ? html(htmlBody + (hasDiagram ? lampDiagramHtml : ""))
+      : JSON.stringify({ records, body: [...jsonBody, ...(hasDiagram ? [lampDiagramPart] : [])] });
     for (const command of ["validate", "serve"] as const) {
       const result = runBrief(extension, source, command);
       expect(result.code).toBe(1);
@@ -332,10 +339,15 @@ for (const { title, htmlBody, jsonBody, diagrams, rule } of placementCases) {
   });
 }
 
-test.each(["html", "report.json"] as const)("accepts %s with only a records diagram instead of requiring a duplicate in the body", (extension) => {
-  const manifest = { ...records, diagrams: [lampDiagram] };
-  const source = extension === "html" ? html(lampContextHtml, manifest) : JSON.stringify({ records: manifest, body: [lampContext] });
-  expect(validate(extension, source).code).toBe(0);
+test.each(["html", "report.json"] as const)("accepts a wrapped %s thesis instead of counting source newlines as sentences", (extension) => {
+  const source = extension === "html"
+    ? html("<ul>\n<li>Provider readers disagree on whether to keep\n<strong>quota headroom</strong> when a reset is malformed.</li>\n</ul>" + lampDiagramHtml)
+    : JSON.stringify({ records, body: [{ tag: "ul", children: [{ tag: "li", children: [
+      { text: "Provider readers disagree on whether to keep\n" },
+      { tag: "strong", children: [{ text: "quota headroom" }] },
+      { text: " when a reset is malformed." },
+    ] }] }, lampDiagramPart] });
+  expect(validate(extension, source)).toEqual({ code: 0, stdout: "Valid\n", stderr: "" });
 });
 
 test("prints the requested playbook instead of the full guide", () => {

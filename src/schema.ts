@@ -105,11 +105,11 @@ const commonReportFields = {
   claims: Schema.Array(Claim),
   evidence: Schema.Array(Evidence),
   limits: Schema.Array(Markdown),
-  diagrams: Schema.optionalKey(Schema.Array(Diagram)),
 };
 
 const reportFields = {
   ...commonReportFields,
+  diagrams: Schema.NonEmptyArray(Diagram),
   nextStepOwner: Schema.NullOr(Actor),
 };
 
@@ -269,8 +269,7 @@ function checkReportLinks(issues: Issue[], report: Pick<typeof Brief.Type, "clai
 
 export const BriefRecords = Brief.check(Schema.makeFilter((report) => {
   const issues: Issue[] = [];
-  const { evidenceIds } = checkReportLinks(issues, report);
-  checkDiagrams(issues, report.diagrams ?? [], evidenceIds);
+  checkReportLinks(issues, report);
   collectIds(issues, report.questions.map(({ questionId }, i) => [questionId, ["questions", i, "questionId"]]));
   report.questions.forEach((question, i) => {
     const questionIssues: Issue[] = [];
@@ -285,7 +284,7 @@ const ReportShape = Schema.Union([Research, Choice, Review, Status, VisualReview
 const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
   const issues: Issue[] = [];
   const { claimIds, evidenceIds } = checkReportLinks(issues, report);
-  checkDiagrams(issues, report.diagrams ?? [], evidenceIds);
+  checkDiagrams(issues, report.diagrams, evidenceIds);
 
   switch (report.type) {
     case "research": {

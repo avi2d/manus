@@ -215,7 +215,6 @@ function ReportSections({ entry, showChoiceQuestion, assets, view, openingDiagra
   return <>
     {isChoice ? details : null}
     <EvidenceSection report={report} />
-    <Diagrams report={report} assets={assets} />
     <Decisions decisions={decisions} report={report} />
     {!isChoice ? details : null}
     <ClaimSection report={report} />
@@ -270,7 +269,10 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
       {report.type === "brief" ? <div className="min-w-0 space-y-4">
         <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} />
         <Summary entry={entry} />
-      </div> : <Summary entry={entry} />}
+      </div> : <div className="min-w-0 space-y-4">
+        <Summary entry={entry} />
+        <Diagrams report={report} assets={assets} />
+      </div>}
       {showSidebar ? <ReportSidebar entry={entry} /> : null}
       <div className="min-w-0 space-y-6 lg:col-start-1">
         <ReportSections entry={entry} showChoiceQuestion={!showSidebar} assets={assets} view={view} openingDiagram={openingDiagram} />

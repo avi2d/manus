@@ -91,6 +91,11 @@ function decodeJson<A>(
 
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
 
+function hasThesisAccent(node: BodyNode): boolean {
+  if ("text" in node || node.tag === "diagram") return false;
+  return (node.tag === "strong" && /[\p{L}\p{N}]/u.test(bodyText(node))) || node.children.some(hasThesisAccent);
+}
+
 function contextIssues([context]: typeof Body.Type): ReturnType<typeof checkBody> {
   if (!context || !("tag" in context) || (context.tag !== "ul" && context.tag !== "ol") ||
     !context.children.length) {
@@ -100,10 +105,14 @@ function contextIssues([context]: typeof Body.Type): ReturnType<typeof checkBody
   }
   return context.children.flatMap((item, index) => {
     if (!("tag" in item) || item.tag !== "li") return [];
-    const text = bodyText(item).trim();
+    const text = bodyText(item).replace(/\s+/gu, " ").trim();
     const hasBlock = item.children.some((child) =>
       "tag" in child && (child.tag === "p" || child.tag === "ul" || child.tag === "ol"));
-    if (!hasBlock && /[\p{L}\p{N}]/u.test(text) && [...sentences.segment(text)].length === 1) return [];
+    if (!hasBlock && /[\p{L}\p{N}]/u.test(text) && [...sentences.segment(text)].length === 1) {
+      return hasThesisAccent(item) ? [] : [{
+        path: [0, index], fix: "Context first: Bold a key word or phrase in each thesis with <strong>.",
+      }];
+    }
     return [{ path: [0, index], fix: "Context first: Write one sentence in each thesis, without paragraphs or sublists." }];
   });
 }
@@ -119,9 +128,9 @@ const checkBrief = Effect.fnUntraced(function*(
   });
   if (issues.length) return yield* briefError(issues.map(({ path, fix }) => ({ line: lineFor(path), fix })));
   const rules = [...contextIssues(body)];
-  if (!records.diagrams?.length && !bodyDiagrams(body).length) {
+  if (!bodyDiagrams(body).length) {
     rules.push({
-      path: [0], fix: "Visualization over text: Add at least one Mermaid diagram to records.diagrams or the brief body.",
+      path: [0], fix: "Visualization over text: Add at least one Mermaid diagram to the brief body.",
     });
   }
   if (rules.length) return yield* briefError(rules.map(({ path, fix }) => ({ line: lineFor(path), fix })));

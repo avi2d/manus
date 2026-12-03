@@ -114,16 +114,9 @@ export function diagramFileName(file: string, diagramKey: string, source: string
 
 const diagramFilePattern = /\.diagram\..+\.[0-9a-f]{16}\.svg$/;
 
-export function recordDiagramKey(type: Report["type"], id: string): string {
-  return type === "brief" ? "record-" + id : id;
-}
-
 function reportDiagrams(report: Report): ReadonlyArray<{ readonly key: string; readonly source: string }> {
-  const records = (report.diagrams ?? []).map(({ diagramId, source }) => ({
-    key: recordDiagramKey(report.type, diagramId), source,
-  }));
-  if (report.type !== "brief") return records;
-  return [...records, ...bodyDiagrams(report.body).map(({ key, node }) => ({ key, source: node.source }))];
+  if (report.type === "brief") return bodyDiagrams(report.body).map(({ key, node }) => ({ key, source: node.source }));
+  return report.diagrams.map(({ diagramId, source }) => ({ key: diagramId, source }));
 }
 
 export type DiagramFile = { readonly file: string; readonly report: Report };

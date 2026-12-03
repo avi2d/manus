@@ -18,7 +18,7 @@ Bad: Columns: Name | Number | Color. Row: Window | 510 | Green.`,
   input: `Ask one question at a time. Name what each answer causes, and say what you recommend and why. Use the typed question and decision records. Review notes stay drafts on the board until the reviewer presses Send, and the receipt shows the send and the agent answer.
 Good: “Which lamp should we keep? Desk: leave the wiring alone. Wall: schedule an electrician. I recommend Desk because no wiring changes are needed. Waiting for the room owner.”
 Bad: “Desk is preselected. We counted your choice as sent.”`,
-  diagram: `Visualization over text: show the main point instead of explaining it in a long paragraph. Briefs require at least one Mermaid diagram.
+  diagram: `Visualization over text: show the main point instead of explaining it in a long paragraph. Every report requires at least one Mermaid diagram.
 Put it in a report's diagrams field or as a <diagram> part in a brief body. Give the source, a title, and a text description that carries the same point.
 Good: Title “What happens when the timer ends?” Source: flowchart LR; Timer -->|turns off| Lamp. Description: “The timer turns off the lamp.”
 Bad: “Room architecture.” Four unlabeled arrows and no text description.

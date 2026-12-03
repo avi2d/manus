@@ -22,7 +22,6 @@ Both formats use these JSON records:
 | `nextStep` | `null` if no step remains, or an object with `action` and an actor as `owner`. |
 | `limits` | Array of limits on the conclusion. |
 | `claims`, `evidence` | Arrays of the [version 1 records](file-format.md#claims-and-evidence). |
-| `diagrams` | Optional array of [diagram records](file-format.md#diagrams). |
 | `questions` | Array of records with `questionId`, `question`, at least two `options`, and `recommendation`. |
 
 A claim has `claimId`, `kind`, `text`, `checkStatus`, and an array of `evidenceIds`.
@@ -42,10 +41,12 @@ A recorded choice uses a [separate decision file](file-format.md#decisions) tied
 ## Body parts
 
 The body opens with a nonempty `ul` or `ol` of decision theses, one sentence per item, with no paragraphs or sublists inside the items.
+Each thesis has a key word or phrase in a nonempty `strong` part.
 The validator names a breach of this rule **Context first**.
-Every brief needs at least one Mermaid diagram in `records.diagrams` or the body.
+Every brief needs at least one Mermaid diagram in the body.
 The validator names a missing diagram **Visualization over text**.
-On the board, the decision theses come first, followed by the record diagrams or the first diagram in the body.
+On the board, the decision theses come first, followed by the first diagram in the body.
+Moving that diagram leaves no heading-only section or caption-only figure behind.
 Other body parts appear in source order after the conclusion.
 
 | Part | Allowed content |

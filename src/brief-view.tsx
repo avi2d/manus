@@ -5,14 +5,13 @@ import type { DraftFormValues } from "./notes-view.tsx";
 import { pendingDecisionChoice, type SentNote } from "./notes.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
-import { Diagrams } from "./report-details.tsx";
 import { RecordCard, Section } from "./page-ui.tsx";
 import { Badge } from "./ui.tsx";
 
 type BodyDiagram = ReturnType<typeof bodyDiagrams>[number];
 
 export function openingBodyDiagram(report: Brief): BodyDiagram | undefined {
-  if (!report.diagrams?.length) return bodyDiagrams(report.body)[0];
+  return bodyDiagrams(report.body)[0];
 }
 
 function BodyDiagramFigure({ diagram, assets }: {
@@ -34,7 +33,9 @@ function part(
     return name === openingDiagram?.key ? null : <BodyDiagramFigure key={key} diagram={{ key: name, node }} assets={assets} />;
   }
   const children = node.children.map((child, index) => part(child, [...path, index], assets, openingDiagram));
-  if ((node.tag === "section" || node.tag === "figure") && children.every((child) => child === null)) return null;
+  if ((node.tag === "section" || node.tag === "figure") && node.children.every((child, index) =>
+    children[index] === null || ("text" in child ? !child.text.trim()
+      : node.tag === "section" ? child.tag === "h2" || child.tag === "h3" : child.tag === "figcaption"))) return null;
   if (node.tag === "a") return <a key={key} href={node.href} className="text-link">{children}</a>;
   if (node.tag === "table") {
     const [caption] = node.children;
@@ -58,8 +59,7 @@ export function BriefOpening({ report, assets, openingDiagram }: BriefParts): Re
     <Section id="decision-context" title="Decision context">
       <div className="brief-theses markdown">{context ? part(context, [0], assets) : null}</div>
     </Section>
-    {openingDiagram ? <BodyDiagramFigure diagram={openingDiagram} assets={assets} />
-      : <Diagrams report={report} assets={assets} />}
+    {openingDiagram ? <BodyDiagramFigure diagram={openingDiagram} assets={assets} /> : null}
   </div>;
 }
 

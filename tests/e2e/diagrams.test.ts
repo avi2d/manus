@@ -170,7 +170,8 @@ test("draws the first body diagram after the theses instead of burying it in a l
       const picture = page.indexOf(`alt="Timer circuit"`);
       expect(page.indexOf(lampContextHtml)).toBeGreaterThan(-1);
       expect(picture).toBeGreaterThan(page.indexOf(lampContextHtml));
-      expect(picture).toBeLessThan(page.indexOf("<h2>Timer</h2>"));
+      expect(page).not.toContain("<h2>Timer</h2>");
+      expect(page).not.toContain('class="report-body markdown"');
       expect(page.match(/alt="Timer circuit"/g)).toHaveLength(1);
       const drawing = await fetch(new URL(image ?? "", base));
       expect(drawing.status).toBe(200);

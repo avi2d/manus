@@ -39,6 +39,15 @@
     }
   ],
   "verdict": "request-changes",
+  "diagrams": [
+    {
+      "diagramId": "card-result",
+      "notation": "mermaid",
+      "source": "flowchart TD; Wrap[Title wrapping change] --> Title[Full title readable]; Wrap --> Button[Button outside card]; Button --> Verdict[Changes requested]",
+      "title": "Narrow card review",
+      "description": "The title is readable after wrapping, but the button extends past the card, so changes are requested."
+    }
+  ],
   "claims": [
     {
       "claimId": "wrap",
