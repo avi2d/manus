@@ -258,7 +258,7 @@ export function postNoteAnswer(
   return { store: withAnswer(store, noteId, found, { text, answeredAt: incoming.answeredAt }) };
 }
 
-const decodeNotes = Schema.decodeUnknownEffect(NotesFile, { errors: "all", onExcessProperty: "ignore" });
+const decodeNotes = Schema.decodeUnknownEffect(NotesFile, { errors: "all", onExcessProperty: "error" });
 
 export const loadNotes = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;

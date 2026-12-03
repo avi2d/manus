@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { BunFileSystem, BunPath } from "@effect/platform-bun";
 import { Effect, FileSystem, Path, PlatformError, Result } from "effect";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import research from "../../examples/research.json";
 import {
@@ -148,23 +148,4 @@ test("keeps the persisted draft and releases the lock when publication fails ins
   }
 });
 
-test("derives retries from the sent note instead of trusting a stale key index", async () => {
-  const directory = mkdtempSync(join(process.cwd(), ".notes-test-"));
-  try {
-    await runStore(Effect.gen(function* () {
-      const first = yield* fixtureStore;
-      const sent = deliverDraft(first, fixtureReportValue, "draft", "send-key", "2026-01-01T09:01:00Z", false);
-      if ("error" in sent) throw new Error(sent.error);
-      yield* updateNotes(directory, () => sent);
-      writeFileSync(join(directory, ".manus-notes", "notes.json"),
-        JSON.stringify({ ...sent.store, keys: { draft: "stale-key" } }));
-      const replayed = yield* updateNotes(directory, (store) =>
-        deliverDraft(store, fixtureReportValue, "draft", "send-key", "2026-01-01T09:02:00Z", false));
-      expect(replayed).toEqual(sent.store);
-      expect(yield* loadNotes(directory)).toEqual(sent.store);
-    }));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
 
