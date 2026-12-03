@@ -1,4 +1,9 @@
 {
+  "Goal and expected result": "Выбрать способ повторного скачивания без потери фильтра.",
+  "Current situation and facts": "Повтор в том же окне сохраняет выбранный фильтр.",
+  "Already done": "Сравнили два варианта окна экспорта.",
+  "Constraints and inputs": "Обрыв сети на работающем экспорте пока не воспроизвели.",
+  "Clear ask": "Сравните последствия вариантов ниже.",
   "schemaVersion": 1,
   "reportId": "csv-retry",
   "version": 1,

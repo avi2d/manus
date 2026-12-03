@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { lampContextHtml, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContextHtml, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -119,6 +119,7 @@ test("exports a brief with its body table and question instead of only JSON repo
       version: 1,
       reportedAt: "2026-01-01T09:00:00Z",
       subject: "Desk light",
+      ...lampOutline,
       scope: "Window desk",
       conclusion: "Keep the new lamp.",
       author: { kind: "agent", name: "Desk agent" },

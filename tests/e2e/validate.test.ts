@@ -49,6 +49,14 @@ test.each([
   expect(validateJson(JSON.stringify(sample))).toEqual({ code: 0, stdout: "Valid\n", stderr: "" });
 });
 
+test.each([research, choice, review, status, visualReview])(
+  "names the file and missing Clear ask instead of accepting an incomplete $type report",
+  (sample) => {
+    const message = refusal({ ...sample, "Clear ask": undefined }, '$["Clear ask"]');
+    expect(message).toMatch(/File: .*document-\d+\.json/u);
+  },
+);
+
 test("refuses a checked claim instead of accepting an empty evidence link list", () => {
   const document = structuredClone(research);
   fixtureAt(document.claims, 0).evidenceIds = [];

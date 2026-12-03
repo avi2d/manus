@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import type { reportOutline } from "./report-outline.ts";
 import { reportType, reportUrl, type BoardEntry, type Decision, type Report } from "./board.ts";
 import { BriefBody, BriefOpening, BriefQuestions, openingBodyDiagram } from "./brief-view.tsx";
 import type { DiagramAssets } from "./diagram-view.tsx";
@@ -196,29 +198,15 @@ function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   </aside>;
 }
 
-function ReportSections({ entry, showChoiceQuestion, assets, view, openingDiagram }: {
-  readonly entry: BoardEntry; readonly showChoiceQuestion: boolean; readonly assets?: DiagramAssets | undefined;
-  readonly view?: ReportView | undefined; readonly openingDiagram: ReturnType<typeof openingBodyDiagram>;
+function DecisionRequest({ entry, view, showQuestion }: {
+  readonly entry: BoardEntry; readonly view?: ReportView | undefined; readonly showQuestion: boolean;
 }) {
-  const { report, decisions, state } = entry;
-  if (report.type === "brief") return <>
-    <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} />
-    <BriefQuestions questions={report.questions} revision={view?.controls && state.kind === "active" ? report : undefined}
-      sent={view?.notes?.sent}
-      failure={view?.draftForm?.fromQuestion ? { values: view.draftForm, message: view.message } : undefined} />
-    <EvidenceSection report={report} />
-    <Decisions decisions={decisions} report={report} />
-    <ClaimSection report={report} />
-  </>;
-  const isChoice = report.type === "option-choice";
-  const details = <ReportDetails report={report} active={state.kind === "active"} showChoiceQuestion={showChoiceQuestion} />;
-  return <>
-    {isChoice ? details : null}
-    <EvidenceSection report={report} />
-    <Decisions decisions={decisions} report={report} />
-    {!isChoice ? details : null}
-    <ClaimSection report={report} />
-  </>;
+  const { report, state } = entry;
+  if (report.type === "option-choice") return <ReportDetails report={report} active={state.kind === "active"} showChoiceQuestion={showQuestion} />;
+  if (report.type !== "brief") return null;
+  return <BriefQuestions questions={report.questions} revision={view?.controls && state.kind === "active" ? report : undefined}
+    sent={view?.notes?.sent}
+    failure={view?.draftForm?.fromQuestion ? { values: view.draftForm, message: view.message } : undefined} />;
 }
 
 function hasSidebar(entry: BoardEntry): boolean {
@@ -243,6 +231,16 @@ function RevisionNotes({ report, view }: { readonly report: Report; readonly vie
     draftForm={questionError ? undefined : view.draftForm} />;
 }
 
+function OutlineSection({ report, title, children }: {
+  readonly report: Report; readonly title: keyof typeof reportOutline; readonly children?: ReactNode;
+}) {
+  return <section aria-label={title} className="rounded-xl border bg-card p-4 shadow-sm sm:p-6">
+    <h2 className="mb-2 text-xl font-semibold">{title}</h2>
+    <Markdown text={report[title]} />
+    {children ? <div className="mt-4 space-y-4">{children}</div> : null}
+  </section>;
+}
+
 export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: ReportView): string {
   const { report, state } = entry;
   const active = state.kind === "active";
@@ -263,19 +261,26 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl"><Markdown text={report.subject} inline /></h1>
       {state.kind === "superseded" ? <RowSummary entry={entry} /> : null}
     </header>
-    <div className={showSidebar
-      ? "grid grid-cols-1 items-start gap-x-4 gap-y-4 sm:gap-y-6 lg:grid-cols-[minmax(0,1fr)_16rem]"
-      : "w-full max-w-3xl space-y-6"}>
-      {report.type === "brief" ? <div className="min-w-0 space-y-4">
-        <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} />
+    <div className="max-w-3xl space-y-4">
+      <OutlineSection report={report} title="Goal and expected result" />
+      <OutlineSection report={report} title="Current situation and facts">
+        {report.type === "brief" ? <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} />
+          : <Diagrams report={report} assets={assets} />}
         <Summary entry={entry} />
-      </div> : <div className="min-w-0 space-y-4">
-        <Summary entry={entry} />
-        <Diagrams report={report} assets={assets} />
-      </div>}
-      {showSidebar ? <ReportSidebar entry={entry} /> : null}
-      <div className="min-w-0 space-y-6 lg:col-start-1">
-        <ReportSections entry={entry} showChoiceQuestion={!showSidebar} assets={assets} view={view} openingDiagram={openingDiagram} />
+      </OutlineSection>
+      <OutlineSection report={report} title="Already done">
+        {report.type === "brief" ? <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} />
+          : report.type !== "option-choice" ? <ReportDetails report={report} active={active} showChoiceQuestion={false} /> : null}
+      </OutlineSection>
+      <OutlineSection report={report} title="Constraints and inputs" />
+      <OutlineSection report={report} title="Clear ask">
+        {showSidebar ? <ReportSidebar entry={entry} /> : null}
+        <DecisionRequest entry={entry} showQuestion={!showSidebar} view={view} />
+        <Decisions decisions={entry.decisions} report={report} />
+      </OutlineSection>
+      <div className="space-y-4">
+        <EvidenceSection report={report} />
+        <ClaimSection report={report} />
         <RevisionNotes report={report} view={view} />
         <Disclosure label="Report details" id="context">
           <dl className="space-y-3">

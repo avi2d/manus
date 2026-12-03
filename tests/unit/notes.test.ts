@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { makeBoard, type Report } from "../../src/board.ts";
 import { reportPage } from "../../src/board-pages.tsx";
 import { renderExportHtml } from "../../src/export-page.tsx";
-import { lampContext, lampDiagramPart } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContext, lampDiagramPart } from "../fixtures/lamp-brief.ts";
 import { decodeBrief } from "../../src/brief.ts";
 import { checkNoteTarget, parseTargetInput, targetLabel } from "../../src/note-targets.ts";
 import {
@@ -41,6 +41,7 @@ async function lampBrief(caption: readonly unknown[] = [{ text: "Desk" }]): Prom
     version: 1,
     reportedAt: "2026-01-01T09:00:00Z",
     subject: "Desk light",
+    ...lampOutline,
     scope: "Window desk",
     conclusion: "Keep the lamp.",
     author: { kind: "agent", name: "Desk agent" },

@@ -1,4 +1,9 @@
 {
+  "Goal and expected result": "Проверить текст для пустого списка счетов.",
+  "Current situation and facts": "Пустой список показывает текст из макета.",
+  "Already done": "Сверили текст с макетом.",
+  "Constraints and inputs": "Проверили только пустой список.",
+  "Clear ask": "Для сведения. Решение не требуется.",
   "schemaVersion": 1,
   "reportId": "empty-list-review",
   "version": 1,

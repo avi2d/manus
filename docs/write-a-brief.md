@@ -5,6 +5,12 @@ kind: how-to
 
 Use a brief when the reader needs to understand a finding and decide what to do next.
 
+Start with the [five required fields](file-format.md#reports) in the records.
+Give the reader only what they need to answer the clear ask.
+For each decision, write one question, the outcome of each option, and a recommendation with its reason.
+Use a question record for the options so the reader can respond on the board.
+If there is no decision, keep the Clear ask section and say “For information, nothing to decide.”
+
 1. **Context first.** Open the body with a list of short theses, one sentence per item.
    Bold the key word or phrase in each thesis so the reader can scan the list.
    Keep only the facts that change the decision.

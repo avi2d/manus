@@ -1,3 +1,4 @@
+import { reportOutline } from "./report-outline.ts";
 import { Schema } from "effect";
 import { Markdown } from "./markdown.ts";
 
@@ -94,6 +95,7 @@ const Diagram = Schema.Struct({
 type Diagram = typeof Diagram.Type;
 
 const commonReportFields = {
+  ...reportOutline,
   schemaVersion: SchemaVersion,
   reportId: Id,
   version: PositiveInteger,

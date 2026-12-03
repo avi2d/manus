@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lampContext, lampContextHtml, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContext, lampContextHtml, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const records = {
@@ -13,6 +13,7 @@ const records = {
   version: 1,
   subject: "Reading room lights",
   author: { kind: "agent", name: "Desk agent" },
+  ...lampOutline,
   scope: "The desk beside the window",
   conclusion: "Keep the new lamp.",
   claims: [],

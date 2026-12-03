@@ -10,7 +10,7 @@ import review from "../../examples/review.json";
 import status from "../../examples/status.json";
 import visualReview from "../../examples/visual-review.json";
 
-import { lampContext, lampContextHtml, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContext, lampContextHtml, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 import { startBoard, withBoard } from "./support/board.ts";
 const examples = fileURLToPath(new URL("../../examples/", import.meta.url));
 
@@ -35,6 +35,7 @@ test("renders the same checked body from HTML and rich JSON and completes a deci
       reportId: "desk-light",
       version: 1,
       subject: "Desk light",
+      ...lampOutline,
       scope: "Window desk",
       conclusion: "Keep the lamp.",
       author: { kind: "agent", name: "Desk agent" },
@@ -448,6 +449,7 @@ test("shows diagram evidence links beside its title, description, and source ins
       reportId: "desk-light",
       version: 1,
       subject: "Desk light",
+      ...lampOutline,
       scope: "Window desk",
       conclusion: "Keep the new lamp.",
       author: { kind: "agent", name: "Desk agent" },
@@ -529,6 +531,7 @@ test("hides the next-step sidebar on superseded briefs instead of presenting an 
       version,
       reportedAt: "2026-01-01T09:00:00Z",
       subject: "Desk light",
+      ...lampOutline,
       scope: "Window desk",
       conclusion: "Keep the lamp.",
       author: { kind: "agent", name: "Desk agent" },

@@ -1,43 +1,24 @@
 @import "tailwindcss" source(none);
 @source "./";
-@custom-variant dark (@media (prefers-color-scheme: dark));
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: black;
-  --card: oklch(1 0 0);
+  --background: #fbf4e6;
+  --foreground: #342a20;
+  --card: #fffaf1;
   --card-foreground: var(--foreground);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.46 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --border: oklch(0.922 0 0);
-  --ring: oklch(0.46 0 0);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: black;
-    --foreground: white;
-    --card: oklch(0.205 0 0);
-    --card-foreground: var(--foreground);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --border: oklch(1 0 0 / 10%);
-    --ring: oklch(0.708 0 0);
-  }
+  --primary: #964018;
+  --primary-foreground: var(--card);
+  --secondary: #f4e2c5;
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: #6e5c49;
+  --accent: var(--secondary);
+  --accent-foreground: var(--primary);
+  --border: #e8d6b6;
+  --input: #e3cfab;
+  --ring: var(--primary);
 }
 
 @theme inline {
@@ -63,19 +44,24 @@
   * { @apply border-border; }
   body { @apply bg-background text-foreground antialiased; overflow-wrap: anywhere; }
   :is(a, summary):focus-visible { @apply rounded-sm outline-2 outline-offset-4 outline-ring; }
+  h1, h2, h3 { font-family: Georgia, serif; }
+  h1 { border-top: 5px solid var(--primary); padding-top: 14px; }
+  strong { color: var(--primary); }
+  :is(select, textarea, input) { border-color: var(--input); accent-color: var(--primary); }
+  :is(select, textarea, input):focus-visible { outline: 2px solid var(--ring); }
   :target { scroll-margin-block: 1.25rem; }
   [data-slot="card"]:target { @apply outline-2 outline-offset-2 outline-ring; }
 }
 
 @layer components {
-  .text-link { @apply underline decoration-current/45 underline-offset-4 hover:decoration-current; }
+  .text-link { @apply text-primary underline decoration-current/45 underline-offset-4 hover:decoration-current; }
   .markdown { @apply space-y-2; }
   .markdown :is(ul, ol) { @apply ps-5; }
   .markdown ul { @apply list-disc; }
   .markdown ol { @apply list-decimal; }
   .markdown code { @apply rounded-sm bg-muted px-1 text-[0.9em]; }
-  .markdown pre { @apply rounded-md bg-muted p-3 whitespace-pre-wrap; overflow-wrap: anywhere; }
-  .markdown pre code { @apply p-0; }
+  .markdown pre, .diagram-figure pre { @apply rounded-md bg-foreground text-background p-3 whitespace-pre-wrap; overflow-wrap: anywhere; }
+  .markdown pre code { @apply bg-transparent p-0; }
   .report-body { @apply space-y-5; }
   .report-body section { @apply space-y-2; }
   .report-body h2 { @apply text-xl font-semibold; }
@@ -87,8 +73,7 @@
   .brief-theses strong { @apply font-bold; }
   .diagram-figure { @apply space-y-2 rounded-lg border bg-card p-3 sm:p-4; }
   .diagram-figure > figcaption { @apply font-semibold text-card-foreground; }
-  .diagram-figure pre { @apply rounded-md bg-muted p-3 whitespace-pre-wrap; overflow-wrap: anywhere; }
-  .diagram-picture { @apply overflow-x-auto overscroll-x-contain rounded-sm bg-white; }
+  .diagram-picture { @apply overflow-x-auto overscroll-x-contain rounded-sm bg-background; }
   .diagram-picture:focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
   .diagram-picture > img { @apply mx-auto h-auto max-w-none; }
   .report-table { @apply overflow-x-auto overscroll-x-contain rounded-md border; }

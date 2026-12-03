@@ -1,4 +1,9 @@
 {
+  "Goal and expected result": "Проверить, помещаются ли название и кнопка в узкой карточке.",
+  "Current situation and facts": "После переноса название читается целиком.",
+  "Already done": "Сравнили карточку до и после переноса названия.",
+  "Constraints and inputs": "Взаимодействие с кнопкой не проверяли.",
+  "Clear ask": "Для сведения. Решение не требуется.",
   "schemaVersion": 1,
   "reportId": "invoice-card",
   "version": 1,

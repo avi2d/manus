@@ -14,6 +14,8 @@ class FileReadError extends Schema.TaggedError<FileReadError>()("FileReadError",
   path: Schema.String,
 }) {}
 
+import { reportOutline } from "./report-outline.ts";
+
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
@@ -125,7 +127,7 @@ const runValidate = Effect.fnUntraced(function*(command: string | undefined, arg
   if (format) {
     const brief = yield* decodeBrief(file.success, format).pipe(Effect.result);
     if (Result.isFailure(brief)) {
-      yield* Console.error(brief.failure.message);
+      yield* Console.error(`${brief.failure.message}\nFile: ${path}`);
       return 1;
     }
     yield* Console.log("Valid");
@@ -140,7 +142,11 @@ const runValidate = Effect.fnUntraced(function*(command: string | undefined, arg
 
   const result = yield* decodeDocument(json.success).pipe(Effect.result);
   if (Result.isFailure(result)) {
-    yield* printErrors(documentErrors(result.failure.issue, json.success));
+    const issues = documentErrors(result.failure.issue, json.success);
+    yield* printErrors(issues);
+    if (issues.some((issue) => issue.path?.some((key) => typeof key === "string" && Object.hasOwn(reportOutline, key)))) {
+      yield* Console.error(`File: ${path}`);
+    }
     return 1;
   }
 

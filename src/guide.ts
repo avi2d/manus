@@ -1,6 +1,8 @@
 import { Console, Effect } from "effect";
 
-const opening = `Lead with the answer or the decision the reader faces. Give the next action and its owner, or say none remains.
+const opening = `Every report needs five text fields: Goal and expected result; Current situation and facts; Already done; Constraints and inputs; Clear ask.
+Use these exact keys in the report records. Put one decision in each question, with options, outcomes, and a recommendation. When nothing needs a decision, write "For information, nothing to decide."
+Lead with the answer or the decision the reader faces. Give the next action and its owner, or say none remains.
 Put the evidence beside the claim it supports. Separate what you saw, what you inferred, and what you did not check.
 Use prose for why, a comparison or table for differences, and a figure for a relationship. Keep only the detail that changes the answer or lets the reader check it.
 For a brief, open with a list of decision theses: one short sentence and one bold key phrase per item. Show the main point in a Mermaid diagram before the detail.`;
