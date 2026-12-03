@@ -271,6 +271,14 @@ test("refuses a diagram that links to missing evidence instead of keeping a dang
     .toBe("Line 4: Add the evidence record for missing-run or fix the diagram evidence.\n");
 });
 
+test("names the diagrams field and the pilot code view instead of describing a diagram without either", () => {
+  const proc = Bun.spawnSync([process.execPath, cli, "guide", "diagram"]);
+  const output = proc.stdout.toString();
+  expect(proc.exitCode).toBe(0);
+  expect(output).toContain("diagrams");
+  expect(output).toContain("The pilot shows the Mermaid source as code");
+});
+
 test("prints the requested playbook instead of the full guide", () => {
   const proc = Bun.spawnSync([process.execPath, cli, "guide", "comparison"]);
   const output = proc.stdout.toString();
