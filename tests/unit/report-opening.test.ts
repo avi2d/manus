@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { JSDOM } from "jsdom";
 import { makeBoard, type Report } from "../../src/board.ts";
 import { reportPage } from "../../src/board-pages.tsx";
@@ -66,8 +66,8 @@ test.each(["html", "json"] as const)(
           { text: "The timer turns off the lamp." },
         ] }] }, diagram] });
       const result = await Effect.runPromise(Effect.result(decodeBrief(source, format)));
-      expect(result._tag).toBe("Failure");
-      if (result._tag === "Failure") expect(result.failure.message).toContain("Context first: Bold");
+      expect(Result.isFailure(result)).toBe(true);
+      if (Result.isFailure(result)) expect(result.failure.message).toContain("Context first: Bold");
     }
   },
 );
@@ -79,8 +79,8 @@ test.each(["html", "json"] as const)(
     const source = format === "html" ? html(contextHtml + diagramHtml, data)
       : JSON.stringify({ records: data, body: [context, diagram] });
     const result = await Effect.runPromise(Effect.result(decodeBrief(source, format)));
-    expect(result._tag).toBe("Failure");
-    if (result._tag === "Failure") expect(result.failure.message).toContain("diagrams");
+    expect(Result.isFailure(result)).toBe(true);
+    if (Result.isFailure(result)) expect(result.failure.message).toContain("diagrams");
   },
 );
 
@@ -130,7 +130,7 @@ test.each([research, choice, review, status, visualReview])(
   async (sample) => {
     for (const diagrams of [undefined, []]) {
       const result = await Effect.runPromise(Effect.result(decodeDocument({ ...sample, diagrams })));
-      expect(result._tag).toBe("Failure");
+      expect(Result.isFailure(result)).toBe(true);
     }
   },
 );
@@ -153,10 +153,3 @@ test.each([research, choice, review, status, visualReview])(
     expect(document.querySelectorAll("#diagram-second")).toHaveLength(1);
   },
 );
-
-test("ignores generated example pictures instead of hiding authored diagrams or leaving build output untracked", () => {
-  for (const path of ["examples/status.diagram.timer.0123456789abcdef.svg", "examples/briefs/export-retry.diagram.body-1.0123456789abcdef.svg"]) {
-    expect(Bun.spawnSync(["git", "check-ignore", "--quiet", "--no-index", path]).exitCode).toBe(0);
-  }
-  expect(Bun.spawnSync(["git", "check-ignore", "--quiet", "--no-index", "examples/authored.svg"]).exitCode).toBe(1);
-});

@@ -45,7 +45,8 @@
               "**/*.test.ts",
               "**/*.test.tsx",
               "node_modules/**/*",
-              "repos/*"
+              "repos/*",
+              "examples/**/*.diagram.*.svg"
             ],
             "options": {
               "diagnosticSeverity": {

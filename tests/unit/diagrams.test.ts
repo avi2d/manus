@@ -34,7 +34,7 @@ function lampDiagrams() {
 }
 
 async function ensured(directory: string, file: string, report: LegacyReport) {
-  writeFileSync(join(directory, file), JSON.stringify({ ...status, diagrams: report.diagrams ?? [] }));
+  writeFileSync(join(directory, file), JSON.stringify({ ...status, diagrams: report.diagrams }));
   return Effect.runPromise(ensureDiagrams({ directory, documents: [{ file, report }] }).pipe(
     Effect.provide([BunFileSystem.layer, BunPath.layer]),
   ));
