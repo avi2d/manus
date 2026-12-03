@@ -156,7 +156,7 @@ const handleNotePost = Effect.fnUntraced(function* (
   }
   const outcome = yield* Effect.result(updateNotes(directory, (store) => changeNote(entry, store, form, path)));
   if (Result.isSuccess(outcome)) return goRevision(entry);
-  const store = yield* loadNotes(directory).pipe(Effect.catch(() => Effect.succeed(emptyNotes())));
+  const store = yield* loadNotes(directory).pipe(Effect.catchTag("NotesError", () => Effect.succeed(emptyNotes())));
   const draftForm = path === "/notes/drafts" ? {
     kind: formField(form, "kind"),
     target: formField(form, "target"),
@@ -164,7 +164,7 @@ const handleNotePost = Effect.fnUntraced(function* (
     selected: formField(form, "selected"),
   } : undefined;
   return showRevision(entry, assets, notesFor(store, entry.report.reportId, entry.report.version),
-    outcome.failure.message, outcome.failure._tag === "NotesError" ? outcome.failure.status : 500, draftForm);
+    outcome.failure.message, "status" in outcome.failure ? outcome.failure.status : 500, draftForm);
 });
 
 const handleRequest = Effect.fnUntraced(function* (

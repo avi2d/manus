@@ -368,8 +368,8 @@ test("submits browser note forms instead of rejecting the board's own origin", a
           status: 303 | 400 = 303,
         ) => {
           const [response] = await Promise.all([
-            page.waitForResponse((response) =>
-              new URL(response.url()).pathname === action && response.request().method() === "POST"),
+            page.waitForResponse((candidate) =>
+              new URL(candidate.url()).pathname === action && candidate.request().method() === "POST"),
             page.getByRole("button", { name: button, exact: true }).click(),
           ]);
           expect(response.status()).toBe(status);
