@@ -165,7 +165,8 @@ test("renders each report's required parts instead of showing only a generic sum
       for (const text of ["Conclusion", "Report details", ...expected]) {
         expect(page).toContain(text);
       }
-      expect(page).not.toContain("<form");
+      expect(page).toContain('id="notes"');
+      expect(page).toContain("<form");
     }
   });
 });

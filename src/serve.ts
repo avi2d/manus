@@ -1,6 +1,20 @@
 import { BunFileSystem, BunPath } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Path, Result, Schema } from "effect";
 import { makeBoard, reportUrl, type BoardEntry } from "./board.ts";
+import {
+  createDraft,
+  deliverDraft,
+  discardDraft,
+  emptyNotes,
+  loadNotes,
+  makeNoteId,
+  notesFor,
+  updateNotes,
+  type NotesFile,
+  type NotesForRevision,
+} from "./notes.ts";
+import type { DraftFormValues } from "./notes-view.tsx";
+import { noteKinds, parseTargetInput, type NoteKind } from "./note-targets.ts";
 import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
 import { briefFormat, decodeBrief } from "./brief.ts";
 import { diagramReportKey, ensureDiagrams, type EnsuredDiagrams } from "./diagrams.ts";
@@ -41,8 +55,8 @@ export const loadBoard = Effect.fnUntraced(function*(directory: string) {
 
 const headers = {
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src \u0027none\u0027; img-src \u0027self\u0027; style-src \u0027self\u0027; base-uri \u0027none\u0027; form-action \u0027none\u0027; frame-ancestors \u0027none\u0027",
-  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": "default-src \u0027none\u0027; img-src \u0027self\u0027; style-src \u0027self\u0027; base-uri \u0027none\u0027; form-action \u0027self\u0027; frame-ancestors \u0027none\u0027",
+  "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
 };
 
@@ -53,41 +67,161 @@ const svgHeaders = {
   "X-Content-Type-Options": "nosniff",
 };
 
+function formField(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function isNoteKind(value: string): value is NoteKind {
+  return (noteKinds as readonly string[]).includes(value);
+}
+
+function showRevision(
+  entry: BoardEntry,
+  assets: ReadonlyMap<string, DiagramAssets>,
+  notes: NotesForRevision,
+  message: string | undefined,
+  status: number,
+  draftForm?: DraftFormValues,
+): Response {
+  return new Response("<!doctype html>" + reportPage(entry, assets.get(reportUrl(entry.report)), {
+    notes,
+    controls: true,
+    draftForm,
+    ...(message === undefined ? {} : { message }),
+  }), {
+    status,
+    headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
+function goRevision(entry: BoardEntry): Response {
+  return new Response(null, {
+    status: 303,
+    headers: { ...headers, Location: reportUrl(entry.report) },
+  });
+}
+
+type NotePath = "/notes/drafts" | "/notes/sends" | "/notes/discards";
+
+function changeNote(entry: BoardEntry, store: NotesFile, form: FormData, path: NotePath) {
+  if (path === "/notes/sends") {
+    return deliverDraft(store, entry.report, formField(form, "draft"), formField(form, "key"), new Date().toISOString(), entry.decisions.length > 0);
+  }
+  if (path === "/notes/discards") return discardDraft(store, formField(form, "draft"));
+  const kind = formField(form, "kind");
+  if (!isNoteKind(kind)) return { error: "Pick a target kind: section, table-row, diagram, or decision." };
+  const parsed = parseTargetInput(kind, formField(form, "target"));
+  if ("error" in parsed) return parsed;
+  const selected = formField(form, "selected").trim() || undefined;
+  return createDraft(store, entry.report, {
+    draftId: makeNoteId("d"),
+    idempotencyKey: makeNoteId("k"),
+    reportId: entry.report.reportId,
+    version: entry.report.version,
+    target: parsed.target,
+    text: formField(form, "text"),
+    ...(selected === undefined ? {} : { selectedOptionId: selected }),
+    createdAt: new Date().toISOString(),
+  }, entry.decisions.length > 0);
+}
+
+const handleNotePost = Effect.fnUntraced(function* (
+  board: ReadonlyMap<string, BoardEntry>,
+  assets: ReadonlyMap<string, DiagramAssets>,
+  directory: string,
+  request: Request,
+  path: string,
+) {
+  if (request.headers.get("Origin") !== new URL(request.url).origin) {
+    return new Response("Note changes require the board's own origin.", { status: 403, headers });
+  }
+  if (path !== "/notes/drafts" && path !== "/notes/sends" && path !== "/notes/discards") {
+    return new Response("<!doctype html>" + missingPage(), {
+      status: 404,
+      headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
+  const form = yield* Effect.tryPromise({
+    try: () => request.formData(),
+    catch: () => new BoardError({ message: "Cannot read the posted form." }),
+  });
+  const version = Number(formField(form, "version"));
+  const entry = board.get("/reports/" + formField(form, "report") + "/" + formField(form, "version"));
+  if (!entry || !Number.isInteger(version) || entry.report.version !== version) {
+    return new Response("<!doctype html>" + missingPage(), {
+      status: 404,
+      headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
+  const outcome = yield* Effect.result(updateNotes(directory, (store) => changeNote(entry, store, form, path)));
+  if (Result.isSuccess(outcome)) return goRevision(entry);
+  const store = yield* loadNotes(directory).pipe(Effect.catchTag("NotesError", () => Effect.succeed(emptyNotes())));
+  const draftForm = path === "/notes/drafts" ? {
+    kind: formField(form, "kind"),
+    target: formField(form, "target"),
+    text: formField(form, "text"),
+    selected: formField(form, "selected"),
+  } : undefined;
+  return showRevision(entry, assets, notesFor(store, entry.report.reportId, entry.report.version),
+    outcome.failure.message, "status" in outcome.failure ? outcome.failure.status : 500, draftForm);
+});
+
+const handleRequest = Effect.fnUntraced(function* (
+  board: ReadonlyMap<string, BoardEntry>,
+  css: string,
+  pictures: ReadonlyMap<string, string>,
+  assets: ReadonlyMap<string, DiagramAssets>,
+  directory: string,
+  request: Request,
+) {
+  const url = new URL(request.url);
+  if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost" && !url.hostname.endsWith(".localhost")) {
+    return new Response("Not a local host", { status: 403, headers });
+  }
+  const path = url.pathname;
+  if (request.method === "POST" && path.startsWith("/notes/")) {
+    return yield* handleNotePost(board, assets, directory, request, path);
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405, headers: { ...headers, Allow: "GET, HEAD" } });
+  }
+  const respond = (body: string, status: number, type: string) =>
+    new Response(request.method === "HEAD" ? null : body, {
+      status,
+      headers: { ...headers, "Content-Type": type + "; charset=utf-8" },
+    });
+  if (path === "/board.css") return respond(css, 200, "text/css");
+  if (path === "/") return respond("<!doctype html>" + boardPage(board.values()), 200, "text/html");
+  const svg = pictures.get(path);
+  if (svg !== undefined) {
+    return new Response(request.method === "HEAD" ? null : svg, {
+      status: 200,
+      headers: { ...svgHeaders, "Content-Type": "image/svg+xml; charset=utf-8" },
+    });
+  }
+  const entry = board.get(path);
+  if (!entry) return respond("<!doctype html>" + missingPage(), 404, "text/html");
+  const store = yield* loadNotes(directory);
+  return respond("<!doctype html>" + reportPage(entry, assets.get(path), {
+    notes: notesFor(store, entry.report.reportId, entry.report.version),
+    controls: true,
+  }), 200, "text/html");
+});
+
 function handler(
   board: ReadonlyMap<string, BoardEntry>,
   css: string,
   pictures: ReadonlyMap<string, string>,
   assets: ReadonlyMap<string, DiagramAssets>,
+  directory: string,
 ) {
-  const index = "<!doctype html>" + boardPage(board.values());
-  return (request: Request): Response => {
-    const url = new URL(request.url);
-    if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost" && !url.hostname.endsWith(".localhost")) {
-      return new Response("Not a local host", { status: 403, headers });
-    }
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      return new Response("Method not allowed", { status: 405, headers: { ...headers, Allow: "GET, HEAD" } });
-    }
-    const respond = (body: string, status: number, type: string) =>
-      new Response(request.method === "HEAD" ? null : body, {
-        status,
-        headers: { ...headers, "Content-Type": type + "; charset=utf-8" },
-      });
-
-    const path = url.pathname;
-    if (path === "/board.css") return respond(css, 200, "text/css");
-    if (path === "/") return respond(index, 200, "text/html");
-    const svg = pictures.get(path);
-    if (svg !== undefined) {
-      return new Response(request.method === "HEAD" ? null : svg, {
-        status: 200,
-        headers: { ...svgHeaders, "Content-Type": "image/svg+xml; charset=utf-8" },
-      });
-    }
-    const entry = board.get(path);
-    if (!entry) return respond("<!doctype html>" + missingPage(), 404, "text/html");
-    return respond("<!doctype html>" + reportPage(entry, assets.get(path)), 200, "text/html");
-  };
+  return (request: Request): Promise<Response> =>
+    Effect.runPromise(handleRequest(board, css, pictures, assets, directory, request).pipe(
+      Effect.provide([BunFileSystem.layer, BunPath.layer]),
+      Effect.catch((error) =>
+        Effect.succeed(new Response("Cannot serve board: " + error.message, { status: 500, headers }))),
+    ));
 }
 
 const portResult = Schema.decodeUnknownResult(
@@ -147,7 +281,7 @@ export const serve = Effect.fnUntraced(function*(args: readonly string[]) {
     const css = yield* buildStyles;
     const server = yield* Effect.acquireRelease(
       Effect.try({
-        try: () => Bun.serve({ hostname: "127.0.0.1", port: options.port, fetch: handler(board, css, pictures, drawn) }),
+        try: () => Bun.serve({ hostname: "127.0.0.1", port: options.port, fetch: handler(board, css, pictures, drawn, options.directory) }),
         catch: (error) => new BoardError({ message: String(error) }),
       }),
       (running) => Effect.promise(() => running.stop(true)),

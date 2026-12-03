@@ -4,6 +4,7 @@ import type { BoardEntry } from "./board.ts";
 import { diagramReportKey, ensureDiagrams, type EnsuredDiagrams } from "./diagrams.ts";
 import type { DiagramAssets } from "./diagram-view.tsx";
 import { checkExportHtml, renderExportHtml, svgDataUrl } from "./export-page.tsx";
+import { loadNotes, notesFor } from "./notes.ts";
 import { isReportFile, loadBoard } from "./serve.ts";
 import { buildStyles } from "./styles.ts";
 
@@ -68,7 +69,9 @@ export const runExport = Effect.fnUntraced(function*(args: readonly string[]) {
       Effect.catchTag("DiagramStoreError", (error) => Console.error(error.message).pipe(Effect.map(() => empty))),
     );
     const css = yield* buildStyles;
-    const exported = renderExportHtml(entry, css, assets);
+    const store = yield* loadNotes(options.directory);
+    const sent = notesFor(store, entry.report.reportId, entry.report.version).sent;
+    const exported = renderExportHtml(entry, css, assets, sent);
     const violations = checkExportHtml(exported);
     if (violations.length > 0) {
       return yield* new ExportError({ message: violations.join("\n") });

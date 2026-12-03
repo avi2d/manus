@@ -3,6 +3,8 @@ import { BriefBody, BriefQuestions } from "./brief-view.tsx";
 import type { DiagramAssets } from "./diagram-view.tsx";
 import { Markdown, markdownTitle } from "./markdown-view.tsx";
 import { Actor, Disclosure, Empty, Field, Link, RecordCard, TextField, page } from "./page-ui.tsx";
+import { NotesSection, type DraftFormValues } from "./notes-view.tsx";
+import type { NotesForRevision } from "./notes.ts";
 import { Diagrams, ReportDetails } from "./report-details.tsx";
 import { ClaimSection } from "./report-claims.tsx";
 import { Decisions } from "./report-decisions.tsx";
@@ -207,7 +209,14 @@ function hasSidebar(entry: BoardEntry): boolean {
     (stepOwner(entry) !== null || activeStep(entry) !== undefined);
 }
 
-export function reportPage(entry: BoardEntry, assets?: DiagramAssets): string {
+export type ReportView = {
+  readonly notes?: NotesForRevision | undefined;
+  readonly controls?: boolean | undefined;
+  readonly message?: string | undefined;
+  readonly draftForm?: DraftFormValues | undefined;
+};
+
+export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: ReportView): string {
   const { report, state } = entry;
   const active = state.kind === "active";
   const owner = stepOwner(entry);
@@ -233,6 +242,8 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets): string {
       {showSidebar ? <ReportSidebar entry={entry} /> : null}
       <div className="min-w-0 space-y-6 lg:col-start-1">
         <ReportSections entry={entry} showChoiceQuestion={!showSidebar} assets={assets} />
+        {view?.notes ? <NotesSection reportType={report.type} reportId={report.reportId} version={report.version}
+          notes={view.notes} controls={view.controls ?? false} message={view.message} draftForm={view.draftForm} /> : null}
         <Disclosure label="Report details" id="context">
           <dl className="space-y-3">
             <Field label="Author">{sameAuthor ? <Link href="#next-step">Same as next owner</Link> : <Actor value={report.author} />}</Field>

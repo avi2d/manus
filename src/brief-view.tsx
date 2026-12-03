@@ -1,16 +1,10 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
-import { bodyDiagramKey, type BodyNode } from "./body-parts.ts";
+import { bodyDiagramKey, bodyText, type BodyNode } from "./body-parts.ts";
 import type { Brief } from "./brief.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
 import { RecordCard, Section } from "./page-ui.tsx";
 import { Badge } from "./ui.tsx";
-
-function textOf(node: BodyNode): string {
-  if ("text" in node) return node.text;
-  if (node.tag === "diagram") return node.title;
-  return node.children.map(textOf).join("");
-}
 
 function part(node: BodyNode, path: readonly number[], assets: DiagramAssets | undefined): ReactNode {
   const key = path.at(-1);
@@ -25,7 +19,7 @@ function part(node: BodyNode, path: readonly number[], assets: DiagramAssets | u
   if (node.tag === "a") return <a key={key} href={node.href} className="text-link">{children}</a>;
   if (node.tag === "table") {
     const [caption] = node.children;
-    const label = caption ? textOf(caption).trim() || "Report table" : "Report table";
+    const label = caption ? bodyText(caption).trim() || "Report table" : "Report table";
     return <div key={key} role="region" aria-label={label} tabIndex={0} className="report-table">
       <table>{children}</table>
     </div>;

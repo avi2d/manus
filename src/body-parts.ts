@@ -59,6 +59,12 @@ export const Body = Schema.Array(Node);
 export type BodyNode = typeof Body.Type[number];
 export type BodyTag = Tag;
 
+export function bodyText(node: BodyNode): string {
+  if ("text" in node) return node.text;
+  if (node.tag === "diagram") return node.title;
+  return node.children.map(bodyText).join("");
+}
+
 export function bodyDiagramKey(path: readonly number[]): string {
   return "body-" + path.join(".");
 }
