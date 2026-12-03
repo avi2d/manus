@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
 import choice from "../../examples/option-choice.json";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
@@ -299,6 +300,53 @@ test("refuses an answer for stale options instead of recording against the shown
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("submits browser note forms instead of rejecting the board's own origin", async () => {
+  const directory = mkdtempSync(join(process.cwd(), ".notes-browser-test-"));
+  try {
+    writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
+    await withBoard(directory, async (base) => {
+      const browser = await chromium.launch({ channel: "chrome" });
+      try {
+        const page = await browser.newPage();
+        const submit = async (
+          action: "/notes/drafts" | "/notes/sends" | "/notes/discards",
+          button: "Save draft" | "Send" | "Discard",
+          status: 303 | 400 = 303,
+        ) => {
+          const [response] = await Promise.all([
+            page.waitForResponse((response) =>
+              new URL(response.url()).pathname === action && response.request().method() === "POST"),
+            page.getByRole("button", { name: button, exact: true }).click(),
+          ]);
+          expect(response.status()).toBe(status);
+        };
+        await page.goto(new URL("/reports/csv-retry/1", base).href);
+        await page.getByLabel("Target", { exact: true }).fill("missing-section");
+        await page.getByLabel("Note", { exact: true }).fill("Keep the browser draft.");
+        await submit("/notes/drafts", "Save draft", 400);
+        expect(await page.getByLabel("Note", { exact: true }).inputValue()).toBe("Keep the browser draft.");
+        await page.getByLabel("Target", { exact: true }).fill("evidence");
+        await submit("/notes/drafts", "Save draft");
+        expect(await page.getByRole("button", { name: "Send", exact: true }).count()).toBe(1);
+        await page.reload();
+        await submit("/notes/sends", "Send");
+        expect(await page.getByText("Receipt", { exact: true }).count()).toBe(1);
+        expect(await page.getByRole("button", { name: "Send", exact: true }).count()).toBe(0);
+        await page.getByLabel("Target", { exact: true }).fill("evidence");
+        await page.getByLabel("Note", { exact: true }).fill("Discard the browser draft.");
+        await submit("/notes/drafts", "Save draft");
+        await submit("/notes/discards", "Discard");
+        expect(await page.getByText("Discard the browser draft.", { exact: true }).count()).toBe(0);
+        expect(await page.getByText("Keep the browser draft.", { exact: true }).count()).toBe(1);
+      } finally {
+        await browser.close();
+      }
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 60000);
 
 test("rejects cross-site and originless note mutations instead of trusting a local Host", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-notes-"));

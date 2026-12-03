@@ -295,7 +295,7 @@ export const updateNotes = Effect.fnUntraced(function* (
       );
       return updated.store;
     }),
-    () => fs.remove(lock).pipe(
+    () => fs.remove(lock, { recursive: true }).pipe(
       Effect.mapError((cause) => new NotesError({ status: 500, message: "Cannot unlock the notes: " + String(cause) })),
     ),
   );

@@ -56,7 +56,7 @@ export const loadBoard = Effect.fnUntraced(function*(directory: string) {
 const headers = {
   "Cache-Control": "no-store",
   "Content-Security-Policy": "default-src \u0027none\u0027; img-src \u0027self\u0027; style-src \u0027self\u0027; base-uri \u0027none\u0027; form-action \u0027self\u0027; frame-ancestors \u0027none\u0027",
-  "Referrer-Policy": "no-referrer",
+  "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
 };
 
