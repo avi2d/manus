@@ -378,7 +378,7 @@ test("submits browser note forms instead of rejecting the board's own origin", a
         await page.getByLabel("Target", { exact: true }).fill("missing-section");
         await page.getByLabel("Note", { exact: true }).fill("Keep the browser draft.");
         await submit("/notes/drafts", "Save draft", 400);
-        expect(await page.getByLabel("Note", { exact: true }).inputValue()).toBe("Keep the browser draft.");
+        expect(await page.locator("textarea[name=text]").inputValue()).toBe("Keep the browser draft.");
         await page.getByLabel("Target", { exact: true }).fill("details");
         await submit("/notes/drafts", "Save draft");
         expect(await page.getByRole("button", { name: "Send", exact: true }).count()).toBe(1);
