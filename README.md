@@ -36,6 +36,7 @@ It prints errors to standard error and exits with code 1 if it cannot read or va
 Each error starts with a path such as `$.claims[0].evidenceIds[0]`.
 The root path is `$`.
 Errors in pilot report bodies name a line and a fix.
+A failure ends with a `File:` line that names the file.
 
 ## Open the local board
 
