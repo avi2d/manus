@@ -101,9 +101,13 @@ test("reports every repeated ID instead of silently keeping the last claim and e
   refusal(document, `$.claims[${claimIndex}].claimId`, `$.evidence[${evidenceIndex}].evidenceId`);
 });
 
-test("refuses a report without its revision time instead of accepting a dateless revision", () => {
+test("accepts an older report without its revision time instead of refusing files written before reportedAt", () => {
   const { reportedAt: _reportedAt, ...document } = research;
-  expect(refusal(document, "$.reportedAt")).toBe("$.reportedAt: Missing key\n");
+  expect(validateJson(JSON.stringify(document))).toEqual({ code: 0, stdout: "Valid\n", stderr: "" });
+});
+
+test("refuses a revision time that is not a UTC timestamp instead of showing an unreadable date", () => {
+  refusal({ ...research, reportedAt: "2026-01-01" }, "$.reportedAt");
 });
 
 test.each([research, decision])("refuses unknown schema versions instead of reading them as v1", (document) => {

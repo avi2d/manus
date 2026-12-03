@@ -148,6 +148,21 @@ test("shows each report's date and time in the board lists instead of leaving th
   }
 });
 
+test("opens the board for an older report without reportedAt and shows no date on its row instead of refusing the directory", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    const { reportedAt: _reportedAt, ...older } = { ...research, reportId: "older-export" };
+    writeFileSync(join(directory, "older.json"), JSON.stringify(older));
+    await withBoard(directory, async (base) => {
+      const active = boardList(await html(base, "/"), "active");
+      expect(active).toContain('href="/reports/older-export/1"');
+      expect(active).not.toContain("<time");
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("renders each report's required parts instead of showing only a generic summary", async () => {
   await withBoard(examples, async (base) => {
     for (const [path, ...expected] of reportSections) {

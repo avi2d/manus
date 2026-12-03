@@ -91,8 +91,8 @@ const reportInstantFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 // The board renders on the server with scripts banned, so each row keeps the UTC instant.
-function ReportInstant({ report }: { readonly report: BoardEntry["report"] }) {
-  return <time dateTime={report.reportedAt}>{`${reportInstantFormat.format(new Date(report.reportedAt))} UTC`}</time>;
+function ReportInstant({ reportedAt }: { readonly reportedAt: string }) {
+  return <time dateTime={reportedAt}>{`${reportInstantFormat.format(new Date(reportedAt))} UTC`}</time>;
 }
 
 function BoardList({ id, title, entries, empty }: {
@@ -112,7 +112,8 @@ function BoardList({ id, title, entries, empty }: {
             <div className="min-w-0 space-y-1">
               <ReportLabel entry={entry} />
               <h3 className="font-semibold"><Link href={href}><Markdown text={report.subject} inline /></Link></h3>
-              <p className="text-sm text-muted-foreground"><ReportInstant report={report} /></p>
+              {report.reportedAt === undefined ? null
+                : <p className="text-sm text-muted-foreground"><ReportInstant reportedAt={report.reportedAt} /></p>}
             </div>
             <div className="min-w-0 space-y-1.5">
               {entry.state.kind !== "active" || waitsForPerson(entry) ? <StatusBadge entry={entry} /> : null}
