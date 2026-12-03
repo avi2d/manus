@@ -98,7 +98,7 @@ function showRevision(
 function goRevision(entry: BoardEntry): Response {
   return new Response(null, {
     status: 303,
-    headers: { ...headers, Location: reportUrl(entry.report) },
+    headers: { ...headers, Location: reportUrl(entry.report) + "#notes" },
   });
 }
 
@@ -114,6 +114,7 @@ function changeNote(entry: BoardEntry, store: NotesFile, form: FormData, path: N
   const parsed = parseTargetInput(kind, formField(form, "target"));
   if ("error" in parsed) return parsed;
   const selected = formField(form, "selected").trim() || undefined;
+  if (formField(form, "from-question") === "yes" && selected === undefined) return { error: "Choose an option before saving the draft." };
   return createDraft(store, entry.report, {
     draftId: makeNoteId("d"),
     idempotencyKey: makeNoteId("k"),
@@ -158,6 +159,7 @@ const handleNotePost = Effect.fnUntraced(function* (
   if (Result.isSuccess(outcome)) return goRevision(entry);
   const store = yield* loadNotes(directory).pipe(Effect.catchTag("NotesError", () => Effect.succeed(emptyNotes())));
   const draftForm = path === "/notes/drafts" ? {
+    fromQuestion: formField(form, "from-question") === "yes",
     kind: formField(form, "kind"),
     target: formField(form, "target"),
     text: formField(form, "text"),

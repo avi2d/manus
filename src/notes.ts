@@ -75,6 +75,21 @@ export function notesFor(store: NotesFile, reportId: string, version: number): N
   return { drafts, sent };
 }
 
+export function pendingDecisionChoice(notes: readonly SentNote[], questionId: string): SentNote | undefined {
+  return notes.find((note) => note.target.kind === "decision" && note.target.questionId === questionId &&
+    note.selectedOptionId !== undefined && note.answer === undefined);
+}
+
+function checkChoiceLock(
+  store: NotesFile,
+  note: Pick<NewDraft, "reportId" | "version" | "target" | "selectedOptionId">,
+): string | undefined {
+  if (note.target.kind !== "decision" || note.selectedOptionId === undefined) return undefined;
+  const sent = notesFor(store, note.reportId, note.version).sent;
+  if (!pendingDecisionChoice(sent, note.target.questionId)) return undefined;
+  return "A choice is already sent for this question. Wait for the agent reply. To change your mind, send a text note without a selection.";
+}
+
 export function pendingNotes(store: NotesFile): readonly SentNote[] {
   return Object.values(store.notes)
     .filter((note): note is SentNote => note.state === "sent" && note.answer === undefined)
@@ -128,7 +143,6 @@ export function createDraft(
   const anchored = checkNoteTarget(report, input.target, hasRecordedDecisions);
   if (anchored !== undefined) return { error: anchored };
   const text = input.text.trim();
-  if (!text) return { error: "Write the note before saving it." };
   if (input.selectedOptionId !== undefined && input.target.kind !== "decision") {
     return { error: "Only a decision note takes a proposed selection." };
   }
@@ -138,6 +152,9 @@ export function createDraft(
     !snapshot.options.some((option) => option.optionId === input.selectedOptionId)) {
     return { error: "The proposed selection names no option on this revision." };
   }
+  if (!text && input.selectedOptionId === undefined) return { error: "Write the note before saving it." };
+  const locked = checkChoiceLock(store, input);
+  if (locked !== undefined) return { error: locked };
   const draft: NoteDraft = {
     state: "draft",
     draftId: input.draftId,
@@ -176,7 +193,12 @@ export function deliverDraft(
   if (draft.idempotencyKey !== idempotencyKey) {
     return { error: "The send key does not match the draft. Reload the revision." };
   }
+  if (draft.reportId !== report.reportId || draft.version !== report.version) {
+    return { error: "The note names another revision. Reload the revision shown." };
+  }
   if (draft.state === "sent") return { store };
+  const locked = checkChoiceLock(store, draft);
+  if (locked !== undefined) return { error: locked };
   const sendable = checkSendable(report, hasRecordedDecisions, draft);
   if (sendable !== undefined) return { error: sendable };
   const sent: SentNote = {

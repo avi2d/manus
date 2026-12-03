@@ -179,13 +179,16 @@ function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   </aside>;
 }
 
-function ReportSections({ entry, showChoiceQuestion, assets }: {
+function ReportSections({ entry, showChoiceQuestion, assets, view }: {
   readonly entry: BoardEntry; readonly showChoiceQuestion: boolean; readonly assets?: DiagramAssets | undefined;
+  readonly view?: ReportView | undefined;
 }) {
   const { report, decisions, state } = entry;
   if (report.type === "brief") return <>
     <BriefBody body={report.body} assets={assets} />
-    <BriefQuestions questions={report.questions} />
+    <BriefQuestions questions={report.questions} revision={view?.controls && state.kind === "active" ? report : undefined}
+      sent={view?.notes?.sent}
+      failure={view?.draftForm?.fromQuestion ? { values: view.draftForm, message: view.message } : undefined} />
     <EvidenceSection report={report} />
     <Decisions decisions={decisions} report={report} />
     <ClaimSection report={report} />
@@ -216,6 +219,14 @@ export type ReportView = {
   readonly draftForm?: DraftFormValues | undefined;
 };
 
+function RevisionNotes({ report, view }: { readonly report: Report; readonly view: ReportView | undefined }) {
+  if (!view?.notes) return null;
+  const questionError = view.draftForm?.fromQuestion;
+  return <NotesSection report={report}
+    notes={view.notes} controls={view.controls ?? false} message={questionError ? undefined : view.message}
+    draftForm={questionError ? undefined : view.draftForm} />;
+}
+
 export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: ReportView): string {
   const { report, state } = entry;
   const active = state.kind === "active";
@@ -241,9 +252,8 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
       <Summary entry={entry} />
       {showSidebar ? <ReportSidebar entry={entry} /> : null}
       <div className="min-w-0 space-y-6 lg:col-start-1">
-        <ReportSections entry={entry} showChoiceQuestion={!showSidebar} assets={assets} />
-        {view?.notes ? <NotesSection reportType={report.type} reportId={report.reportId} version={report.version}
-          notes={view.notes} controls={view.controls ?? false} message={view.message} draftForm={view.draftForm} /> : null}
+        <ReportSections entry={entry} showChoiceQuestion={!showSidebar} assets={assets} view={view} />
+        <RevisionNotes report={report} view={view} />
         <Disclosure label="Report details" id="context">
           <dl className="space-y-3">
             <Field label="Author">{sameAuthor ? <Link href="#next-step">Same as next owner</Link> : <Actor value={report.author} />}</Field>

@@ -1,6 +1,8 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { bodyDiagramKey, bodyText, type BodyNode } from "./body-parts.ts";
 import type { Brief } from "./brief.ts";
+import type { DraftFormValues } from "./notes-view.tsx";
+import { pendingDecisionChoice, type SentNote } from "./notes.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
 import { RecordCard, Section } from "./page-ui.tsx";
@@ -35,26 +37,72 @@ export function BriefBody({ body, assets }: {
 
 type Question = Brief["questions"][number];
 
-function BriefQuestion({ question }: { readonly question: Question }) {
-  return <RecordCard id={`question-${question.questionId}`}>
-    <h3 className="font-semibold"><Markdown text={question.question} inline /></h3>
-    <ul role="list" className="divide-y">
-      {question.options.map(({ optionId, label, result }) => <li key={optionId} className="space-y-1 py-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <strong><Markdown text={label} inline /></strong>
-          {optionId === question.recommendation.optionId ? <Badge variant="outline">Recommended</Badge> : null}
-        </div>
-        <Markdown text={result} />
-        {optionId === question.recommendation.optionId && result !== question.recommendation.basis
-          ? <div className="text-sm text-muted-foreground"><Markdown text={question.recommendation.basis} /></div> : null}
-      </li>)}
-    </ul>
+type QuestionFailure = { readonly values: DraftFormValues; readonly message: string | undefined };
+
+function QuestionOptions({ question, selectable, selected }: {
+  readonly question: Question; readonly selectable: boolean; readonly selected?: string | undefined;
+}) {
+  return <ul role="list" className="divide-y">
+    {question.options.map(({ optionId, label, result }) => <li key={optionId} className="space-y-1 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {selectable ? <label className="flex min-h-8 min-w-0 items-start gap-2 py-1 font-semibold">
+          <input type="radio" name="selected" value={optionId} required defaultChecked={optionId === selected} className="mt-1" />
+          <span className="min-w-0 wrap-break-word"><Markdown text={label} inline /></span>
+        </label> : <strong><Markdown text={label} inline /></strong>}
+        {optionId === question.recommendation.optionId ? <Badge variant="outline">Recommended</Badge> : null}
+      </div>
+      <Markdown text={result} />
+      {optionId === question.recommendation.optionId && result !== question.recommendation.basis
+        ? <div className="text-sm text-muted-foreground"><Markdown text={question.recommendation.basis} /></div> : null}
+    </li>)}
+  </ul>;
+}
+
+function BriefQuestion({ question, revision, failure, pending }: {
+  readonly question: Question;
+  readonly revision: Pick<Brief, "reportId" | "version"> | undefined;
+  readonly failure: QuestionFailure | undefined;
+  readonly pending: SentNote | undefined;
+}) {
+  const anchor = `question-${question.questionId}`;
+  const heading = `question-prompt:${question.questionId}`;
+  const sentLabel = pending?.options?.find((option) => option.optionId === pending.selectedOptionId)?.label ?? pending?.selectedOptionId;
+  return <RecordCard id={anchor}>
+    <h3 id={heading} className="font-semibold"><Markdown text={question.question} inline /></h3>
+    {pending && sentLabel ? <div className="space-y-1 text-sm">
+      <p>Sent: <Markdown text={sentLabel} inline /></p>
+      <p className="text-muted-foreground">Waiting for the agent reply.</p>
+      {revision ? <p className="text-muted-foreground">To change your mind, send a text note without a selection in Review notes.</p> : null}
+    </div> : null}
+    {failure?.message ? <p role="alert" className="text-sm font-medium">{failure.message}</p> : null}
+    {revision && !pending ? <form method="post" action={`/notes/drafts#${anchor}`} className="space-y-3">
+      <input type="hidden" name="report" value={revision.reportId} />
+      <input type="hidden" name="version" value={revision.version} />
+      <input type="hidden" name="kind" value="decision" />
+      <input type="hidden" name="target" value={question.questionId} />
+      <input type="hidden" name="from-question" value="yes" />
+      <fieldset aria-labelledby={heading}>
+        <QuestionOptions question={question} selectable selected={failure?.values.selected} />
+      </fieldset>
+      <label className="block text-sm">Note (optional)
+        <textarea name="text" defaultValue={failure?.values.text} rows={2} className="mt-1 block w-full rounded-md border px-2 py-1.5 text-base" />
+      </label>
+      <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Save decision draft</button>
+      <p className="text-sm text-muted-foreground">The agent receives your choice only when you press Send in Review notes.</p>
+    </form> : <QuestionOptions question={question} selectable={false} />}
   </RecordCard>;
 }
 
-export function BriefQuestions({ questions }: { readonly questions: Brief["questions"] }): ReactElement | null {
+export function BriefQuestions({ questions, revision, failure, sent }: {
+  readonly questions: Brief["questions"];
+  readonly revision?: Pick<Brief, "reportId" | "version"> | undefined;
+  readonly failure?: QuestionFailure | undefined;
+  readonly sent?: readonly SentNote[] | undefined;
+}): ReactElement | null {
   if (!questions.length) return null;
   return <Section id="questions" title={questions.length === 1 ? "Question" : "Questions"}>
-    {questions.map((question) => <BriefQuestion key={question.questionId} question={question} />)}
+    {questions.map((question) => <BriefQuestion key={question.questionId} question={question} revision={revision}
+      failure={failure?.values.target === question.questionId ? failure : undefined}
+      pending={pendingDecisionChoice(sent ?? [], question.questionId)} />)}
   </Section>;
 }
