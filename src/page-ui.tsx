@@ -59,16 +59,19 @@ export function Actor({ value }: { readonly value: Report["author"] }): ReactEle
   return <><Markdown text={value.name} inline /> <span className="text-muted-foreground">({value.kind})</span></>;
 }
 
-export function Section({ id, title, children }: { readonly id: string; readonly title: string; readonly children: ReactNode }): ReactElement {
+export function Section({ id, title, children, level = 2 }: {
+  readonly id: string; readonly title: string; readonly children: ReactNode; readonly level?: 2 | 3;
+}): ReactElement {
+  const Heading = level === 2 ? "h2" : "h3";
   return <section aria-labelledby={id} className="min-w-0 space-y-3">
-    <h2 id={id} className="text-xl font-semibold">{title}</h2>
+    <Heading id={id} className={level === 2 ? "text-xl font-semibold" : "text-lg font-semibold"}>{title}</Heading>
     {children}
   </section>;
 }
 
 export function Subsection({ title, children }: { readonly title: string; readonly children: ReactNode }): ReactElement {
   return <div className="space-y-2">
-    <h3 className="text-base font-semibold">{title}</h3>
+    <h4 className="text-base font-semibold">{title}</h4>
     {children}
   </div>;
 }

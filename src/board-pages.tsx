@@ -4,10 +4,10 @@ import { reportType, reportUrl, type BoardEntry, type Decision, type Report } fr
 import { BriefBody, BriefOpening, BriefQuestions, openingBodyDiagram } from "./brief-view.tsx";
 import type { DiagramAssets } from "./diagram-view.tsx";
 import { Markdown, markdownTitle } from "./markdown-view.tsx";
-import { Actor, Disclosure, Empty, Field, Link, RecordCard, TextField, page } from "./page-ui.tsx";
+import { Actor, Disclosure, Empty, Field, Link, RecordCard, Section, TextField, page } from "./page-ui.tsx";
 import { NotesSection, type DraftFormValues } from "./notes-view.tsx";
 import type { NotesForRevision } from "./notes.ts";
-import { Diagrams, ReportDetails } from "./report-details.tsx";
+import { Diagrams, ReportConstraints, ReportDetails, ReportFacts, StatusReplies } from "./report-details.tsx";
 import { ClaimSection } from "./report-claims.tsx";
 import { Decisions } from "./report-decisions.tsx";
 import { EvidenceSection } from "./report-evidence.tsx";
@@ -158,14 +158,10 @@ function Summary({ entry }: { readonly entry: BoardEntry }) {
   const { report } = entry;
   return <Card className="min-w-0 gap-3 py-4">
     <CardHeader className="px-4 sm:px-5">
-      <h2 id="conclusion" className="sr-only">Conclusion</h2>
+      <h3 id="conclusion" className="sr-only">Conclusion</h3>
       <Markdown text={report.conclusion} />
       <BriefJumps entry={entry} />
     </CardHeader>
-    {report.limits.length ? <CardContent className="space-y-1 px-4 text-sm text-muted-foreground sm:px-5">
-      {report.type === "brief" ? <Disclosure label="Limits"><ReportLimits limits={report.limits} /></Disclosure>
-        : <ReportLimits limits={report.limits} />}
-    </CardContent> : null}
   </Card>;
 }
 
@@ -190,7 +186,7 @@ function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   const isBrief = report.type === "brief";
   return <aside aria-labelledby="next-step-label" className="min-w-0">
     <RecordCard id="next-step">
-      <h2 id="next-step-label" className={step && !isBrief ? "sr-only" : "text-base font-semibold"}>{heading}</h2>
+      <h3 id="next-step-label" className={step && !isBrief ? "sr-only" : "text-base font-semibold"}>{heading}</h3>
       {step && (isBrief || step !== report.subject) ? <div className="font-medium"><Markdown text={step} /></div> : null}
       {isBrief && !step ? <Empty>No next step recorded.</Empty> : null}
       {owner ? <div className={step ? "text-sm text-muted-foreground" : ""}><Markdown text={owner.name} /></div> : null}
@@ -202,7 +198,7 @@ function DecisionRequest({ entry, view, showQuestion }: {
   readonly entry: BoardEntry; readonly view?: ReportView | undefined; readonly showQuestion: boolean;
 }) {
   const { report, state } = entry;
-  if (report.type === "option-choice") return <ReportDetails report={report} active={state.kind === "active"} showChoiceQuestion={showQuestion} />;
+  if (report.type === "option-choice") return <ReportDetails report={report} showChoiceQuestion={showQuestion} />;
   if (report.type !== "brief") return null;
   return <BriefQuestions questions={report.questions} revision={view?.controls && state.kind === "active" ? report : undefined}
     sent={view?.notes?.sent}
@@ -267,13 +263,18 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
         {report.type === "brief" ? <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} />
           : <Diagrams report={report} assets={assets} />}
         <Summary entry={entry} />
+        {report.type !== "brief" ? <ReportFacts report={report} /> : null}
       </OutlineSection>
       <OutlineSection report={report} title="Already done">
         {report.type === "brief" ? <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} />
-          : report.type !== "option-choice" ? <ReportDetails report={report} active={active} showChoiceQuestion={false} /> : null}
+          : report.type === "research" || report.type === "review" ? <ReportDetails report={report} showChoiceQuestion={false} /> : null}
       </OutlineSection>
-      <OutlineSection report={report} title="Constraints and inputs" />
+      <OutlineSection report={report} title="Constraints and inputs">
+        {report.limits.length ? <Section id="limits" title="Limits" level={3}><ReportLimits limits={report.limits} /></Section> : null}
+        {report.type !== "brief" ? <ReportConstraints report={report} /> : null}
+      </OutlineSection>
       <OutlineSection report={report} title="Clear ask">
+        {report.type === "status" ? <StatusReplies report={report} active={active} /> : null}
         {showSidebar ? <ReportSidebar entry={entry} /> : null}
         <DecisionRequest entry={entry} showQuestion={!showSidebar} view={view} />
         <Decisions decisions={entry.decisions} report={report} />

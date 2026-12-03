@@ -107,7 +107,7 @@ const runValidate = Effect.fnUntraced(function*(command: string | undefined, arg
     catch: () => new FileReadError({ path }),
   }).pipe(Effect.result);
   if (Result.isFailure(file)) {
-    yield* Console.error(`$: Cannot read ${JSON.stringify(file.failure.path)}\nFile: ${path}`);
+    yield* Console.error(`$: Cannot read the file\nFile: ${file.failure.path}`);
     return 1;
   }
 

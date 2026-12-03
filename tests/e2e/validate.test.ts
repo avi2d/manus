@@ -248,6 +248,17 @@ test.each(["42", "[]", "null", '"research"'])("names the file root instead of a 
   );
 });
 
+test.each(["json", "html", "report.json"])(
+  "names an unreadable %s file once instead of repeating its path",
+  (extension) => {
+    const file = join(scratch, `missing.${extension}`);
+    const proc = Bun.spawnSync([process.execPath, cli, "validate", file]);
+    expect(proc.exitCode).toBe(1);
+    expect(proc.stdout.toString()).toBe("");
+    expect(proc.stderr.toString().replaceAll(file, "<file>")).toBe("$: Cannot read the file\nFile: <file>\n");
+  },
+);
+
 test("refuses malformed JSON at the file root instead of printing an unhandled exception", () => {
   const result = validateJson("{ invalid");
   expect(result.code).toBe(1);

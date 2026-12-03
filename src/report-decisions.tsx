@@ -55,7 +55,7 @@ function RecordedDecision({ decision, report }: { readonly decision: Decision; r
       </Field> : null}
     </dl> : <>
       {decision.question !== report.subject && !(report.type === "option-choice" && decision.question === report.question)
-        ? <h3 className="font-semibold"><Markdown text={decision.question} inline /></h3> : null}
+        ? <h4 className="font-semibold"><Markdown text={decision.question} inline /></h4> : null}
       <DecisionOptions decision={decision} />
     </>}
     <dl className="space-y-3">
@@ -69,7 +69,7 @@ function RecordedDecision({ decision, report }: { readonly decision: Decision; r
 }
 
 export function Decisions({ decisions, report }: { readonly decisions: readonly Decision[]; readonly report: Report }): ReactElement | null {
-  return decisions.length ? <Section id="decisions" title={decisions.length === 1 ? "Decision" : "Decisions"}>
+  return decisions.length ? <Section id="decisions" title={decisions.length === 1 ? "Decision" : "Decisions"} level={3}>
     {decisions.map((decision) => <RecordedDecision key={decision.decisionId} decision={decision} report={report} />)}
   </Section> : null;
 }

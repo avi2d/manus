@@ -44,7 +44,7 @@
   * { @apply border-border; }
   body { @apply bg-background text-foreground antialiased; overflow-wrap: anywhere; }
   :is(a, summary):focus-visible { @apply rounded-sm outline-2 outline-offset-4 outline-ring; }
-  h1, h2, h3 { font-family: Georgia, serif; }
+  h1, h2, h3, h4 { font-family: Georgia, serif; }
   h1 { border-top: 5px solid var(--primary); padding-top: 14px; }
   strong { color: var(--primary); }
   :is(select, textarea, input) { border-color: var(--input); accent-color: var(--primary); }
@@ -64,8 +64,8 @@
   .markdown pre code { @apply bg-transparent p-0; }
   .report-body { @apply space-y-5; }
   .report-body section { @apply space-y-2; }
-  .report-body h2 { @apply text-xl font-semibold; }
-  .report-body h3 { @apply text-base font-semibold; }
+  .report-body h3 { @apply text-lg font-semibold; }
+  .report-body h4 { @apply text-base font-semibold; }
   .report-body blockquote { @apply border-s-2 ps-3; }
   .report-body figure { @apply space-y-2; }
   .report-body figcaption { @apply text-sm text-muted-foreground; }

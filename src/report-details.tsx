@@ -15,9 +15,6 @@ function TextList({ texts }: { readonly texts: readonly string[] }) {
 
 function Research({ report }: { readonly report: OfType<"research"> }) {
   return <RecordCard>
-    {report.question !== report.subject ? <dl><TextField label="Question" text={report.question} /></dl> : null}
-    {report.assumptions.length ? <Subsection title="Assumptions"><TextList texts={report.assumptions} /></Subsection> : null}
-    {report.notChecked.length ? <Subsection title="Not tested"><TextList texts={report.notChecked} /></Subsection> : null}
     <Disclosure label="Method"><Markdown text={report.method} /></Disclosure>
   </RecordCard>;
 }
@@ -80,26 +77,28 @@ function Choice({ report, showQuestion }: { readonly report: OfType<"option-choi
 
 const checkLabel = { passed: "Passed", failed: "Failed", "not-run": "Not run" } as const;
 
+function ReviewChecks({ report, checks }: {
+  readonly report: OfType<"review">; readonly checks: OfType<"review">["requiredChecks"];
+}) {
+  return checks.length ? <Subsection title="Checks">
+    <ul role="list" className="divide-y">
+      {checks.map((check, index) => <li key={index} className="space-y-1 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium"><Markdown text={check.name} inline /></span>
+          <Badge variant="outline" className={check.status === "failed" ? "border-red-500/60 text-foreground" : "text-muted-foreground"}>
+            {checkLabel[check.status]}
+          </Badge>
+        </div>
+        {check.status === "not-run" ? <Markdown text={check.reason} /> : <EvidenceLink report={report} id={check.evidenceId} />}
+      </li>)}
+    </ul>
+  </Subsection> : null;
+}
+
 function Review({ report }: { readonly report: OfType<"review"> }) {
   const shaInEvidence = report.evidence.some((record) => record.artifactVersion === report.sha);
   return <RecordCard>
-    {report.requiredChecks.length ? <Subsection title="Checks">
-      <ul role="list" className="divide-y">
-        {report.requiredChecks.map((check, index) => <li key={index} className="space-y-1 py-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium"><Markdown text={check.name} inline /></span>
-            <Badge variant="outline" className={check.status === "failed" ? "border-red-500/60 text-foreground" : "text-muted-foreground"}>
-              {checkLabel[check.status]}
-            </Badge>
-          </div>
-          {check.status === "not-run" ? <Markdown text={check.reason} /> : <EvidenceLink report={report} id={check.evidenceId} />}
-        </li>)}
-      </ul>
-    </Subsection> : null}
-    <dl className="space-y-3">
-      <TextField label="Risk" text={report.risk} />
-      <TextField label="Rollback" text={report.rollback} />
-    </dl>
+    <ReviewChecks report={report} checks={report.requiredChecks.filter((check) => check.status !== "not-run")} />
     <Disclosure label="Change details"><dl className="space-y-3">
       {!shaInEvidence ? <Field label="Commit SHA"><code>{report.sha}</code></Field> : null}
       <TextField label="Change" text={report.change} />
@@ -107,31 +106,75 @@ function Review({ report }: { readonly report: OfType<"review"> }) {
   </RecordCard>;
 }
 
-function Status({ report, active }: { readonly report: OfType<"status">; readonly active: boolean }) {
-  const owner = active ? report.nextStepOwner : null;
-  const showOwner = owner && !report.waitingOn.some(({ owner: item }) => item.name === owner.name && item.kind === owner.kind);
-  if (!showOwner && !report.remainingSteps.length && !report.waitingOn.length && !report.uncertainties.length) return null;
-  return <RecordCard>
-    {showOwner ? <dl><Field label="Owner"><Actor value={owner} /></Field></dl> : null}
-    {report.waitingOn.length ? <Subsection title="Replies needed">
-      <ul className="list-disc space-y-2 ps-5">{report.waitingOn.map(({ owner: respondent, response }, index) =>
-        <li key={index}><p className="font-medium"><Actor value={respondent} /></p><Markdown text={response} /></li>)}</ul>
-    </Subsection> : null}
-    {report.remainingSteps.length ? <Subsection title="Steps">
+function StatusSteps({ report }: { readonly report: OfType<"status"> }) {
+  return report.remainingSteps.length ? <RecordCard>
+    <Subsection title="Steps">
       <ol className="list-decimal space-y-3 ps-5">
         {report.remainingSteps.map(({ step, check }, index) => <li key={index} className="space-y-1">
           <Markdown text={step} /><dl><TextField label="Check" text={check} /></dl>
         </li>)}
       </ol>
-    </Subsection> : null}
-    {report.uncertainties.length ? <Subsection title="Unknowns">
-      <ul className="list-disc space-y-3 ps-5">
+    </Subsection>
+  </RecordCard> : null;
+}
+
+export function StatusReplies({ report, active }: { readonly report: OfType<"status">; readonly active: boolean }) {
+  const owner = active ? report.nextStepOwner : null;
+  const showOwner = owner && !report.waitingOn.some(({ owner: item }) => item.name === owner.name && item.kind === owner.kind);
+  if (!showOwner && !report.waitingOn.length) return null;
+  return <>
+    {showOwner ? <RecordCard><dl><Field label="Owner"><Actor value={owner} /></Field></dl></RecordCard> : null}
+    {report.waitingOn.length ? <Section id="replies-needed" title="Replies needed" level={3}>
+      <RecordCard><ul className="list-disc space-y-2 ps-5">
+        {report.waitingOn.map(({ owner: respondent, response }, index) =>
+          <li key={index}><p className="font-medium"><Actor value={respondent} /></p><Markdown text={response} /></li>)}
+      </ul></RecordCard>
+    </Section> : null}
+  </>;
+}
+
+export function ReportFacts({ report }: { readonly report: Report }): ReactElement | null {
+  switch (report.type) {
+    case "research": return report.notChecked.length || report.question !== report.subject
+      ? <Section id="open-research" title="Open research" level={3}>
+        <RecordCard>
+          {report.question !== report.subject ? <dl><TextField label="Question" text={report.question} /></dl> : null}
+          {report.notChecked.length ? <Subsection title="Not tested"><TextList texts={report.notChecked} /></Subsection> : null}
+        </RecordCard>
+      </Section> : null;
+    case "review": {
+      const checks = report.requiredChecks.filter((check) => check.status === "not-run");
+      return checks.length ? <Section id="open-checks" title="Checks still open" level={3}>
+        <RecordCard><ReviewChecks report={report} checks={checks} /></RecordCard>
+      </Section> : null;
+    }
+    case "status": return <Section id="details" title="Open work" level={3}><StatusSteps report={report} /></Section>;
+    case "option-choice":
+    case "visual-review": return null;
+  }
+}
+
+export function ReportConstraints({ report }: { readonly report: Report }): ReactElement | null {
+  switch (report.type) {
+    case "research": return report.assumptions.length ? <Section id="assumptions" title="Assumptions" level={3}>
+      <RecordCard><TextList texts={report.assumptions} /></RecordCard>
+    </Section> : null;
+    case "review": return <Section id="review-constraints" title="Risk and rollback" level={3}>
+      <RecordCard><dl className="space-y-3">
+        <TextField label="Risk" text={report.risk} />
+        <TextField label="Rollback" text={report.rollback} />
+      </dl></RecordCard>
+    </Section>;
+    case "status": return report.uncertainties.length ? <Section id="unknowns" title="Unknowns" level={3}>
+      <RecordCard><ul className="list-disc space-y-3 ps-5">
         {report.uncertainties.map(({ unknown, firstCheck }, index) => <li key={index} className="space-y-1">
           <Markdown text={unknown} /><dl><TextField label="First check" text={firstCheck} /></dl>
         </li>)}
-      </ul>
-    </Subsection> : null}
-  </RecordCard>;
+      </ul></RecordCard>
+    </Section> : null;
+    case "visual-review": return <Section id="details" title="Comparison details" level={3}><VisualReview report={report} /></Section>;
+    case "option-choice": return null;
+  }
 }
 
 function VisualReview({ report }: { readonly report: OfType<"visual-review"> }) {
@@ -146,7 +189,7 @@ function VisualReview({ report }: { readonly report: OfType<"visual-review"> }) 
 
 export function Diagrams({ report, assets }: { readonly report: Report; readonly assets?: DiagramAssets | undefined }): ReactElement {
   const { diagrams } = report;
-  return <Section id="diagrams" title={diagrams.length === 1 ? "Diagram" : "Diagrams"}>
+  return <Section id="diagrams" title={diagrams.length === 1 ? "Diagram" : "Diagrams"} level={3}>
     {diagrams.map((diagram) => <div key={diagram.diagramId}>
       <DiagramFigure id={`diagram-${diagram.diagramId}`} name={diagram.diagramId}
         title={diagram.title} source={diagram.source} description={diagram.description}
@@ -158,14 +201,12 @@ export function Diagrams({ report, assets }: { readonly report: Report; readonly
   </Section>;
 }
 
-export function ReportDetails({ report, active, showChoiceQuestion }: {
-  readonly report: Report; readonly active: boolean; readonly showChoiceQuestion: boolean;
+export function ReportDetails({ report, showChoiceQuestion }: {
+  readonly report: OfType<"research" | "option-choice" | "review">; readonly showChoiceQuestion: boolean;
 }): ReactElement {
   switch (report.type) {
-    case "research": return <Section id="details" title="Research notes"><Research report={report} /></Section>;
-    case "option-choice": return <Section id="details" title="Compare options"><Choice report={report} showQuestion={showChoiceQuestion} /></Section>;
-    case "review": return <Section id="details" title="Review"><Review report={report} /></Section>;
-    case "status": return <Section id="details" title="Work"><Status report={report} active={active} /></Section>;
-    case "visual-review": return <Section id="details" title="Comparison details"><VisualReview report={report} /></Section>;
+    case "research": return <Section id="details" title="Research notes" level={3}><Research report={report} /></Section>;
+    case "option-choice": return <Section id="details" title="Compare options" level={3}><Choice report={report} showQuestion={showChoiceQuestion} /></Section>;
+    case "review": return <Section id="details" title="Review" level={3}><Review report={report} /></Section>;
   }
 }
