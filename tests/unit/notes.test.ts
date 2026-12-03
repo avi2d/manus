@@ -12,9 +12,11 @@ import {
   deliverDraft,
   discardDraft,
   emptyNotes,
+  isChoiceLocked,
   notesFor,
   pendingNotes,
   postNoteAnswer,
+  type SentNote,
 } from "../../src/notes.ts";
 import { decodeDocumentJson } from "../../src/schema.ts";
 import choice from "../../examples/option-choice.json";
@@ -457,4 +459,53 @@ test("puts the agent answer and the waiting line inside the receipt values inste
     expect(answer?.nextElementSibling?.tagName).toBe("DD");
     expect(answer?.nextElementSibling?.textContent).toContain(value);
   }
+});
+
+function sentChoice(noteId: string): SentNote {
+  return {
+    state: "sent",
+    reportId: "csv-retry",
+    version: 1,
+    target: { kind: "decision", questionId: "question" },
+    text: "Ship the retry.",
+    questionId: "question",
+    options: [
+      { optionId: "manual", label: "Manual", result: "A person retries." },
+      { optionId: "retry", label: "Retry", result: "The agent retries." },
+    ],
+    selectedOptionId: "retry",
+    noteId,
+    idempotencyKey: noteId + "-key",
+    sentAt: "2026-01-01T09:01:00Z",
+  };
+}
+
+test("locks a second choice after Send instead of reopening the question", () => {
+  const sent = [sentChoice("n-1")];
+  expect(isChoiceLocked(sent, { kind: "decision", questionId: "question" }, "manual")).toBe(true);
+  expect(isChoiceLocked(sent, { kind: "decision", questionId: "question" }, "retry")).toBe(true);
+});
+
+test("keeps a text note sendable during the lock instead of blocking the change of mind", () => {
+  const sent = [sentChoice("n-1")];
+  expect(isChoiceLocked(sent, { kind: "decision", questionId: "question" }, undefined)).toBe(false);
+});
+
+test("frees the question after the agent reply instead of locking it past the answer", () => {
+  const answered = {
+    ...sentChoice("n-1"),
+    answer: { text: "Retry keeps the filter.", answeredAt: "2026-01-01T09:02:00Z" },
+  };
+  expect(isChoiceLocked([answered], { kind: "decision", questionId: "question" }, "manual")).toBe(false);
+});
+
+test("leaves the next question open instead of locking the whole revision", () => {
+  const sent = [sentChoice("n-1")];
+  expect(isChoiceLocked(sent, { kind: "decision", questionId: "other" }, "manual")).toBe(false);
+});
+
+test("leaves section notes outside the lock instead of blocking comments on a locked question", () => {
+  const sent = [sentChoice("n-1")];
+  expect(isChoiceLocked(sent, { kind: "section", sectionId: "evidence" }, undefined)).toBe(false);
+  expect(isChoiceLocked([], { kind: "section", sectionId: "evidence" }, undefined)).toBe(false);
 });
