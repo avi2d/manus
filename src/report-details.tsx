@@ -118,7 +118,7 @@ function StatusSteps({ report }: { readonly report: OfType<"status"> }) {
   </RecordCard> : null;
 }
 
-export function StatusReplies({ report, active }: { readonly report: OfType<"status">; readonly active: boolean }) {
+export function StatusReplies({ report, active }: { readonly report: OfType<"status">; readonly active: boolean }): ReactElement | null {
   const owner = active ? report.nextStepOwner : null;
   const showOwner = owner && !report.waitingOn.some(({ owner: item }) => item.name === owner.name && item.kind === owner.kind);
   if (!showOwner && !report.waitingOn.length) return null;

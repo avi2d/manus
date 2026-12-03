@@ -237,26 +237,49 @@ function OutlineSection({ report, title, children }: {
   </section>;
 }
 
-export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: ReportView): string {
+function ReportHeader({ entry }: { readonly entry: BoardEntry }) {
   const { report, state } = entry;
-  const active = state.kind === "active";
+  return <header className="space-y-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <ReportLabel entry={entry} />
+      {state.kind !== "active" || (report.type === "option-choice" && waitsForPerson(entry)) ? <StatusBadge entry={entry} /> : null}
+      {report.type === "visual-review" ? <Badge variant="outline"
+        className={report.verdict === "accept" ? "text-muted-foreground" : "border-amber-500/60 text-foreground"}>
+        {report.verdict === "accept" ? "Accepted" : "Changes needed"}
+      </Badge> : null}
+    </div>
+    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl"><Markdown text={report.subject} inline /></h1>
+    {state.kind === "superseded" ? <RowSummary entry={entry} /> : null}
+  </header>;
+}
+
+function alreadyDone(
+  report: Report, assets: DiagramAssets | undefined, openingDiagram: ReturnType<typeof openingBodyDiagram>,
+): ReactNode {
+  if (report.type === "brief") return <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} />;
+  return report.type === "research" || report.type === "review" ? <ReportDetails report={report} showChoiceQuestion={false} /> : null;
+}
+
+function ReportAbout({ entry }: { readonly entry: BoardEntry }) {
+  const { report } = entry;
   const owner = stepOwner(entry);
+  const sameAuthor = hasSidebar(entry) && report.author.name === owner?.name && report.author.kind === owner.kind;
+  return <Disclosure label="Report details" id="context">
+    <dl className="space-y-3">
+      <Field label="Author">{sameAuthor ? <Link href="#next-step">Same as next owner</Link> : <Actor value={report.author} />}</Field>
+      <TextField label="Scope" text={report.scope} />
+      <Field label="File format">{report.schemaVersion}</Field>
+    </dl>
+  </Disclosure>;
+}
+
+export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: ReportView): string {
+  const { report } = entry;
+  const active = entry.state.kind === "active";
   const showSidebar = hasSidebar(entry);
-  const sameAuthor = showSidebar && report.author.name === owner?.name && report.author.kind === owner.kind;
   const openingDiagram = report.type === "brief" ? openingBodyDiagram(report) : undefined;
   return page(markdownTitle(report.subject), <article className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
-    <header className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <ReportLabel entry={entry} />
-        {!active || (report.type === "option-choice" && waitsForPerson(entry)) ? <StatusBadge entry={entry} /> : null}
-        {report.type === "visual-review" ? <Badge variant="outline"
-          className={report.verdict === "accept" ? "text-muted-foreground" : "border-amber-500/60 text-foreground"}>
-          {report.verdict === "accept" ? "Accepted" : "Changes needed"}
-        </Badge> : null}
-      </div>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl"><Markdown text={report.subject} inline /></h1>
-      {state.kind === "superseded" ? <RowSummary entry={entry} /> : null}
-    </header>
+    <ReportHeader entry={entry} />
     <div className="max-w-3xl space-y-4">
       <OutlineSection report={report} title="Goal and expected result" />
       <OutlineSection report={report} title="Current situation and facts">
@@ -266,8 +289,7 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
         {report.type !== "brief" ? <ReportFacts report={report} /> : null}
       </OutlineSection>
       <OutlineSection report={report} title="Already done">
-        {report.type === "brief" ? <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} />
-          : report.type === "research" || report.type === "review" ? <ReportDetails report={report} showChoiceQuestion={false} /> : null}
+        {alreadyDone(report, assets, openingDiagram)}
       </OutlineSection>
       <OutlineSection report={report} title="Constraints and inputs">
         {report.limits.length ? <Section id="limits" title="Limits" level={3}><ReportLimits limits={report.limits} /></Section> : null}
@@ -283,13 +305,7 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
         <EvidenceSection report={report} />
         <ClaimSection report={report} />
         <RevisionNotes report={report} view={view} />
-        <Disclosure label="Report details" id="context">
-          <dl className="space-y-3">
-            <Field label="Author">{sameAuthor ? <Link href="#next-step">Same as next owner</Link> : <Actor value={report.author} />}</Field>
-            <TextField label="Scope" text={report.scope} />
-            <Field label="File format">{report.schemaVersion}</Field>
-          </dl>
-        </Disclosure>
+        <ReportAbout entry={entry} />
       </div>
     </div>
   </article>);

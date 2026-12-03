@@ -115,7 +115,7 @@ test.each([research, choice, review, status, visualReview])(
     expect(document.querySelector("#diagrams")?.tagName).toBe("H3");
     expect(document.querySelector("#details")?.tagName).toBe("H3");
     expect(document.querySelector("#conclusion")?.tagName).toBe("H3");
-    expect(document.querySelector("#evidence")?.tagName).toBe("H2");
+    expect(document.querySelector("#evidence")?.tagName).toBe(entry.report.evidence.length ? "H2" : undefined);
   },
 );
 

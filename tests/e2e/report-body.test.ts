@@ -372,7 +372,7 @@ test("prints the requested playbook instead of the full guide", () => {
   const proc = Bun.spawnSync([process.execPath, cli, "guide", "comparison"]);
   const output = proc.stdout.toString();
   expect(proc.exitCode).toBe(0);
-  expect(output).toStartWith("Lead with the answer");
+  expect(output).toStartWith("Every report needs five text fields");
   expect(output).toContain("\nComparison\n");
   expect(output).toContain("\nGood:");
   expect(output).toContain("\nBad:");

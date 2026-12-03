@@ -22,6 +22,10 @@ function BodyDiagramFigure({ diagram, assets }: {
     image={assets?.images.get(key)} error={assets?.errors.get(key)} />;
 }
 
+function shiftedHeading(tag: string): string {
+  return tag === "h2" ? "h3" : tag === "h3" ? "h4" : tag;
+}
+
 function part(
   node: BodyNode, path: readonly number[], assets: DiagramAssets | undefined, openingDiagram?: BodyDiagram,
 ): ReactNode {
@@ -44,8 +48,7 @@ function part(
       <table>{children}</table>
     </div>;
   }
-  const tag = node.tag === "h2" ? "h3" : node.tag === "h3" ? "h4" : node.tag;
-  return createElement(tag, { key }, children);
+  return createElement(shiftedHeading(node.tag), { key }, children);
 }
 
 type BriefParts = {
@@ -57,9 +60,10 @@ type BriefParts = {
 export function BriefOpening({ report, assets, openingDiagram }: BriefParts): ReactElement {
   const [context] = report.body;
   return <div className="space-y-4">
-    <Section id="decision-context" title="Decision context" level={3}>
+    <section aria-labelledby="decision-context" className="min-w-0">
+      <h3 id="decision-context" className="sr-only">Decision context</h3>
       <div className="brief-theses markdown">{context ? part(context, [0], assets) : null}</div>
-    </Section>
+    </section>
     {openingDiagram ? <BodyDiagramFigure diagram={openingDiagram} assets={assets} /> : null}
   </div>;
 }
