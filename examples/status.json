@@ -1,4 +1,9 @@
 {
+  "Goal and expected result": "Подготовить пустой набор счетов для проверки интерфейса.",
+  "Current situation and facts": "В контрольном наборе нет счетов.",
+  "Already done": "Подготовили контрольные данные.",
+  "Constraints and inputs": "Снимок узкого экрана ещё не сделали.",
+  "Clear ask": "Для сведения. Решение не требуется.",
   "schemaVersion": 1,
   "reportId": "invoice-fixture",
   "version": 1,

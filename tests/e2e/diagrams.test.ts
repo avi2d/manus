@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import status from "../../examples/status.json";
-import { lampContextHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContextHtml } from "../fixtures/lamp-brief.ts";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const newline = String.fromCharCode(10);
@@ -151,6 +151,7 @@ test("exits nonzero and names the broken diagram instead of writing it", () => {
 
 function briefWithDiagram(): string {
   const records = {
+    ...lampOutline,
     schemaVersion: 1, type: "brief", reportId: "desk-brief", version: 1, reportedAt: "2026-01-01T09:00:00Z", subject: "Desk light", scope: "Window desk",
     conclusion: "Keep the lamp.", author: { kind: "agent", name: "Desk agent" }, nextStep: null,
     limits: [], claims: [], evidence: [], questions: [],
@@ -170,7 +171,7 @@ test("draws the first body diagram after the theses instead of burying it in a l
       const picture = page.indexOf(`alt="Timer circuit"`);
       expect(page.indexOf(lampContextHtml)).toBeGreaterThan(-1);
       expect(picture).toBeGreaterThan(page.indexOf(lampContextHtml));
-      expect(page).not.toContain("<h2>Timer</h2>");
+      expect(page).not.toContain("<h3>Timer</h3>");
       expect(page).not.toContain('class="report-body markdown"');
       expect(page.match(/alt="Timer circuit"/g)).toHaveLength(1);
       const drawing = await fetch(new URL(image ?? "", base));

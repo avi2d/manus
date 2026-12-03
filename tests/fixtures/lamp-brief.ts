@@ -1,3 +1,11 @@
+export const lampOutline = {
+  "Goal and expected result": "Choose a light for the window desk.",
+  "Current situation and facts": "The timer switches off the desk lamp.",
+  "Already done": "The timer behavior was checked.",
+  "Constraints and inputs": "The check covers one desk.",
+  "Clear ask": "Review the lamp recommendation.",
+};
+
 const lampThesis = "The timer turns off the lamp.";
 export const lampContextHtml = "<ul><li>The <strong>timer</strong> turns off the lamp.</li></ul>";
 export const lampContext = { tag: "ul", children: [{ tag: "li", children: [

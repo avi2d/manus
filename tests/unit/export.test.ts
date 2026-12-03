@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Effect } from "effect";
 import { makeBoard, type BoardEntry } from "../../src/board.ts";
-import { lampContextHtml, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContextHtml, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 import { decodeBrief } from "../../src/brief.ts";
 import { checkExportHtml, renderExportHtml, svgDataUrl } from "../../src/export-page.tsx";
 import { decodeDocumentJson } from "../../src/schema.ts";
@@ -109,6 +109,7 @@ test("renders a brief body table and question instead of only the summary", asyn
     version: 1,
     reportedAt: "2026-01-01T09:00:00Z",
     subject: "Desk light",
+    ...lampOutline,
     scope: "Window desk",
     conclusion: "Keep the new lamp.",
     author: { kind: "agent", name: "Desk agent" },

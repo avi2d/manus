@@ -10,7 +10,7 @@ For authoring steps, see [Write a decision brief](write-a-brief.md).
 
 ## Records
 
-Both formats use these JSON records:
+Both formats require the [five section fields](file-format.md#reports) in addition to these JSON records:
 
 | Field | Value |
 | --- | --- |
@@ -81,7 +81,7 @@ Write the body below that line.
 
 ```html
 ---
-{"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]}
+{"Goal and expected result":"Check the desk timer.","Current situation and facts":"The timer turns the lamp off.","Already done":"One timer cycle was observed.","Constraints and inputs":"Only the window desk was checked.","Clear ask":"For information, nothing to decide.","schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]}
 ---
 <ul><li>The <strong>timer</strong> switches the lamp off.</li></ul>
 <diagram notation="mermaid" title="Lamp timer" description="The timer switches the lamp off.">flowchart LR; Timer -->|switches off| Lamp</diagram>
@@ -107,7 +107,7 @@ A link adds `"href"` and a `br` has an empty `children` array.
 
 ```json
 {
-  "records": {"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"reportedAt":"2026-01-01T09:00:00Z","subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]},
+  "records": {"Goal and expected result":"Check the desk timer.","Current situation and facts":"The timer turns the lamp off.","Already done":"One timer cycle was observed.","Constraints and inputs":"Only the window desk was checked.","Clear ask":"For information, nothing to decide.","schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"reportedAt":"2026-01-01T09:00:00Z","subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]},
   "body": [
     {"tag":"ul","children":[{"tag":"li","children":[{"text":"The "},{"tag":"strong","children":[{"text":"timer"}]},{"text":" switches the lamp off."}]}]},
     {"tag":"diagram","notation":"mermaid","title":"Lamp timer","description":"The timer switches the lamp off.","source":"flowchart LR; Timer -->|switches off| Lamp"},

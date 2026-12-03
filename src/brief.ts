@@ -3,6 +3,7 @@ import { createScanner, findNodeAtLocation, parseTree, type Node, type ParseErro
 import { Body, bodyDiagrams, bodyText, checkBody, maxBodyDepth, type BodyNode } from "./body-parts.ts";
 import { parseHtmlBody } from "./html-body.ts";
 import { BriefRecords, parseOptions } from "./schema.ts";
+import { formatPath } from "./schema-path.ts";
 
 const JsonBrief = Schema.Struct({ records: BriefRecords, body: Body });
 const decodeRecords = Schema.decodeUnknownEffect(Schema.fromJsonString(BriefRecords), parseOptions);
@@ -56,7 +57,7 @@ function fieldProblems(source: string, startLine: number, error: Schema.SchemaEr
   const problems = formatIssues(error.issue).issues.map(({ path, message }) => {
     const keys = path?.map(jsonPath) ?? [];
     const line = startLine + lineAt(source, jsonOffset(root, keys)) - 1;
-    const field = keys.length ? `$${keys.map((key) => typeof key === "number" ? `[${key}]` : `.${key}`).join("")}` : "$";
+    const field = formatPath(keys);
     return { line, fix: `Fix ${field}: ${message}` };
   });
   return problems.length ? problems : [{ line: startLine, fix: "Fix the JSON report data." }];

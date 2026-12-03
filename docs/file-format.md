@@ -10,6 +10,19 @@ The `.html` and `.report.json` extensions use the separate [pilot report body fo
 
 ## Reports
 
+Every report requires five nonblank [text](#text) fields, including briefs.
+Use these exact keys in the report object or in the records of a brief:
+
+1. `Goal and expected result`: What should the work achieve?
+2. `Current situation and facts`: What does the reader know now?
+3. `Already done`: What did someone finish or verify?
+4. `Constraints and inputs`: Which limits or inputs could change the answer?
+5. `Clear ask`: What should the reader decide?
+
+If there is no decision, write “For information, nothing to decide.”
+The board and offline copy show the sections in this order regardless of JSON key order.
+Decision records refer to a report and do not repeat its sections.
+
 Each report names its subject, author, scope, conclusion, limits, and next-step owner.
 A report's `version` is a positive integer revision of that `reportId`, not the format version.
 Each revision may record when it was written as `reportedAt`.

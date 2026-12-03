@@ -22,6 +22,10 @@ function BodyDiagramFigure({ diagram, assets }: {
     image={assets?.images.get(key)} error={assets?.errors.get(key)} />;
 }
 
+function shiftedHeading(tag: string): string {
+  return tag === "h2" ? "h3" : tag === "h3" ? "h4" : tag;
+}
+
 function part(
   node: BodyNode, path: readonly number[], assets: DiagramAssets | undefined, openingDiagram?: BodyDiagram,
 ): ReactNode {
@@ -44,7 +48,7 @@ function part(
       <table>{children}</table>
     </div>;
   }
-  return createElement(node.tag, { key }, children);
+  return createElement(shiftedHeading(node.tag), { key }, children);
 }
 
 type BriefParts = {
@@ -56,9 +60,10 @@ type BriefParts = {
 export function BriefOpening({ report, assets, openingDiagram }: BriefParts): ReactElement {
   const [context] = report.body;
   return <div className="space-y-4">
-    <Section id="decision-context" title="Decision context">
+    <section aria-labelledby="decision-context" className="min-w-0">
+      <h3 id="decision-context" className="sr-only">Decision context</h3>
       <div className="brief-theses markdown">{context ? part(context, [0], assets) : null}</div>
-    </Section>
+    </section>
     {openingDiagram ? <BodyDiagramFigure diagram={openingDiagram} assets={assets} /> : null}
   </div>;
 }
@@ -101,7 +106,7 @@ function BriefQuestion({ question, revision, failure, pending }: {
   const heading = `question-prompt:${question.questionId}`;
   const sentLabel = pending?.options?.find((option) => option.optionId === pending.selectedOptionId)?.label ?? pending?.selectedOptionId;
   return <RecordCard id={anchor}>
-    <h3 id={heading} className="font-semibold"><Markdown text={question.question} inline /></h3>
+    <h4 id={heading} className="font-semibold"><Markdown text={question.question} inline /></h4>
     {pending && sentLabel ? <div className="space-y-1 text-sm">
       <p>Sent: <Markdown text={sentLabel} inline /></p>
       <p className="text-muted-foreground">Waiting for the agent reply.</p>
@@ -133,7 +138,7 @@ export function BriefQuestions({ questions, revision, failure, sent }: {
   readonly sent?: readonly SentNote[] | undefined;
 }): ReactElement | null {
   if (!questions.length) return null;
-  return <Section id="questions" title={questions.length === 1 ? "Question" : "Questions"}>
+  return <Section id="questions" title={questions.length === 1 ? "Question" : "Questions"} level={3}>
     {questions.map((question) => <BriefQuestion key={question.questionId} question={question} revision={revision}
       failure={failure?.values.target === question.questionId ? failure : undefined}
       pending={pendingDecisionChoice(sent ?? [], question.questionId)} />)}

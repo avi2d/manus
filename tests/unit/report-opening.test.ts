@@ -1,3 +1,4 @@
+import { lampOutline } from "../fixtures/lamp-brief.ts";
 import { expect, test } from "bun:test";
 import { Effect, Result } from "effect";
 import { JSDOM } from "jsdom";
@@ -14,6 +15,7 @@ import visualReview from "../../examples/visual-review.json";
 
 const records = {
   schemaVersion: 1, type: "brief", reportId: "opening", version: 1,
+  ...lampOutline,
   subject: "Lamp timer", scope: "Window desk", conclusion: "Keep the timer.",
   author: { kind: "agent", name: "Desk agent" }, nextStep: null,
   limits: [], claims: [], evidence: [], questions: [],

@@ -19,7 +19,7 @@ function validateJson(input: string) {
   const file = join(scratch, `document-${fileIndex++}.json`);
   writeFileSync(file, input);
   const proc = Bun.spawnSync([process.execPath, cli, "validate", file]);
-  return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
+  return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString().replaceAll(file, "<file>") };
 }
 
 function fixtureAt<T>(items: readonly T[], index: number): T {
@@ -32,6 +32,7 @@ function refusal(document: unknown, ...paths: string[]) {
   const result = validateJson(JSON.stringify(document));
   expect(result.code).toBe(1);
   expect(result.stdout).toBe("");
+  expect(result.stderr).toEndWith("File: <file>\n");
   for (const path of paths) {
     expect(result.stderr.split("\n").some((line) => line.startsWith(`${path}: `))).toBe(true);
   }
@@ -48,6 +49,14 @@ test.each([
 ] as const)("accepts the %s file instead of printing validation errors", (_kind, sample) => {
   expect(validateJson(JSON.stringify(sample))).toEqual({ code: 0, stdout: "Valid\n", stderr: "" });
 });
+
+test.each([research, choice, review, status, visualReview])(
+  "names the file and missing Clear ask instead of accepting an incomplete $type report",
+  (sample) => {
+    const message = refusal({ ...sample, "Clear ask": undefined }, '$["Clear ask"]');
+    expect(message).toEndWith("File: <file>\n");
+  },
+);
 
 test("refuses a checked claim instead of accepting an empty evidence link list", () => {
   const document = structuredClone(research);
@@ -211,15 +220,15 @@ test("refuses a diagram as an option label instead of accepting a record where o
 
 test("names only the missing field of a research report instead of listing other document shapes", () => {
   const { question: _question, ...document } = research;
-  expect(refusal(document)).toBe("$.question: Missing key\n");
+  expect(refusal(document)).toBe("$.question: Missing key\nFile: <file>\n");
 });
 
 test("names only the missing field of a decision instead of printing the report union", () => {
   const { decidedAt: _decidedAt, ...document } = decision;
-  expect(refusal(document)).toBe("$.decidedAt: Missing key\n");
+  expect(refusal(document)).toBe("$.decidedAt: Missing key\nFile: <file>\n");
 });
 
-const allowedTypes = `$.type: Expected one of "research", "option-choice", "review", "status", "visual-review", "decision"\n`;
+const allowedTypes = `$.type: Expected one of "research", "option-choice", "review", "status", "visual-review", "decision"\nFile: <file>\n`;
 
 test("names the allowed types on one line instead of a report union that omits decision when type is missing", () => {
   const { type: _type, ...document } = research;
@@ -235,13 +244,25 @@ test.each(["42", "[]", "null", '"research"'])("names the file root instead of a 
   expect(result.code).toBe(1);
   expect(result.stdout).toBe("");
   expect(result.stderr).toBe(
-    `$: Expected an object whose type is one of "research", "option-choice", "review", "status", "visual-review", "decision"\n`,
+    `$: Expected an object whose type is one of "research", "option-choice", "review", "status", "visual-review", "decision"\nFile: <file>\n`,
   );
 });
+
+test.each(["json", "html", "report.json"])(
+  "names an unreadable %s file once instead of repeating its path",
+  (extension) => {
+    const file = join(scratch, `missing.${extension}`);
+    const proc = Bun.spawnSync([process.execPath, cli, "validate", file]);
+    expect(proc.exitCode).toBe(1);
+    expect(proc.stdout.toString()).toBe("");
+    expect(proc.stderr.toString().replaceAll(file, "<file>")).toBe("$: Cannot read the file\nFile: <file>\n");
+  },
+);
 
 test("refuses malformed JSON at the file root instead of printing an unhandled exception", () => {
   const result = validateJson("{ invalid");
   expect(result.code).toBe(1);
   expect(result.stdout).toBe("");
   expect(result.stderr).toStartWith("$: ");
+  expect(result.stderr).toEndWith("File: <file>\n");
 });
