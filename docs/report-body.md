@@ -60,7 +60,7 @@ It accepts an absolute HTTP or HTTPS URL without credentials, `#evidence-ID`, or
 Do not nest links.
 No other attributes are allowed.
 Scripts, styles, form controls, images, and drawn diagrams are outside the pilot vocabulary.
-A diagram shows Mermaid source as code with a title and a text description.
+The board draws a diagram as a picture with its title and text description, and keeps the Mermaid source behind a Source disclosure.
 Write a diagram as `<diagram>` with `notation`, `title`, and `description` attributes and the source as its text.
 Write `&lt;` for a literal `<` in the source, as in a Mermaid `<<interface>>` stereotype.
 Name evidence records in an optional `evidence` attribute with IDs separated by spaces.
