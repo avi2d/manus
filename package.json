@@ -33,7 +33,7 @@
     "tailwindcss": "4.3.5"
   },
   "devDependencies": {
-    "@avi2dg/checks": "0.121.1",
+    "@avi2dg/checks": "0.122.1",
     "@effect/tsgo": "0.45.0",
     "@hughescr/stryker-bun-runner": "1.6.0",
     "@stryker-mutator/core": "10.1.1",
