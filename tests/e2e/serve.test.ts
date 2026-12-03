@@ -33,6 +33,7 @@ test("renders the same checked body from HTML and rich JSON and completes a deci
       scope: "Window desk",
       conclusion: "Keep the lamp.",
       author: { kind: "agent", name: "Desk agent" },
+      reportedAt: "2026-01-01T09:00:00Z",
       nextStep: { action: "Order one spare bulb.", owner: { kind: "person", name: "Room owner" } },
       limits: [],
       claims: [],
@@ -122,6 +123,44 @@ test("lists active and complete reports separately instead of treating every exa
     expect(active).toContain("Открыть пустой список при ширине 320 пикселей CSS.");
     expect(inactive).toContain("Selected: Добавить кнопку повтора");
   });
+});
+
+test("shows each report's date and time in the board lists instead of leaving the revision timestamp in the file", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    const morning = { ...research, reportId: "morning-export", reportedAt: "2026-01-01T09:00:00Z" };
+    const evening = {
+      ...research, reportId: "evening-export", reportedAt: "2026-06-01T18:30:00Z", nextStepOwner: null,
+    };
+    writeFileSync(join(directory, "morning.json"), JSON.stringify(morning));
+    writeFileSync(join(directory, "evening.json"), JSON.stringify(evening));
+    await withBoard(directory, async (base) => {
+      const page = await html(base, "/");
+      const active = boardList(page, "active");
+      const inactive = boardList(page, "inactive");
+      expect(active).toContain('href="/reports/morning-export/1"');
+      expect(active).toContain('<time dateTime="2026-01-01T09:00:00Z">1 Jan 2026, 09:00 UTC</time>');
+      expect(inactive).toContain('href="/reports/evening-export/1"');
+      expect(inactive).toContain('<time dateTime="2026-06-01T18:30:00Z">1 Jun 2026, 18:30 UTC</time>');
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("opens the board for an older report without reportedAt and shows no date on its row instead of refusing the directory", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  try {
+    const { reportedAt: _reportedAt, ...older } = { ...research, reportId: "older-export" };
+    writeFileSync(join(directory, "older.json"), JSON.stringify(older));
+    await withBoard(directory, async (base) => {
+      const active = boardList(await html(base, "/"), "active");
+      expect(active).toContain('href="/reports/older-export/1"');
+      expect(active).not.toContain("<time");
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("renders each report's required parts instead of showing only a generic summary", async () => {
@@ -483,6 +522,7 @@ test("hides the next-step sidebar on superseded briefs instead of presenting an 
       type: "brief",
       reportId: "desk-light",
       version,
+      reportedAt: "2026-01-01T09:00:00Z",
       subject: "Desk light",
       scope: "Window desk",
       conclusion: "Keep the lamp.",
