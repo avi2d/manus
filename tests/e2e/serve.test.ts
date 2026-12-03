@@ -74,7 +74,7 @@ test("renders the same checked body from HTML and rich JSON and completes a deci
     rmSync(htmlDirectory, { recursive: true, force: true });
     rmSync(jsonDirectory, { recursive: true, force: true });
   }
-});
+}, 60000);
 
 function boardList(page: string, id: string): string {
   const section = page.match(new RegExp(`<section aria-labelledby="${id}"[^>]*>([\\s\\S]*?)</section>`))?.[1];

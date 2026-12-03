@@ -84,7 +84,7 @@ test("shows the drawn diagram with its description and the source behind a toggl
       expect(image?.endsWith(".svg")).toBe(true);
       expect(page).toContain(`<img src="${image ?? ""}"`);
       expect(page).toContain(`alt="Timer circuit"`);
-      expect(page).toContain("max-w-full");
+      expect(page).toContain(`aria-label="Timer circuit diagram"`);
       const drawing = await fetch(new URL(image ?? "", base));
       expect(drawing.status).toBe(200);
       expect(drawing.headers.get("content-type")).toStartWith("image/svg+xml");
