@@ -332,10 +332,10 @@ test("refuses Send after the options moved instead of delivering a stale draft",
         headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin },
       });
       expect(refused.status).toBe(400);
-      const kept = await html(base, route);
-      expect(kept).toContain("The stored options do not match csv-retry version 1.");
-      expect(kept).toContain("The draft is kept below.");
-      expect(kept).toContain("Which option ships?");
+      const refusal = await refused.text();
+      expect(refusal).toContain("The stored options do not match csv-retry version 1.");
+      expect(refusal).toContain("The draft is kept below.");
+      expect(await html(base, route)).toContain("Which option ships?");
       expect(pendingList(cliNotes(["pending"], directory).stdout.toString())).toHaveLength(0);
     });
     writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
@@ -379,14 +379,14 @@ test("submits browser note forms instead of rejecting the board's own origin", a
         await page.getByLabel("Note", { exact: true }).fill("Keep the browser draft.");
         await submit("/notes/drafts", "Save draft", 400);
         expect(await page.getByLabel("Note", { exact: true }).inputValue()).toBe("Keep the browser draft.");
-        await page.getByLabel("Target", { exact: true }).fill("evidence");
+        await page.getByLabel("Target", { exact: true }).fill("details");
         await submit("/notes/drafts", "Save draft");
         expect(await page.getByRole("button", { name: "Send", exact: true }).count()).toBe(1);
         await page.reload();
         await submit("/notes/sends", "Send");
         expect(await page.getByText("Receipt", { exact: true }).count()).toBe(1);
         expect(await page.getByRole("button", { name: "Send", exact: true }).count()).toBe(0);
-        await page.getByLabel("Target", { exact: true }).fill("evidence");
+        await page.getByLabel("Target", { exact: true }).fill("details");
         await page.getByLabel("Note", { exact: true }).fill("Discard the browser draft.");
         await submit("/notes/drafts", "Save draft");
         await submit("/notes/discards", "Discard");

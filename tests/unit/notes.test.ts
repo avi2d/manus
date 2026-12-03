@@ -350,17 +350,14 @@ test("refuses Send when the section left the revision instead of sending to a mi
     idempotencyKey: "k-7",
     reportId: "csv-export",
     version: 1,
-    target: { kind: "section", sectionId: "evidence" },
-    text: "Check the export run.",
+    target: { kind: "section", sectionId: "decisions" },
+    text: "Check the recorded decision.",
     createdAt: "2026-01-01T09:00:00Z",
-  });
+  }, true);
   if ("error" in created) throw new Error(created.error);
-  const emptied: unknown = JSON.parse(JSON.stringify(research));
-  if (!isRecord(emptied)) throw new Error("Expected the research fixture.");
-  const changed = await reportFor({ ...emptied, evidence: [] });
-  const refused = deliverDraft(created.store, changed, "d-7", "k-7", "2026-01-01T09:01:00Z", false);
+  const refused = deliverDraft(created.store, report, "d-7", "k-7", "2026-01-01T09:01:00Z", false);
   if (!("error" in refused)) throw new Error("Expected Send to refuse a missing section.");
-  expect(refused.error).toContain("The revision shows no section \"evidence\"");
+  expect(refused.error).toContain("The revision shows no section \"decisions\"");
   expect(refused.error).toContain("The draft is kept below.");
 });
 
