@@ -17,7 +17,7 @@ Bad: Columns: Name | Number | Color. Row: Window | 510 | Green.`,
   input: `Ask one question at a time. Name what each answer causes, and say what you recommend and why. Use the typed question and decision records. The report cannot send a draft, record a choice, or claim a receipt.
 Good: “Which lamp should we keep? Desk: leave the wiring alone. Wall: schedule an electrician. I recommend Desk because no wiring changes are needed. Waiting for the room owner.”
 Bad: “Desk is preselected. We counted your choice as sent.”`,
-  diagram: `Use a diagram field when a flow, boundary, or sequence takes less work to read as a picture. Set the notation to Mermaid and give the source, a title, and a text description that carries the same point.
+  diagram: `Put the diagram in a report's diagrams field, or as a <diagram> part in a brief body, when a flow, boundary, or sequence takes less work to read as a picture. Set the notation to Mermaid and give the source, a title, and a text description that carries the same point.
 Good: Title “What happens when the timer ends?” Source: flowchart LR; Timer -->|turns off| Lamp. Description: “The timer turns off the lamp.”
 Bad: “Room architecture.” Four unlabeled arrows and no text description.
 The manus render command draws the picture, and so does the board at startup. Restart the board to show a report saved while it runs.
