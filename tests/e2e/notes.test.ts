@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,7 +40,7 @@ async function withBoard<T>(directory: string, check: (base: URL) => Promise<T>)
   }
 }
 
-function draftForm(note: string, kind = "decision", target = "question", selected = "retry") {
+function draftForm(base: URL, note: string, kind = "decision", target = "question", selected = "retry") {
   const form = new URLSearchParams({
     report: "csv-retry",
     version: "1",
@@ -49,7 +49,7 @@ function draftForm(note: string, kind = "decision", target = "question", selecte
     text: note,
     selected,
   });
-  return { body: form.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } };
+  return { body: form.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin } };
 }
 
 function hidden(page: string, name: string): string {
@@ -99,7 +99,7 @@ test("drafts a note and sends it once instead of duplicating a retried send", as
       const created = await fetch(new URL("/notes/drafts", base), {
         method: "POST",
         redirect: "manual",
-        ...draftForm("Which option ships?", "decision", "question", ""),
+        ...draftForm(base, "Which option ships?", "decision", "question", ""),
       });
       expect(created.status).toBe(303);
       const withDraft = await html(base, route);
@@ -110,7 +110,7 @@ test("drafts a note and sends it once instead of duplicating a retried send", as
         method: "POST",
         redirect: "manual",
         body: new URLSearchParams({ report: "csv-retry", version: "1", draft, key }).toString(),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin },
       });
       expect(sent.status).toBe(303);
       const after = await html(base, route);
@@ -121,7 +121,7 @@ test("drafts a note and sends it once instead of duplicating a retried send", as
         method: "POST",
         redirect: "manual",
         body: new URLSearchParams({ report: "csv-retry", version: "1", draft, key }).toString(),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin },
       });
       expect(replay.status).toBe(303);
       const once = await html(base, route);
@@ -141,23 +141,25 @@ test("keeps the draft on a failed send instead of losing the note", async () => 
       await fetch(new URL("/notes/drafts", base), {
         method: "POST",
         redirect: "manual",
-        ...draftForm("Check the reversibility line.", "section", "details", ""),
+        ...draftForm(base, "Check the reversibility line.", "section", "details", ""),
       });
       const withDraft = await html(base, route);
       const draft = hidden(withDraft, "draft");
       const key = hidden(withDraft, "key");
-      chmodSync(join(directory, ".manus-notes", "notes.json"), 0o444);
+      mkdirSync(join(directory, ".manus-notes", "write.lock"));
       try {
         const failed = await fetch(new URL("/notes/sends", base), {
           method: "POST",
           redirect: "manual",
           body: new URLSearchParams({ report: "csv-retry", version: "1", draft, key }).toString(),
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin },
         });
         expect(failed.status).toBe(500);
-        expect(await failed.text()).toContain("Cannot send the note. The draft is kept below.");
+        const page = await failed.text();
+        expect(page).toContain("Cannot lock the notes");
+        expect(page).toContain("Check the reversibility line.");
       } finally {
-        chmodSync(join(directory, ".manus-notes", "notes.json"), 0o644);
+        rmSync(join(directory, ".manus-notes", "write.lock"), { recursive: true });
       }
       const kept = await html(base, route);
       expect(kept).toContain("Check the reversibility line.");
@@ -166,7 +168,7 @@ test("keeps the draft on a failed send instead of losing the note", async () => 
         method: "POST",
         redirect: "manual",
         body: new URLSearchParams({ report: "csv-retry", version: "1", draft, key }).toString(),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin },
       });
       expect(retried.status).toBe(303);
       const after = await html(base, route);
@@ -187,7 +189,7 @@ test("shows the receipt and the agent answer instead of leaving the send unanswe
       await fetch(new URL("/notes/drafts", base), {
         method: "POST",
         redirect: "manual",
-        ...draftForm("Which option ships?", "decision", "question", ""),
+        ...draftForm(base, "Which option ships?", "decision", "question", ""),
       });
       const withDraft = await html(base, route);
       const draft = hidden(withDraft, "draft");
@@ -196,7 +198,7 @@ test("shows the receipt and the agent answer instead of leaving the send unanswe
         method: "POST",
         redirect: "manual",
         body: new URLSearchParams({ report: "csv-retry", version: "1", draft, key }).toString(),
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin },
       });
       const listed = cliNotes(["pending"], directory);
       expect(listed.exitCode).toBe(0);
@@ -205,6 +207,18 @@ test("shows the receipt and the agent answer instead of leaving the send unanswe
       const noteId = notes[0]?.noteId;
       if (noteId === undefined) throw new Error("The agent fetch names no note.");
       expect(notes[0]?.text).toBe("Which option ships?");
+      mkdirSync(join(directory, ".manus-notes", "write.lock"));
+      try {
+        const blocked = Bun.spawnSync(
+          [process.execPath, cli, "notes", "answer", directory, "--note", noteId, "--text", "Retry keeps the filter."],
+          { stdout: "pipe", stderr: "pipe" },
+        );
+        expect(blocked.exitCode).toBe(1);
+        expect(blocked.stderr.toString()).toContain("Cannot lock the notes");
+        expect(pendingList(cliNotes(["pending"], directory).stdout.toString())).toHaveLength(1);
+      } finally {
+        rmSync(join(directory, ".manus-notes", "write.lock"), { recursive: true });
+      }
       const answered = Bun.spawnSync(
         [process.execPath, cli, "notes", "answer", directory, "--note", noteId, "--text", "Retry keeps the filter.", "--select", "retry"],
         { stdout: "pipe", stderr: "pipe" },
@@ -241,7 +255,7 @@ test("refuses an answer for stale options instead of recording against the shown
     await fetch(new URL("/notes/drafts", base), {
       method: "POST",
       redirect: "manual",
-      ...draftForm("Which option ships?", "decision", "question", ""),
+      ...draftForm(base, "Which option ships?", "decision", "question", ""),
     });
     const route = "/reports/csv-retry/1";
     const withDraft = await html(base, route);
@@ -251,7 +265,7 @@ test("refuses an answer for stale options instead of recording against the shown
       method: "POST",
       redirect: "manual",
       body: new URLSearchParams({ report: "csv-retry", version: "1", draft, key }).toString(),
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin },
     });
     expect(sent.status).toBe(303);
     const listed = cliNotes(["pending"], directory);
@@ -280,6 +294,66 @@ test("refuses an answer for stale options instead of recording against the shown
       expect(refused.exitCode).toBe(1);
       expect(refused.stderr.toString()).toContain("The stored options do not match csv-retry version 1.");
       expect(await html(base, "/reports/csv-retry/1")).toContain("Waiting for the agent answer.");
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("rejects cross-site and originless note mutations instead of trusting a local Host", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-notes-"));
+  try {
+    writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
+    await withBoard(directory, async (base) => {
+      for (const action of ["drafts", "sends", "discards"]) {
+        for (const origin of ["https://attacker.example", "null", undefined]) {
+          const response = await fetch(new URL("/notes/" + action, base), {
+            method: "POST", redirect: "manual",
+            body: new URLSearchParams({ report: "csv-retry", version: "1", kind: "decision", target: "question", text: "Injected note" }),
+            headers: origin === undefined ? {} : { Origin: origin },
+          });
+          expect(response.status).toBe(403);
+        }
+      }
+      expect(await html(base, "/reports/csv-retry/1")).not.toContain("Injected note");
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("keeps typed fields on failed saves and names discard failures instead of losing review work", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-notes-"));
+  try {
+    writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
+    await withBoard(directory, async (base) => {
+      const route = "/reports/csv-retry/1";
+      await fetch(new URL("/notes/drafts", base), { method: "POST", ...draftForm(base, "Existing draft") });
+      const draft = hidden(await html(base, route), "draft");
+      mkdirSync(join(directory, ".manus-notes", "write.lock"));
+      try {
+        const failed = await fetch(new URL("/notes/drafts", base), {
+          method: "POST", ...draftForm(base, "Unsaved <review> text"),
+        });
+        expect(failed.status).toBe(500);
+        const page = await failed.text();
+        expect(page).toContain("Cannot lock the notes");
+        expect(page).toContain("Unsaved &lt;review&gt; text");
+        expect(page).toContain("Existing draft");
+        expect(page).toContain('value="question"');
+        expect(page).toContain('value="retry"');
+        const discarded = await fetch(new URL("/notes/discards", base), {
+          method: "POST", body: new URLSearchParams({ report: "csv-retry", version: "1", draft }),
+          headers: { Origin: base.origin },
+        });
+        expect(discarded.status).toBe(500);
+        expect(await discarded.text()).toContain("Existing draft");
+      } finally {
+        rmSync(join(directory, ".manus-notes", "write.lock"), { recursive: true });
+      }
+      const kept = await html(base, route);
+      expect(kept).toContain("Existing draft");
+      expect(kept).not.toContain("Unsaved");
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });

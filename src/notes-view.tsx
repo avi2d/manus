@@ -5,18 +5,18 @@ import type { NoteDraft, NotesForRevision, SentNote } from "./notes.ts";
 import { RecordCard, Section } from "./page-ui.tsx";
 
 function SentCard({ note }: { readonly note: SentNote }) {
-  const selected = note.answer?.selectedOptionId ?? note.selectedOptionId;
   return <RecordCard id={"note-" + note.noteId}>
     <div className="space-y-1">
       <h3 className="font-semibold">{targetLabel(note.target)}</h3>
       <Markdown text={note.text} />
+      {note.selectedOptionId ? <p className="text-sm text-muted-foreground">Proposed selection: {note.selectedOptionId}</p> : null}
     </div>
     <dl className="space-y-1 text-sm">
       <div><dt className="font-medium text-muted-foreground">Receipt</dt><dd>Sent <time dateTime={note.sentAt}>{note.sentAt}</time>.</dd></div>
       {note.answer ? <>
         <div><dt className="font-medium text-muted-foreground">Agent answer</dt>
           <dd><time dateTime={note.answer.answeredAt}>{note.answer.answeredAt}</time>
-            {selected ? " · Selected " + selected : ""}</dd></div>
+            {note.answer.selectedOptionId ? " · Selected " + note.answer.selectedOptionId : ""}</dd></div>
         {note.answer.text ? <Markdown text={note.answer.text} /> : null}
       </> : <p className="text-muted-foreground">Waiting for the agent answer.</p>}
     </dl>
@@ -51,7 +51,16 @@ function DraftCard({ note, reportId, version }: {
   </RecordCard>;
 }
 
-function NewDraftForm({ reportId, version }: { readonly reportId: string; readonly version: number }) {
+export type DraftFormValues = {
+  readonly kind: string;
+  readonly target: string;
+  readonly text: string;
+  readonly selected: string;
+};
+
+function NewDraftForm({ reportId, version, values }: {
+  readonly reportId: string; readonly version: number; readonly values?: DraftFormValues | undefined;
+}) {
   return <RecordCard>
     <h3 className="font-semibold">New note</h3>
     <form method="post" action="/notes/drafts" className="space-y-3">
@@ -59,29 +68,30 @@ function NewDraftForm({ reportId, version }: { readonly reportId: string; readon
       <input type="hidden" name="version" value={version} />
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Target kind
-          <select name="kind" className="mt-1 block w-full rounded-md border px-2 py-1.5">
+          <select name="kind" defaultValue={values?.kind} className="mt-1 block w-full rounded-md border px-2 py-1.5">
             {noteKinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
           </select>
         </label>
         <label className="block text-sm">Target
-          <input name="target" placeholder="evidence, options:1, timer-flow, question" className="mt-1 block w-full rounded-md border px-2 py-1.5" />
+          <input name="target" defaultValue={values?.target} placeholder="evidence, options:1, timer-flow, question" className="mt-1 block w-full rounded-md border px-2 py-1.5" />
         </label>
       </div>
       <p className="text-sm text-muted-foreground">Name a section ID, a table target as table:row, a diagram ID, or a question ID.</p>
       <label className="block text-sm">Note
-        <textarea name="text" rows={3} className="mt-1 block w-full rounded-md border px-2 py-1.5" />
+        <textarea name="text" defaultValue={values?.text} rows={3} className="mt-1 block w-full rounded-md border px-2 py-1.5" />
       </label>
       <label className="block text-sm">Proposed selection, for a decision target only
-        <input name="selected" placeholder="retry" className="mt-1 block w-full rounded-md border px-2 py-1.5" />
+        <input name="selected" defaultValue={values?.selected} placeholder="retry" className="mt-1 block w-full rounded-md border px-2 py-1.5" />
       </label>
       <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Save draft</button>
     </form>
   </RecordCard>;
 }
 
-export function NotesSection({ reportId, version, notes, controls, message }: {
+export function NotesSection({ reportId, version, notes, controls, message, draftForm }: {
   readonly reportId: string; readonly version: number; readonly notes: NotesForRevision;
   readonly controls: boolean; readonly message?: string | undefined;
+  readonly draftForm?: DraftFormValues | undefined;
 }): ReactElement {
   return <Section id="notes" title="Review notes">
     {message ? <p role="status" className="text-sm font-medium">{message}</p> : null}
@@ -89,7 +99,7 @@ export function NotesSection({ reportId, version, notes, controls, message }: {
       : <p className="text-sm text-muted-foreground">No sent notes on this revision.</p>}
     {controls ? <>
       {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} reportId={reportId} version={version} />)}
-      <NewDraftForm reportId={reportId} version={version} />
+      <NewDraftForm reportId={reportId} version={version} values={draftForm} />
     </> : null}
   </Section>;
 }

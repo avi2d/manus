@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { Effect } from "effect";
-import type { Report } from "../../src/board.ts";
+import { makeBoard, type Report } from "../../src/board.ts";
+import { reportPage } from "../../src/board-pages.tsx";
+import { renderExportHtml } from "../../src/export-page.tsx";
 import { decodeBrief } from "../../src/brief.ts";
 import { checkNoteTarget, parseTargetInput } from "../../src/note-targets.ts";
 import {
@@ -111,7 +113,9 @@ test("accepts a table row inside the option count instead of refusing a real cel
 
 test("refuses a table row past the options instead of guessing a cell", async () => {
   const report = await reportFor(choice);
-  expect(checkNoteTarget(report, { kind: "table-row", table: "options", row: 9 })).toContain("past the 2 options");
+  expect(checkNoteTarget(report, { kind: "table-row", table: "options", row: 9 })).toBe(
+    "The options table has 2 options, so row 9 is past the end.",
+  );
 });
 
 test("refuses a table target on a report without tables instead of guessing a cell", async () => {
@@ -126,7 +130,9 @@ test("accepts a caption and row the brief body shows instead of refusing a real 
 
 test("refuses a row past the brief table instead of guessing a cell", async () => {
   const report = await lampBrief();
-  expect(checkNoteTarget(report, { kind: "table-row", table: "Desk", row: 5 })).toContain("past the 2 rows");
+  expect(checkNoteTarget(report, { kind: "table-row", table: "Desk", row: 5 })).toBe(
+    'Table "Desk" has 2 rows, so row 5 is past the end.',
+  );
 });
 
 test("reads a table target as table and row instead of splitting the name", () => {
@@ -170,11 +176,12 @@ test("sends a retried key once instead of storing the note twice", async () => {
   if ("error" in first) throw new Error(first.error);
   const sent = deliverDraft(first.store, "d-1", "k-1", "2026-01-01T09:01:00Z");
   if ("error" in sent) throw new Error(sent.error);
-  expect(sent.duplicate).toBe(false);
   const replay = deliverDraft(sent.store, "d-1", "k-1", "2026-01-01T09:02:00Z");
   if ("error" in replay) throw new Error(replay.error);
-  expect(replay.duplicate).toBe(true);
-  expect(replay.noteId).toBe(sent.noteId);
+  expect(replay.store.notes["d-1"]).toEqual(sent.store.notes["d-1"]);
+  expect(deliverDraft(replay.store, "d-1", "wrong-key", "2026-01-01T09:03:00Z")).toEqual({
+    error: "The send key does not match the draft. Reload the revision.",
+  });
   expect(notesFor(replay.store, "csv-export", 1).sent).toHaveLength(1);
   expect(pendingNotes(replay.store)).toHaveLength(1);
 });
@@ -272,7 +279,7 @@ test("refuses an answer whose stored options left the revision instead of record
   const stored = sent.store.notes["d-4"];
   if (stored?.state !== "sent" || stored.options === undefined) throw new Error("Expected a sent note with options.");
   expect(checkDecisionOptions(changed, "question", stored.options)).toContain(
-    "The stored options do not match csv-retry version 1.",
+    "The stored options do not match csv-retry version 1",
   );
   expect(postNoteAnswer(sent.store, changed, "d-4", {
     text: "Retry keeps the filter.",
@@ -308,4 +315,48 @@ test("keeps a text answer on a comment note instead of asking the agent to choos
     selectedOptionId: "retry",
     answeredAt: "2026-01-01T09:02:00Z",
   })).toEqual({ error: "This note asks for text, not a selection. Post the answer without one." });
+});
+
+test("rejects nonexistent brief details but accepts rendered questions instead of orphaning notes", async () => {
+  const report = await lampBrief();
+  expect(checkNoteTarget(report, { kind: "section", sectionId: "details" })).toContain("no section");
+  expect(checkNoteTarget(report, { kind: "section", sectionId: "questions" })).toBeUndefined();
+  expect(checkNoteTarget(report, { kind: "section", sectionId: "context" })).toBeUndefined();
+  expect(checkNoteTarget(report, { kind: "section", sectionId: "conclusion" })).toBeUndefined();
+  if (report.type !== "brief") throw new Error("Expected brief.");
+  expect(checkNoteTarget({ ...report, questions: [] }, { kind: "section", sectionId: "questions" })).toContain("no section");
+});
+
+test("accepts recorded decisions only when rendered instead of rejecting visible sections", async () => {
+  const report = await lampBrief();
+  expect(checkNoteTarget(report, { kind: "section", sectionId: "decisions" }, true)).toBeUndefined();
+  expect(checkNoteTarget(report, { kind: "section", sectionId: "decisions" })).toContain("no section");
+});
+
+test("keeps reviewer proposals separate from agent selections in board and offline receipts", async () => {
+  const report = await reportFor(choice);
+  const created = createDraft(emptyNotes(), report, {
+    draftId: "proposal", idempotencyKey: "proposal-key", reportId: report.reportId, version: report.version,
+    target: { kind: "decision", questionId: "question" }, text: "Consider retry.", selectedOptionId: "retry",
+    createdAt: "2026-01-01T09:00:00Z",
+  });
+  if ("error" in created) throw new Error(created.error);
+  const sent = deliverDraft(created.store, "proposal", "proposal-key", "2026-01-01T09:01:00Z");
+  if ("error" in sent) throw new Error(sent.error);
+  const answered = postNoteAnswer(sent.store, report, "proposal", {
+    text: "Need more data.", answeredAt: "2026-01-01T09:02:00Z",
+  });
+  if ("error" in answered) throw new Error(answered.error);
+  const entry = [...(await Effect.runPromise(makeBoard([report]))).values()][0];
+  if (!entry) throw new Error("Expected entry.");
+  for (const store of [sent.store, answered.store]) {
+    const revision = notesFor(store, report.reportId, report.version);
+    for (const page of [
+      reportPage(entry, undefined, { notes: revision, controls: true }),
+      renderExportHtml(entry, "", { images: new Map(), errors: new Map() }, revision.sent),
+    ]) {
+      expect(page).toContain("Proposed selection: retry");
+      expect(page).not.toContain("Selected retry");
+    }
+  }
 });

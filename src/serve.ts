@@ -5,13 +5,15 @@ import {
   createDraft,
   deliverDraft,
   discardDraft,
+  emptyNotes,
   loadNotes,
   makeNoteId,
   notesFor,
-  saveNotes,
+  updateNotes,
   type NotesFile,
   type NotesForRevision,
 } from "./notes.ts";
+import type { DraftFormValues } from "./notes-view.tsx";
 import { noteKinds, parseTargetInput, type NoteKind } from "./note-targets.ts";
 import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
 import { briefFormat, decodeBrief } from "./brief.ts";
@@ -80,10 +82,12 @@ function showRevision(
   notes: NotesForRevision,
   message: string | undefined,
   status: number,
+  draftForm?: DraftFormValues,
 ): Response {
   return new Response("<!doctype html>" + reportPage(entry, assets.get(reportUrl(entry.report)), {
     notes,
     controls: true,
+    draftForm,
     ...(message === undefined ? {} : { message }),
   }), {
     status,
@@ -98,72 +102,29 @@ function goRevision(entry: BoardEntry): Response {
   });
 }
 
-const saveDraftNote = Effect.fnUntraced(function* (
-  assets: ReadonlyMap<string, DiagramAssets>,
-  directory: string,
-  entry: BoardEntry,
-  store: NotesFile,
-  form: FormData,
-) {
-  const version = entry.report.version;
-  const current = notesFor(store, entry.report.reportId, version);
-  const kind = formField(form, "kind");
-  if (!isNoteKind(kind)) {
-    return showRevision(entry, assets, current,
-      "Pick a target kind: section, table-row, diagram, or decision.", 400);
+type NotePath = "/notes/drafts" | "/notes/sends" | "/notes/discards";
+
+function changeNote(entry: BoardEntry, store: NotesFile, form: FormData, path: NotePath) {
+  if (path === "/notes/sends") {
+    return deliverDraft(store, formField(form, "draft"), formField(form, "key"), new Date().toISOString());
   }
+  if (path === "/notes/discards") return discardDraft(store, formField(form, "draft"));
+  const kind = formField(form, "kind");
+  if (!isNoteKind(kind)) return { error: "Pick a target kind: section, table-row, diagram, or decision." };
   const parsed = parseTargetInput(kind, formField(form, "target"));
-  if ("error" in parsed) return showRevision(entry, assets, current, parsed.error, 400);
+  if ("error" in parsed) return parsed;
   const selected = formField(form, "selected").trim() || undefined;
-  const created = createDraft(store, entry.report, {
+  return createDraft(store, entry.report, {
     draftId: makeNoteId("d"),
     idempotencyKey: makeNoteId("k"),
     reportId: entry.report.reportId,
-    version,
+    version: entry.report.version,
     target: parsed.target,
     text: formField(form, "text"),
     ...(selected === undefined ? {} : { selectedOptionId: selected }),
     createdAt: new Date().toISOString(),
-  });
-  if ("error" in created) return showRevision(entry, assets, current, created.error, 400);
-  yield* saveNotes(directory, created.store);
-  return goRevision(entry);
-});
-
-const sendDraftNote = Effect.fnUntraced(function* (
-  assets: ReadonlyMap<string, DiagramAssets>,
-  directory: string,
-  entry: BoardEntry,
-  store: NotesFile,
-  form: FormData,
-) {
-  const version = entry.report.version;
-  const current = notesFor(store, entry.report.reportId, version);
-  const delivered = deliverDraft(store, formField(form, "draft"), formField(form, "key"), new Date().toISOString());
-  if ("error" in delivered) return showRevision(entry, assets, current, delivered.error, 400);
-  const outcome = yield* Effect.result(saveNotes(directory, delivered.store));
-  if (Result.isFailure(outcome)) {
-    yield* Console.error(outcome.failure.message);
-    return showRevision(entry, assets, current, "Cannot send the note. The draft is kept below.", 500);
-  }
-  return goRevision(entry);
-});
-
-const discardDraftNote = Effect.fnUntraced(function* (
-  assets: ReadonlyMap<string, DiagramAssets>,
-  directory: string,
-  entry: BoardEntry,
-  store: NotesFile,
-  form: FormData,
-) {
-  const discarded = discardDraft(store, formField(form, "draft"));
-  if ("error" in discarded) {
-    const current = notesFor(store, entry.report.reportId, entry.report.version);
-    return showRevision(entry, assets, current, discarded.error, 400);
-  }
-  yield* saveNotes(directory, discarded.store);
-  return goRevision(entry);
-});
+  }, entry.decisions.length > 0);
+}
 
 const handleNotePost = Effect.fnUntraced(function* (
   board: ReadonlyMap<string, BoardEntry>,
@@ -172,6 +133,15 @@ const handleNotePost = Effect.fnUntraced(function* (
   request: Request,
   path: string,
 ) {
+  if (request.headers.get("Origin") !== new URL(request.url).origin) {
+    return new Response("Note changes require the board's own origin.", { status: 403, headers });
+  }
+  if (path !== "/notes/drafts" && path !== "/notes/sends" && path !== "/notes/discards") {
+    return new Response("<!doctype html>" + missingPage(), {
+      status: 404,
+      headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
   const form = yield* Effect.tryPromise({
     try: () => request.formData(),
     catch: () => new BoardError({ message: "Cannot read the posted form." }),
@@ -184,14 +154,17 @@ const handleNotePost = Effect.fnUntraced(function* (
       headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
     });
   }
-  const store = yield* loadNotes(directory);
-  if (path === "/notes/drafts") return yield* saveDraftNote(assets, directory, entry, store, form);
-  if (path === "/notes/sends") return yield* sendDraftNote(assets, directory, entry, store, form);
-  if (path === "/notes/discards") return yield* discardDraftNote(assets, directory, entry, store, form);
-  return new Response("<!doctype html>" + missingPage(), {
-    status: 404,
-    headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
-  });
+  const outcome = yield* Effect.result(updateNotes(directory, (store) => changeNote(entry, store, form, path)));
+  if (Result.isSuccess(outcome)) return goRevision(entry);
+  const store = yield* loadNotes(directory).pipe(Effect.catch(() => Effect.succeed(emptyNotes())));
+  const draftForm = path === "/notes/drafts" ? {
+    kind: formField(form, "kind"),
+    target: formField(form, "target"),
+    text: formField(form, "text"),
+    selected: formField(form, "selected"),
+  } : undefined;
+  return showRevision(entry, assets, notesFor(store, entry.report.reportId, entry.report.version),
+    outcome.failure.message, outcome.failure._tag === "NotesError" ? outcome.failure.status : 500, draftForm);
 });
 
 const handleRequest = Effect.fnUntraced(function* (

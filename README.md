@@ -75,6 +75,7 @@ A retry with the same send key delivers the note once.
 The receipt shows when manus accepted the send and when the agent answered.
 An answer to a decision note lands only when the stored options still match the revision shown.
 Drafts live in a `.manus-notes` directory beside the reports.
+See [review note storage](docs/file-format.md#review-notes) for persistence details.
 Run these commands from the repository root against your reports directory:
 
 ```sh
@@ -131,6 +132,16 @@ bun run test
 | [`src/notes-cli.ts`](src/notes-cli.ts) | Agent fetch and answer commands for sent notes. |
 | [`examples/`](examples/) | Russian examples of all five report types, a second option-choice report, and a decision record, all with invented data. |
 | [`tests/`](tests/) | Tests. |
+
+## Troubleshooting
+
+### Cannot lock the notes
+
+Another board action or agent answer may be writing the notes.
+Retry after that writer finishes.
+A terminated writer can leave `.manus-notes/write.lock` behind.
+If the error persists, stop every board server and notes command using that reports directory.
+Remove its `.manus-notes/write.lock` directory, then restart the board and retry.
 
 ## Related topics
 

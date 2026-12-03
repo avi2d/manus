@@ -56,6 +56,9 @@ A failed send keeps the draft and names the error, and a retry with the same sen
 A sent note carries a receipt with the accepted time, then the agent answer with its time.
 An answer to a decision note lands only when the stored options still match the revision shown.
 The board reads and writes drafts in a `.manus-notes` directory beside the reports, never over the network.
+Board actions and agent answers acquire an exclusive `write.lock` directory before reading the notes.
+A writer replaces `notes.json` atomically, so readers see a complete file.
+A concurrent writer fails without changing the file and can retry after the lock is released.
 The `pending` command lists sent notes without answers, and the `answer` command posts one.
 Sent notes and their answers land in [offline copies](#offline-copies) without any controls.
 

@@ -39,7 +39,6 @@ export type SentNote = typeof SentNote.Type;
 const StoredNote = Schema.Union([NoteDraft, SentNote]);
 const NotesFile = Schema.Struct({
   notes: Schema.Record(Schema.String, StoredNote),
-  keys: Schema.Record(Schema.String, Schema.String),
 });
 export type NotesFile = typeof NotesFile.Type;
 export type NotesForRevision = {
@@ -48,6 +47,7 @@ export type NotesForRevision = {
 };
 
 class NotesError extends Schema.TaggedError<NotesError>()("NotesError", {
+  status: Schema.Literals([400, 500]),
   message: Schema.String,
 }) {}
 
@@ -55,7 +55,7 @@ const notesDirectoryName = ".manus-notes";
 const notesFileName = "notes.json";
 
 export function emptyNotes(): NotesFile {
-  return { notes: {}, keys: {} };
+  return { notes: {} };
 }
 
 export function makeNoteId(prefix: string): string {
@@ -120,11 +120,12 @@ export function createDraft(
   store: NotesFile,
   report: Report,
   input: NewDraft,
+  hasRecordedDecisions = false,
 ): { store: NotesFile } | { error: string } {
   if (input.reportId !== report.reportId || input.version !== report.version) {
     return { error: "The note names another revision. Reload the revision shown." };
   }
-  const anchored = checkNoteTarget(report, input.target);
+  const anchored = checkNoteTarget(report, input.target, hasRecordedDecisions);
   if (anchored !== undefined) return { error: anchored };
   const text = input.text.trim();
   if (!text) return { error: "Write the note before saving it." };
@@ -150,7 +151,7 @@ export function createDraft(
     ...(input.selectedOptionId === undefined ? {} : { selectedOptionId: input.selectedOptionId }),
     createdAt: input.createdAt,
   };
-  return { store: { notes: { ...store.notes, [draft.draftId]: draft }, keys: store.keys } };
+  return { store: { notes: { ...store.notes, [draft.draftId]: draft } } };
 }
 
 export function deliverDraft(
@@ -158,18 +159,13 @@ export function deliverDraft(
   draftId: string,
   idempotencyKey: string,
   sentAt: string,
-): { store: NotesFile; noteId: string; duplicate: boolean } | { error: string } {
-  const replay = store.keys[draftId];
-  // Rejecting a replay would break a retry whose first receipt never arrived.
-  if (replay !== undefined) {
-    if (replay !== idempotencyKey) return { error: "The send key does not match the draft. Reload the revision." };
-    return { store, noteId: draftId, duplicate: true };
-  }
+): { store: NotesFile } | { error: string } {
   const draft = store.notes[draftId];
-  if (!draft || draft.state !== "draft") return { error: "The draft is gone. Save the note again." };
+  if (!draft) return { error: "The draft is gone. Save the note again." };
   if (draft.idempotencyKey !== idempotencyKey) {
     return { error: "The send key does not match the draft. Reload the revision." };
   }
+  if (draft.state === "sent") return { store };
   const sent: SentNote = {
     state: "sent",
     reportId: draft.reportId,
@@ -183,10 +179,7 @@ export function deliverDraft(
     idempotencyKey: draft.idempotencyKey,
     sentAt,
   };
-  const notes = { ...store.notes };
-  delete notes[draftId];
-  notes[sent.noteId] = sent;
-  return { store: { notes, keys: { ...store.keys, [sent.noteId]: sent.idempotencyKey } }, noteId: sent.noteId, duplicate: false };
+  return { store: { notes: { ...store.notes, [draftId]: sent } } };
 }
 
 export function discardDraft(store: NotesFile, draftId: string): { store: NotesFile } | { error: string } {
@@ -194,7 +187,7 @@ export function discardDraft(store: NotesFile, draftId: string): { store: NotesF
   if (!draft || draft.state !== "draft") return { error: "The draft is gone." };
   const notes = { ...store.notes };
   delete notes[draftId];
-  return { store: { notes, keys: store.keys } };
+  return { store: { notes } };
 }
 
 export type NoteAnswerInput = {
@@ -204,7 +197,7 @@ export type NoteAnswerInput = {
 };
 
 function withAnswer(store: NotesFile, noteId: string, found: SentNote, answer: NoteAnswer): NotesFile {
-  return { notes: { ...store.notes, [noteId]: { ...found, answer } }, keys: store.keys };
+  return { notes: { ...store.notes, [noteId]: { ...found, answer } } };
 }
 
 function checkDecisionAnswer(
@@ -252,7 +245,7 @@ export function postNoteAnswer(
   return { store: withAnswer(store, noteId, found, { text, answeredAt: incoming.answeredAt }) };
 }
 
-const decodeNotes = Schema.decodeUnknownEffect(NotesFile, { errors: "all", onExcessProperty: "error" });
+const decodeNotes = Schema.decodeUnknownEffect(NotesFile, { errors: "all", onExcessProperty: "ignore" });
 
 export const loadNotes = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -260,25 +253,50 @@ export const loadNotes = Effect.fnUntraced(function* (directory: string) {
   const file = path.join(directory, notesDirectoryName, notesFileName);
   if (!(yield* fs.exists(file))) return emptyNotes();
   const source = yield* fs.readFileString(file).pipe(
-    Effect.mapError((cause) => new NotesError({ message: "Cannot read the notes file: " + String(cause) })),
+    Effect.mapError((cause) => new NotesError({ status: 500, message: "Cannot read the notes file: " + String(cause) })),
   );
   const parsed: unknown = yield* Effect.try({
     try: () => JSON.parse(source),
-    catch: () => new NotesError({ message: "The notes file is not JSON. Fix or remove it and retry." }),
+    catch: () => new NotesError({ status: 500, message: "The notes file is not JSON. Fix or remove it and retry." }),
   });
   return yield* decodeNotes(parsed).pipe(
-    Effect.mapError((cause) => new NotesError({ message: "The notes file is not notes: " + cause.message })),
+    Effect.mapError((cause) => new NotesError({ status: 500, message: "The notes file is not notes: " + cause.message })),
   );
 });
 
-export const saveNotes = Effect.fnUntraced(function* (directory: string, store: NotesFile) {
+export const updateNotes = Effect.fnUntraced(function* (
+  directory: string,
+  update: (store: NotesFile) => { store: NotesFile } | { error: string },
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const folder = path.join(directory, notesDirectoryName);
+  const lock = path.join(folder, "write.lock");
   yield* fs.makeDirectory(folder, { recursive: true }).pipe(
-    Effect.mapError((cause) => new NotesError({ message: "Cannot write the notes file: " + String(cause) })),
+    Effect.mapError((cause) => new NotesError({ status: 500, message: "Cannot write the notes file: " + String(cause) })),
   );
-  yield* fs.writeFileString(path.join(folder, notesFileName), JSON.stringify(store)).pipe(
-    Effect.mapError((cause) => new NotesError({ message: "Cannot write the notes file: " + String(cause) })),
+  return yield* Effect.acquireUseRelease(
+    fs.makeDirectory(lock).pipe(
+      Effect.mapError((cause) => new NotesError({
+        status: 500,
+        message: "Cannot lock the notes. Retry after the other writer finishes. " + String(cause),
+      })),
+    ),
+    () => Effect.gen(function* () {
+      const current = yield* loadNotes(directory);
+      const updated = update(current);
+      if ("error" in updated) return yield* new NotesError({ status: 400, message: updated.error });
+      yield* Effect.scoped(Effect.gen(function* () {
+        const temporary = yield* fs.makeTempFileScoped({ directory: folder, prefix: "notes-" });
+        yield* fs.writeFileString(temporary, JSON.stringify(updated.store));
+        yield* fs.rename(temporary, path.join(folder, notesFileName));
+      })).pipe(
+        Effect.mapError((cause) => new NotesError({ status: 500, message: "Cannot write the notes file: " + String(cause) })),
+      );
+      return updated.store;
+    }),
+    () => fs.remove(lock).pipe(
+      Effect.mapError((cause) => new NotesError({ status: 500, message: "Cannot unlock the notes: " + String(cause) })),
+    ),
   );
 });

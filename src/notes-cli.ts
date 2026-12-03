@@ -1,6 +1,6 @@
 import { BunFileSystem, BunPath } from "@effect/platform-bun";
 import { Console, Effect } from "effect";
-import { loadNotes, pendingNotes, postNoteAnswer, saveNotes } from "./notes.ts";
+import { loadNotes, pendingNotes, postNoteAnswer, updateNotes } from "./notes.ts";
 import { loadBoard } from "./serve.ts";
 
 export const notesUsage = "Usage: manus notes pending [dir] | manus notes answer [dir] --note <id> --text <text> [--select <optionId>]";
@@ -60,26 +60,27 @@ export const runNotes = Effect.fnUntraced(function*(args: readonly string[]) {
       return 2;
     }
     const program = Effect.gen(function*() {
-      const store = yield* loadNotes(parsed.directory);
       const { board } = yield* loadBoard(parsed.directory);
-      const found = store.notes[parsed.note];
-      if (!found || found.state !== "sent") {
-        return yield* Effect.fail("No sent note " + JSON.stringify(parsed.note) + " in " + parsed.directory + ".");
-      }
-      const entry = board.get("/reports/" + found.reportId + "/" + found.version);
-      if (!entry) {
-        return yield* Effect.fail("Note " + found.noteId + " refers to missing report revision /reports/" +
-          found.reportId + "/" + found.version + ".");
-      }
       const answeredAt = new Date().toISOString();
-      const updated = postNoteAnswer(store, entry.report, parsed.note, {
-        text: parsed.text,
-        ...(parsed.selected === undefined ? {} : { selectedOptionId: parsed.selected }),
-        answeredAt,
+      const store = yield* updateNotes(parsed.directory, (current) => {
+        const found = current.notes[parsed.note];
+        if (!found || found.state !== "sent") {
+          return { error: "No sent note " + JSON.stringify(parsed.note) + " in " + parsed.directory + "." };
+        }
+        const entry = board.get("/reports/" + found.reportId + "/" + found.version);
+        if (!entry) {
+          return { error: "Note " + found.noteId + " refers to missing report revision /reports/" +
+            found.reportId + "/" + found.version + "." };
+        }
+        return postNoteAnswer(current, entry.report, parsed.note, {
+          text: parsed.text,
+          ...(parsed.selected === undefined ? {} : { selectedOptionId: parsed.selected }),
+          answeredAt,
+        });
       });
-      if ("error" in updated) return yield* Effect.fail(updated.error);
-      yield* saveNotes(parsed.directory, updated.store);
-      yield* Console.log(JSON.stringify({ noteId: parsed.note, acceptedAt: found.sentAt, answeredAt }));
+      const answered = store.notes[parsed.note];
+      if (!answered || answered.state !== "sent") return yield* Effect.fail("The answered note is missing.");
+      yield* Console.log(JSON.stringify({ noteId: parsed.note, acceptedAt: answered.sentAt, answeredAt }));
       return 0;
     });
     return yield* program.pipe(

@@ -85,8 +85,14 @@ function quoted(names: ReadonlyArray<string>): string {
   return names.map((name) => JSON.stringify(name)).join(", ");
 }
 
-function checkSectionTarget(report: Report, sectionId: string): string | undefined {
-  const sections = new Set(["conclusion", "context", "details"]);
+function checkSectionTarget(report: Report, sectionId: string, hasRecordedDecisions: boolean): string | undefined {
+  const sections = new Set(["conclusion", "context"]);
+  if (report.type === "brief") {
+    if (report.questions.length > 0) sections.add("questions");
+  } else {
+    sections.add("details");
+  }
+  if (hasRecordedDecisions) sections.add("decisions");
   if (report.evidence.length > 0) sections.add("evidence");
   if (report.claims.length > 0) sections.add("claims");
   if (reportDiagrams(report).length > 0) sections.add("diagrams");
@@ -147,9 +153,9 @@ function checkDecisionTarget(report: Report, questionId: string): string | undef
   return "The report asks no questions, so nothing here takes a decision note. Target a section, table row, or diagram instead.";
 }
 
-export function checkNoteTarget(report: Report, target: NoteTarget): string | undefined {
+export function checkNoteTarget(report: Report, target: NoteTarget, hasRecordedDecisions = false): string | undefined {
   switch (target.kind) {
-    case "section": return checkSectionTarget(report, target.sectionId);
+    case "section": return checkSectionTarget(report, target.sectionId, hasRecordedDecisions);
     case "table-row": return checkTableRowTarget(report, target.table, target.row);
     case "diagram": return checkDiagramTarget(report, target.diagramId);
     case "decision": return checkDecisionTarget(report, target.questionId);
