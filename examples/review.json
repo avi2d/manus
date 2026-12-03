@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "reportId": "empty-list-review",
   "version": 1,
+  "reportedAt": "2026-01-01T09:00:00Z",
   "type": "review",
   "subject": "Ревью пустого списка счетов",
   "author": {

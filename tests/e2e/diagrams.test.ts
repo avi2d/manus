@@ -150,7 +150,7 @@ test("exits nonzero and names the broken diagram instead of writing it", () => {
 
 function briefWithDiagram(): string {
   const records = {
-    schemaVersion: 1, type: "brief", reportId: "desk-brief", version: 1, subject: "Desk light", scope: "Window desk",
+    schemaVersion: 1, type: "brief", reportId: "desk-brief", version: 1, reportedAt: "2026-01-01T09:00:00Z", subject: "Desk light", scope: "Window desk",
     conclusion: "Keep the lamp.", author: { kind: "agent", name: "Desk agent" }, nextStep: null,
     limits: [], claims: [], evidence: [], questions: [],
   };

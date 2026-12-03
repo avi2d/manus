@@ -97,6 +97,7 @@ const commonReportFields = {
   schemaVersion: SchemaVersion,
   reportId: Id,
   version: PositiveInteger,
+  reportedAt: UtcTimestamp,
   subject: Markdown,
   author: Actor,
   scope: Markdown,

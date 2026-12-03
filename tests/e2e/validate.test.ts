@@ -101,6 +101,11 @@ test("reports every repeated ID instead of silently keeping the last claim and e
   refusal(document, `$.claims[${claimIndex}].claimId`, `$.evidence[${evidenceIndex}].evidenceId`);
 });
 
+test("refuses a report without its revision time instead of accepting a dateless revision", () => {
+  const { reportedAt: _reportedAt, ...document } = research;
+  expect(refusal(document, "$.reportedAt")).toBe("$.reportedAt: Missing key\n");
+});
+
 test.each([research, decision])("refuses unknown schema versions instead of reading them as v1", (document) => {
   refusal({ ...document, schemaVersion: 2 }, "$.schemaVersion");
 });
