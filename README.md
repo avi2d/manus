@@ -38,32 +38,7 @@ Errors in pilot report bodies name a line and a fix.
 
 ## Open the local board
 
-Start the board from the repository root:
-
-```sh
-bun src/cli.ts serve
-```
-
-Open the URL the command prints.
-The board lists reports under Active and Inactive.
-A report is inactive when it is superseded by a later revision or has no next step.
-A recorded decision also makes a revision inactive when the report is an option choice or names a person as its next owner.
-Other reports stay active while they have a next step or remaining work.
-Each report revision has its own URL.
-Recorded decisions appear on the revision they refer to and cannot be changed from the board.
-
-To read your own report and decision files, pass their directory:
-
-```sh
-bun src/cli.ts serve ./reports
-```
-
-The server reads the directory's `.json`, `.report.json`, and `.html` files at startup.
-If a file fails validation or a decision names a missing report revision, the server prints an error and stops.
-Restart the server after you change a file.
-The server listens only on IPv4 loopback.
-The default port is 3000.
-If it is in use, pass `--port 0` to choose a free port.
+To start the board and read your own reports, see [Open the local board](docs/open-the-local-board.md).
 
 ## Answer review notes
 
@@ -146,5 +121,6 @@ Remove its `.manus-notes/write.lock` directory, then restart the board and retry
 
 ## Related topics
 
+- [Open the local board](docs/open-the-local-board.md)
 - [Send a decision from a local report](docs/review-a-decision.md)
 - [Version 1 file format](docs/file-format.md)
