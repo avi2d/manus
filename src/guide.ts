@@ -21,7 +21,8 @@ Bad: “Desk is preselected. We counted your choice as sent.”`,
 Good: Title “What happens when the timer ends?” Source: flowchart LR; Timer -->|turns off| Lamp. Description: “The timer turns off the lamp.”
 Bad: “Room architecture.” Four unlabeled arrows and no text description.
 The manus render command draws the picture, and so does the board at startup. Restart the board to show a report saved while it runs.
-A source that does not parse shows the title, description, and a named error instead.`,
+A source that does not parse shows the title, description, and a named error instead.
+The manus export command carries the drawn picture into the offline copy.`,
   plan: `Name the starting state and the result you want. Give each step a check and name the owner of any next action. Label proposed screens and results as proposals.
 Good: “The timer loses its schedule on restart. Save the schedule in settings, then restart and check that the next switch-off time is unchanged. The maintainer owns the change.”
 Bad: “Improve timer reliability, then test.”`,

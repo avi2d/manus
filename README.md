@@ -81,6 +81,20 @@ Restart the board to show a report saved while it runs.
 A diagram whose source does not parse keeps its title, description, and source on the page with a named error.
 The command then names the file and diagram, and exits with code 1.
 
+## Keep an offline copy
+
+Write the current revision of a report into one self-contained HTML file:
+
+```sh
+bun src/cli.ts export csv-export ./reports --out ./copy.html
+```
+
+The file carries the board styles, each drawn picture, the recorded answers, and any report links as plain text.
+It opens from disk with no server and requests nothing from the network.
+The command draws missing pictures first, so drawing needs no separate step.
+Write the copy outside the reports directory.
+The command refuses an `.html` or `.json` output there, because the board would read it as a report.
+
 ## Run the tests
 
 ```sh
