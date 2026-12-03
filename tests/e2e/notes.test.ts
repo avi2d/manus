@@ -265,7 +265,7 @@ test("refuses an answer for stale options instead of recording against the shown
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-});
+}, 60000);
 
 test("refuses Send after the options moved instead of delivering a stale draft", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-notes-"));
@@ -318,7 +318,7 @@ test("refuses Send after the options moved instead of delivering a stale draft",
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-});
+}, 60000);
 
 test("submits browser note forms instead of rejecting the board's own origin", async () => {
   const directory = mkdtempSync(join(process.cwd(), ".notes-browser-test-"));

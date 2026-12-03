@@ -144,9 +144,8 @@ function VisualReview({ report }: { readonly report: OfType<"visual-review"> }) 
   </RecordCard>;
 }
 
-export function Diagrams({ report, assets }: { readonly report: Report; readonly assets?: DiagramAssets | undefined }): ReactElement | null {
-  const diagrams = report.diagrams ?? [];
-  if (!diagrams.length) return null;
+export function Diagrams({ report, assets }: { readonly report: Report; readonly assets?: DiagramAssets | undefined }): ReactElement {
+  const { diagrams } = report;
   return <Section id="diagrams" title={diagrams.length === 1 ? "Diagram" : "Diagrams"}>
     {diagrams.map((diagram) => <div key={diagram.diagramId}>
       <DiagramFigure id={`diagram-${diagram.diagramId}`} name={diagram.diagramId}

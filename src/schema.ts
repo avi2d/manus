@@ -109,8 +109,8 @@ const commonReportFields = {
 
 const reportFields = {
   ...commonReportFields,
+  diagrams: Schema.NonEmptyArray(Diagram),
   nextStepOwner: Schema.NullOr(Actor),
-  diagrams: Schema.optionalKey(Schema.Array(Diagram)),
 };
 
 const Brief = Schema.Struct({
@@ -284,7 +284,7 @@ const ReportShape = Schema.Union([Research, Choice, Review, Status, VisualReview
 const ReportSchema = ReportShape.check(Schema.makeFilter((report) => {
   const issues: Issue[] = [];
   const { claimIds, evidenceIds } = checkReportLinks(issues, report);
-  checkDiagrams(issues, report.diagrams ?? [], evidenceIds);
+  checkDiagrams(issues, report.diagrams, evidenceIds);
 
   switch (report.type) {
     case "research": {

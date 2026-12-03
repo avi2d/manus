@@ -18,7 +18,8 @@ bun install --frozen-lockfile
 
 ## Write a report
 
-Run `bun src/cli.ts guide` for the authoring guide.
+Read [Write a decision brief](docs/write-a-brief.md) before writing an HTML or rich JSON brief.
+Run `bun src/cli.ts guide` for the authoring guide and playbooks.
 Pass a topic such as `bun src/cli.ts guide comparison` to read one playbook.
 The [pilot report body format](docs/report-body.md) describes the experimental HTML and JSON parts.
 
@@ -106,7 +107,7 @@ bun run test
 | [`src/note-targets.ts`](src/note-targets.ts) | Note targets and their checks against a revision. |
 | [`src/notes-view.tsx`](src/notes-view.tsx) | Review notes section of a report page. |
 | [`src/notes-cli.ts`](src/notes-cli.ts) | Agent fetch and answer commands for sent notes. |
-| [`examples/`](examples/) | Russian examples of all five report types, a second option-choice report, and a decision record, all with invented data. |
+| [`examples/`](examples/) | Examples of all five version 1 report types, a second option-choice report, a decision record, and a [brief](examples/briefs/export-retry.html). |
 | [`tests/`](tests/) | Tests. |
 
 ## Troubleshooting

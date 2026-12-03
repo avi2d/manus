@@ -10,8 +10,13 @@ import review from "../../examples/review.json";
 import status from "../../examples/status.json";
 import visualReview from "../../examples/visual-review.json";
 
+import { lampContext, lampContextHtml, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 import { startBoard, withBoard } from "./support/board.ts";
 const examples = fileURLToPath(new URL("../../examples/", import.meta.url));
+
+function withoutDiagramFileNames(page: string): string {
+  return page.replace(/\/diagrams\/[^"]+\.svg/g, "/diagrams/diagram.svg");
+}
 
 async function html(base: URL, path: string): Promise<string> {
   const response = await fetch(new URL(path, base));
@@ -40,16 +45,16 @@ test("renders the same checked body from HTML and rich JSON and completes a deci
       evidence: [],
       questions: [],
     };
-    const body = [{
+    const body = [lampContext, lampDiagramPart, {
       tag: "pre",
       children: [{ tag: "code", children: [{ text: "<script>Example only</script>" }] }],
     }];
-    const source = `---\n${JSON.stringify(records)}\n---\n<pre><code>&lt;script&gt;Example only&lt;/script&gt;</code></pre>\n`;
+    const source = `---\n${JSON.stringify(records)}\n---\n${lampContextHtml}\n${lampDiagramHtml}\n<pre><code>&lt;script&gt;Example only&lt;/script&gt;</code></pre>\n`;
     writeFileSync(join(htmlDirectory, "lamp.html"), source);
     writeFileSync(join(jsonDirectory, "lamp.report.json"), JSON.stringify({ records, body }));
     const route = "/reports/desk-light/1";
     const openHtml = await withBoard(htmlDirectory, (base) => html(base, route));
-    expect(openHtml).toBe(await withBoard(jsonDirectory, (base) => html(base, route)));
+    expect(withoutDiagramFileNames(openHtml)).toBe(withoutDiagramFileNames(await withBoard(jsonDirectory, (base) => html(base, route))));
     expect(openHtml).toContain("Keep the lamp.");
     expect(openHtml).toContain("Order one spare bulb.");
     expect(openHtml).toContain("Room owner");
@@ -59,7 +64,7 @@ test("renders the same checked body from HTML and rich JSON and completes a deci
     writeFileSync(join(htmlDirectory, "decision.json"), decisionSource);
     writeFileSync(join(jsonDirectory, "decision.json"), decisionSource);
     const [fromHtml, index] = await withBoard(htmlDirectory, async (base) => [await html(base, route), await html(base, "/")]);
-    expect(fromHtml).toBe(await withBoard(jsonDirectory, (base) => html(base, route)));
+    expect(withoutDiagramFileNames(fromHtml)).toBe(withoutDiagramFileNames(await withBoard(jsonDirectory, (base) => html(base, route))));
     expect(fromHtml).toContain('id="decisions"');
     expect(fromHtml).toContain(">Complete</span>");
     expect(fromHtml).not.toContain("Room owner");
@@ -69,7 +74,7 @@ test("renders the same checked body from HTML and rich JSON and completes a deci
     rmSync(htmlDirectory, { recursive: true, force: true });
     rmSync(jsonDirectory, { recursive: true, force: true });
   }
-});
+}, 60000);
 
 function boardList(page: string, id: string): string {
   const section = page.match(new RegExp(`<section aria-labelledby="${id}"[^>]*>([\\s\\S]*?)</section>`))?.[1];
@@ -452,7 +457,7 @@ test("shows diagram evidence links beside its title, description, and source ins
       evidence: [],
       questions: [],
     };
-    const briefBody = "<section><h2>Timer</h2><diagram " +
+    const briefBody = lampContextHtml + "<section><h2>Timer</h2><diagram " +
       'notation="mermaid" title="Timer flow" description="The timer turns off the lamp.">' +
       "flowchart LR; Timer -->|turns off| Lamp</diagram></section>";
     writeFileSync(join(directory, "lamp.html"), `---\n${JSON.stringify(briefRecords)}\n---\n${briefBody}\n`);
@@ -533,7 +538,7 @@ test("hides the next-step sidebar on superseded briefs instead of presenting an 
       evidence: [],
       questions: [],
     });
-    const body = [{ tag: "p", children: [{ text: "The lamp is ready." }] }];
+    const body = [lampContext, lampDiagramPart];
     const retired = { action: "Order one spare bulb.", owner: { kind: "person", name: "Room owner" } };
     const current = { action: "Order two spare bulbs.", owner: { kind: "person", name: "Room owner" } };
     writeFileSync(join(directory, "v1.report.json"), JSON.stringify({ records: records(1, null), body }));

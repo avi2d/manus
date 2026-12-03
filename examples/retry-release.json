@@ -41,6 +41,15 @@
     "optionId": "enable",
     "basis": "После восстановления связи повторная загрузка завершилась."
   },
+  "diagrams": [
+    {
+      "diagramId": "release-options",
+      "notation": "mermaid",
+      "source": "flowchart TD; Release[CSV export release] --> Enable[Enable Retry behind a setting]; Release --> Defer[Leave downloads without Retry]; Enable --> Disable[Setting can disable Retry]; Defer --> Check[Check slow connections first]",
+      "title": "Release options",
+      "description": "The release can offer Retry behind a setting or defer it while slow connections are checked."
+    }
+  ],
   "claims": [{
     "claimId": "recovery",
     "kind": "observation",

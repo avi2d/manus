@@ -176,7 +176,6 @@ function partIssue(node: BodyNode, location: Location, records: RecordLinks): st
 }
 
 export function checkBody(body: readonly BodyNode[], records: RecordLinks): readonly BodyIssue[] {
-  if (!body.length) return [{ path: [], fix: "Add a report part, such as <p>." }];
   const issues: BodyIssue[] = [];
   function checkPart(node: BodyNode, path: readonly number[], location: Location): void {
     const fix = partIssue(node, { ...location, path }, records);

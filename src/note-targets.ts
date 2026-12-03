@@ -75,9 +75,7 @@ function briefTables(body: readonly BodyNode[]): BriefTable[] {
 }
 
 function reportDiagrams(report: Report): ReadonlyArray<string> {
-  // A brief body diagram carries no ID, so a diagram note cannot anchor on a brief.
-  if (report.type === "brief") return [];
-  return (report.diagrams ?? []).map((diagram) => diagram.diagramId);
+  return report.type === "brief" ? [] : report.diagrams.map((diagram) => diagram.diagramId);
 }
 
 function quoted(names: ReadonlyArray<string>): string {
@@ -87,6 +85,7 @@ function quoted(names: ReadonlyArray<string>): string {
 function checkSectionTarget(report: Report, sectionId: string, hasRecordedDecisions: boolean): string | undefined {
   const sections = new Set(["conclusion", "context"]);
   if (report.type === "brief") {
+    sections.add("decision-context");
     if (report.questions.length > 0) sections.add("questions");
   } else {
     sections.add("details");

@@ -17,6 +17,12 @@ Run the commands from the repository root.
    bun src/cli.ts serve ./reports
    ```
 
+   To see a brief with decision theses and a diagram, run:
+
+   ```sh
+   bun src/cli.ts serve ./examples/briefs
+   ```
+
 2. Open the URL the command prints.
    The board lists reports under Active and Inactive.
    Each report revision has its own URL.

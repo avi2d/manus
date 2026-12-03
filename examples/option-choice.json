@@ -67,6 +67,15 @@
     "optionId": "retry",
     "basis": "Повтор в том же окне сохраняет выбранный фильтр."
   },
+  "diagrams": [
+    {
+      "diagramId": "retry-options",
+      "notation": "mermaid",
+      "source": "flowchart TD; Failure[Download interrupted] --> Manual[Reopen export]; Manual --> Select[Select filters again]; Failure --> Retry[Press Retry]; Retry --> Keep[Keep selected filters]",
+      "title": "Retry options",
+      "description": "Reopening the export requires selecting filters again; the proposed Retry button keeps them."
+    }
+  ],
   "claims": [
     {
       "claimId": "retry-preserves-filter",

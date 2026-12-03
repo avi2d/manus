@@ -32,6 +32,15 @@
   "notChecked": [
     "Повторное скачивание после обрыва сети."
   ],
+  "diagrams": [
+    {
+      "diagramId": "export-count",
+      "notation": "mermaid",
+      "source": "flowchart TD; Orders[18 selected orders] --> Export[CSV export]; Export --> Rows[18 data rows]; Rows --> Count[Count matches selection]",
+      "title": "CSV row count",
+      "description": "The CSV has 18 data rows for 18 selected orders; this count alone does not prove each order appears once."
+    }
+  ],
   "claims": [
     {
       "claimId": "row-count",

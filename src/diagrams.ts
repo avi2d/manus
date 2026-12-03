@@ -116,7 +116,7 @@ const diagramFilePattern = /\.diagram\..+\.[0-9a-f]{16}\.svg$/;
 
 function reportDiagrams(report: Report): ReadonlyArray<{ readonly key: string; readonly source: string }> {
   if (report.type === "brief") return bodyDiagrams(report.body).map(({ key, node }) => ({ key, source: node.source }));
-  return (report.diagrams ?? []).map((diagram) => ({ key: diagram.diagramId, source: diagram.source }));
+  return report.diagrams.map(({ diagramId, source }) => ({ key: diagramId, source }));
 }
 
 export type DiagramFile = { readonly file: string; readonly report: Report };

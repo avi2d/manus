@@ -6,6 +6,7 @@ kind: reference
 manus accepts `.html` and `.report.json` briefs for the format pilot.
 Both extensions place the same parts on the same report page.
 Plain `.json` files still use the [version 1 format](file-format.md).
+For authoring steps, see [Write a decision brief](write-a-brief.md).
 
 ## Records
 
@@ -39,8 +40,14 @@ A recorded choice uses a [separate decision file](file-format.md#decisions) tied
 
 ## Body parts
 
-The board displays the records for the conclusion and the next step above the body.
-A body contains one or more block parts in reading order.
+The body opens with a nonempty `ul` or `ol` of decision theses, one sentence per item, with no paragraphs or sublists inside the items.
+Each thesis has a key word or phrase in a nonempty `strong` part.
+The validator names a breach of this rule **Context first**.
+Every brief needs at least one Mermaid diagram in the body.
+The validator names a missing diagram **Visualization over text**.
+On the board, the decision theses come first, followed by the first diagram in the body.
+Moving that diagram leaves no heading-only section or caption-only figure behind.
+Other body parts appear in source order after the conclusion.
 
 | Part | Allowed content |
 | --- | --- |
@@ -76,6 +83,8 @@ Write the body below that line.
 ---
 {"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]}
 ---
+<ul><li>The <strong>timer</strong> switches the lamp off.</li></ul>
+<diagram notation="mermaid" title="Lamp timer" description="The timer switches the lamp off.">flowchart LR; Timer -->|switches off| Lamp</diagram>
 <section>
   <h2>What we checked</h2>
   <p>The switch works after restart.</p>
@@ -100,6 +109,8 @@ A link adds `"href"` and a `br` has an empty `children` array.
 {
   "records": {"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"reportedAt":"2026-01-01T09:00:00Z","subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]},
   "body": [
+    {"tag":"ul","children":[{"tag":"li","children":[{"text":"The "},{"tag":"strong","children":[{"text":"timer"}]},{"text":" switches the lamp off."}]}]},
+    {"tag":"diagram","notation":"mermaid","title":"Lamp timer","description":"The timer switches the lamp off.","source":"flowchart LR; Timer -->|switches off| Lamp"},
     {"tag":"section","children":[
       {"tag":"h2","children":[{"text":"What we checked"}]},
       {"tag":"p","children":[{"text":"The switch works after restart."}]}

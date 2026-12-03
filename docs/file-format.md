@@ -75,7 +75,8 @@ Use code spans or blocks to quote markup as literal text.
 
 ## Diagrams
 
-Each report type accepts an optional `diagrams` array beside its claims and evidence.
+Each version 1 report requires a nonempty `diagrams` array beside its claims and evidence.
+[Briefs](report-body.md#body-parts) require a diagram in the body and do not accept a records-level `diagrams` array.
 Diagram records version with the report format, so they carry no separate version.
 Each diagram names its ID, notation, source text, title, text description, and optional evidence links.
 The notation is `mermaid` and the source holds the diagram text under 4000 characters.
@@ -83,13 +84,14 @@ The title names the diagram and the description carries the same point as the pi
 Both hold [text](#text), so a heading or image in either is refused.
 Each evidence link names an evidence record in the same report.
 Inline text fields such as subjects, option labels, and criteria hold only text and never diagrams.
-The board shows each report-level diagram as a titled figure with its description, its source as code, and links to its evidence.
+The board shows report-level diagrams after the conclusion and before detailed records.
+Each diagram is a titled figure with its description, its source as code, and links to its evidence.
 A diagram inside a report body shows the figure without evidence links.
 Each diagram, at report level or inside a brief body, is drawn to a sanitized SVG file beside the report.
 Drawing happens when `manus render [dir]` runs and when `manus serve` starts.
 The board reads report files and pictures at startup, so a report saved while it runs appears, with its pictures, after a restart.
 The file name carries the report file stem, the diagram ID, and a hash of the diagram source and the converter version.
-A brief body diagram takes its ID from its position in the body, such as `body-0.1` for the second part of the first section.
+A diagram in the body uses its zero-based position, such as `body-1.0` for the first part of the second block.
 A new converter version gives each picture a new name, so the next drawing step redraws it.
 Each drawing step removes pictures that the report no longer names and pictures whose report file is gone.
 A picture that cannot be removed is named in an error, and the drawn pictures stay.
