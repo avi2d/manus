@@ -78,6 +78,17 @@
   ]
 }
 ---
+<ul>
+  <li>Provider readers disagree on whether to keep <strong>quota headroom</strong> when a reset is malformed.</li>
+  <li>An <strong>unknown reset</strong> still lets Firstmate rank headroom, but cannot set a wake time.</li>
+</ul>
+<diagram notation="mermaid" title="Proposed reset fallback" description="Keep the measured percentage and use the first valid reset, or leave it unknown.">
+flowchart TD
+  A["Valid absolute reset?"] -->|Yes| B["Use absolute reset"]
+  A -->|No| C["Valid relative delay?"]
+  C -->|Yes| D["Use relative delay"]
+  C -->|No| E["Keep the window with an unknown reset"]
+</diagram>
 <section>
   <h2>What collectors do today</h2>
   <table>

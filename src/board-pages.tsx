@@ -1,5 +1,5 @@
 import { reportType, reportUrl, type BoardEntry, type Decision, type Report } from "./board.ts";
-import { BriefBody, BriefQuestions } from "./brief-view.tsx";
+import { BriefBody, BriefOpening, BriefQuestions, openingBodyDiagram } from "./brief-view.tsx";
 import type { DiagramAssets } from "./diagram-view.tsx";
 import { Markdown, markdownTitle } from "./markdown-view.tsx";
 import { Actor, Disclosure, Empty, Field, Link, RecordCard, TextField, page } from "./page-ui.tsx";
@@ -179,13 +179,13 @@ function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   </aside>;
 }
 
-function ReportSections({ entry, showChoiceQuestion, assets, view }: {
+function ReportSections({ entry, showChoiceQuestion, assets, view, openingDiagram }: {
   readonly entry: BoardEntry; readonly showChoiceQuestion: boolean; readonly assets?: DiagramAssets | undefined;
-  readonly view?: ReportView | undefined;
+  readonly view?: ReportView | undefined; readonly openingDiagram: ReturnType<typeof openingBodyDiagram>;
 }) {
   const { report, decisions, state } = entry;
   if (report.type === "brief") return <>
-    <BriefBody body={report.body} assets={assets} />
+    <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} />
     <BriefQuestions questions={report.questions} revision={view?.controls && state.kind === "active" ? report : undefined}
       sent={view?.notes?.sent}
       failure={view?.draftForm?.fromQuestion ? { values: view.draftForm, message: view.message } : undefined} />
@@ -233,6 +233,7 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
   const owner = stepOwner(entry);
   const showSidebar = hasSidebar(entry);
   const sameAuthor = showSidebar && report.author.name === owner?.name && report.author.kind === owner.kind;
+  const openingDiagram = report.type === "brief" ? openingBodyDiagram(report) : undefined;
   return page(markdownTitle(report.subject), <article className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
     <header className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -249,10 +250,13 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
     <div className={showSidebar
       ? "grid grid-cols-1 items-start gap-x-4 gap-y-4 sm:gap-y-6 lg:grid-cols-[minmax(0,1fr)_16rem]"
       : "w-full max-w-3xl space-y-6"}>
-      <Summary entry={entry} />
+      {report.type === "brief" ? <div className="min-w-0 space-y-4">
+        <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} />
+        <Summary entry={entry} />
+      </div> : <Summary entry={entry} />}
       {showSidebar ? <ReportSidebar entry={entry} /> : null}
       <div className="min-w-0 space-y-6 lg:col-start-1">
-        <ReportSections entry={entry} showChoiceQuestion={!showSidebar} assets={assets} view={view} />
+        <ReportSections entry={entry} showChoiceQuestion={!showSidebar} assets={assets} view={view} openingDiagram={openingDiagram} />
         <RevisionNotes report={report} view={view} />
         <Disclosure label="Report details" id="context">
           <dl className="space-y-3">

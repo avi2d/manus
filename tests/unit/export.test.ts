@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Effect } from "effect";
 import { makeBoard, type BoardEntry } from "../../src/board.ts";
+import { lampContextHtml, lampDiagram } from "../fixtures/lamp-brief.ts";
 import { decodeBrief } from "../../src/brief.ts";
 import { checkExportHtml, renderExportHtml, svgDataUrl } from "../../src/export-page.tsx";
 import { decodeDocumentJson } from "../../src/schema.ts";
@@ -114,6 +115,7 @@ test("renders a brief body table and question instead of only the summary", asyn
     limits: [],
     claims: [],
     evidence: [],
+    diagrams: [lampDiagram],
     questions: [{
       questionId: "bulb",
       question: "Which bulb stays?",
@@ -126,7 +128,7 @@ test("renders a brief body table and question instead of only the summary", asyn
   };
   const table = "<table><caption>Desk</caption><thead><tr><th>Light</th><th>Result</th></tr></thead>" +
     "<tbody><tr><td>Warm</td><td>Soft</td></tr></tbody></table>";
-  const source = "---\n" + JSON.stringify(records) + "\n---\n<section><h2>Lamp</h2>" + table + "</section>\n";
+  const source = "---\n" + JSON.stringify(records) + "\n---\n" + lampContextHtml + "<section><h2>Lamp</h2>" + table + "</section>\n";
   const brief = await Effect.runPromise(decodeBrief(source, "html"));
   const board = await Effect.runPromise(makeBoard([brief]));
   const entry = board.get("/reports/desk-light/1");

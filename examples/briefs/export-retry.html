@@ -1,0 +1,40 @@
+---
+{
+  "schemaVersion": 1,
+  "type": "brief",
+  "reportId": "export-retry",
+  "version": 1,
+  "subject": "Retry an interrupted CSV export",
+  "scope": "CSV downloads interrupted by a network drop.",
+  "conclusion": "Offer a retry that keeps the selected filters.",
+  "author": {"kind": "agent", "name": "Export reviewer"},
+  "nextStep": {"action": "Decide whether a retry should keep the selected filters.", "owner": {"kind": "person", "name": "Product owner"}},
+  "limits": ["This example does not cover changed data between attempts."],
+  "claims": [],
+  "evidence": [],
+  "questions": [
+    {
+      "questionId": "keep-filters",
+      "question": "Should Retry keep the selected filters after a download fails?",
+      "options": [
+        {"optionId": "retain", "label": "Keep filters", "result": "The next attempt exports the same selection."},
+        {"optionId": "reset", "label": "Reset filters", "result": "The reader must select the same filters again before retrying."}
+      ],
+      "recommendation": {"optionId": "retain", "basis": "A network drop should not discard the reader's selection."}
+    }
+  ]
+}
+---
+<ul>
+  <li><strong>Network drops</strong> can interrupt a CSV download.</li>
+  <li><strong>Keeping filters</strong> lets readers retry the same export.</li>
+</ul>
+<diagram notation="mermaid" title="A failed download keeps its filters" description="When a download fails, Retry sends the same filters again.">
+flowchart TD
+  Failed["Download fails"] --> Retry["Reader presses Retry"]
+  Retry --> Export["Same filters sent"]
+</diagram>
+<section>
+  <h2>What to check</h2>
+  <p>Select a date range, interrupt the download, and confirm the retry sends the same range.</p>
+</section>

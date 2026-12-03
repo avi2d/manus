@@ -1,23 +1,40 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
-import { bodyDiagramKey, bodyText, type BodyNode } from "./body-parts.ts";
+import { bodyDiagramKey, bodyDiagrams, bodyText, type BodyNode } from "./body-parts.ts";
 import type { Brief } from "./brief.ts";
 import type { DraftFormValues } from "./notes-view.tsx";
 import { pendingDecisionChoice, type SentNote } from "./notes.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
+import { Diagrams } from "./report-details.tsx";
 import { RecordCard, Section } from "./page-ui.tsx";
 import { Badge } from "./ui.tsx";
 
-function part(node: BodyNode, path: readonly number[], assets: DiagramAssets | undefined): ReactNode {
+type BodyDiagram = ReturnType<typeof bodyDiagrams>[number];
+
+export function openingBodyDiagram(report: Brief): BodyDiagram | undefined {
+  if (!report.diagrams?.length) return bodyDiagrams(report.body)[0];
+}
+
+function BodyDiagramFigure({ diagram, assets }: {
+  readonly diagram: BodyDiagram; readonly assets: DiagramAssets | undefined;
+}): ReactElement {
+  const { key, node } = diagram;
+  return <DiagramFigure name={key} title={node.title} source={node.source} description={node.description}
+    image={assets?.images.get(key)} error={assets?.errors.get(key)} />;
+}
+
+function part(
+  node: BodyNode, path: readonly number[], assets: DiagramAssets | undefined, openingDiagram?: BodyDiagram,
+): ReactNode {
   const key = path.at(-1);
   if ("text" in node) return node.text;
   if (node.tag === "br") return <br key={key} />;
   if (node.tag === "diagram") {
     const name = bodyDiagramKey(path);
-    return <DiagramFigure key={key} name={name} title={node.title} source={node.source} description={node.description}
-      image={assets?.images.get(name)} error={assets?.errors.get(name)} />;
+    return name === openingDiagram?.key ? null : <BodyDiagramFigure key={key} diagram={{ key: name, node }} assets={assets} />;
   }
-  const children = node.children.map((child, index) => part(child, [...path, index], assets));
+  const children = node.children.map((child, index) => part(child, [...path, index], assets, openingDiagram));
+  if ((node.tag === "section" || node.tag === "figure") && children.every((child) => child === null)) return null;
   if (node.tag === "a") return <a key={key} href={node.href} className="text-link">{children}</a>;
   if (node.tag === "table") {
     const [caption] = node.children;
@@ -29,10 +46,26 @@ function part(node: BodyNode, path: readonly number[], assets: DiagramAssets | u
   return createElement(node.tag, { key }, children);
 }
 
-export function BriefBody({ body, assets }: {
-  readonly body: Brief["body"]; readonly assets?: DiagramAssets | undefined;
-}): ReactElement {
-  return <div className="report-body markdown">{body.map((node, index) => part(node, [index], assets))}</div>;
+type BriefParts = {
+  readonly report: Brief;
+  readonly assets: DiagramAssets | undefined;
+  readonly openingDiagram: BodyDiagram | undefined;
+};
+
+export function BriefOpening({ report, assets, openingDiagram }: BriefParts): ReactElement {
+  const [context] = report.body;
+  return <div className="space-y-4">
+    <Section id="decision-context" title="Decision context">
+      <div className="brief-theses markdown">{context ? part(context, [0], assets) : null}</div>
+    </Section>
+    {openingDiagram ? <BodyDiagramFigure diagram={openingDiagram} assets={assets} />
+      : <Diagrams report={report} assets={assets} />}
+  </div>;
+}
+
+export function BriefBody({ report, assets, openingDiagram }: BriefParts): ReactElement | null {
+  const details = report.body.slice(1).map((node, index) => part(node, [index + 1], assets, openingDiagram));
+  return details.some((detail) => detail !== null) ? <div className="report-body markdown">{details}</div> : null;
 }
 
 type Question = Brief["questions"][number];

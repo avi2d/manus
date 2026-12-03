@@ -6,6 +6,7 @@ kind: reference
 manus accepts `.html` and `.report.json` briefs for the format pilot.
 Both extensions place the same parts on the same report page.
 Plain `.json` files still use the [version 1 format](file-format.md).
+For authoring steps, see [Write a decision brief](write-a-brief.md).
 
 ## Records
 
@@ -20,6 +21,7 @@ Both formats use these JSON records:
 | `nextStep` | `null` if no step remains, or an object with `action` and an actor as `owner`. |
 | `limits` | Array of limits on the conclusion. |
 | `claims`, `evidence` | Arrays of the [version 1 records](file-format.md#claims-and-evidence). |
+| `diagrams` | Optional array of [diagram records](file-format.md#diagrams). |
 | `questions` | Array of records with `questionId`, `question`, at least two `options`, and `recommendation`. |
 
 A claim has `claimId`, `kind`, `text`, `checkStatus`, and an array of `evidenceIds`.
@@ -38,8 +40,12 @@ A recorded choice uses a [separate decision file](file-format.md#decisions) tied
 
 ## Body parts
 
-The board displays the records for the conclusion and the next step above the body.
-A body contains one or more block parts in reading order.
+The body opens with a nonempty `ul` or `ol` of decision theses, one sentence per item, with no paragraphs or sublists inside the items.
+The validator names a breach of this rule **Context first**.
+Every brief needs at least one Mermaid diagram in `records.diagrams` or the body.
+The validator names a missing diagram **Visualization over text**.
+On the board, the decision theses come first, followed by the record diagrams or the first diagram in the body.
+Other body parts appear in source order after the conclusion.
 
 | Part | Allowed content |
 | --- | --- |
@@ -75,6 +81,8 @@ Write the body below that line.
 ---
 {"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]}
 ---
+<ul><li>The <strong>timer</strong> switches the lamp off.</li></ul>
+<diagram notation="mermaid" title="Lamp timer" description="The timer switches the lamp off.">flowchart LR; Timer -->|switches off| Lamp</diagram>
 <section>
   <h2>What we checked</h2>
   <p>The switch works after restart.</p>
@@ -99,6 +107,8 @@ A link adds `"href"` and a `br` has an empty `children` array.
 {
   "records": {"schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]},
   "body": [
+    {"tag":"ul","children":[{"tag":"li","children":[{"text":"The "},{"tag":"strong","children":[{"text":"timer"}]},{"text":" switches the lamp off."}]}]},
+    {"tag":"diagram","notation":"mermaid","title":"Lamp timer","description":"The timer switches the lamp off.","source":"flowchart LR; Timer -->|switches off| Lamp"},
     {"tag":"section","children":[
       {"tag":"h2","children":[{"text":"What we checked"}]},
       {"tag":"p","children":[{"text":"The switch works after restart."}]}

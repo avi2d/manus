@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import status from "../../examples/status.json";
+import { lampContextHtml } from "../fixtures/lamp-brief.ts";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const newline = String.fromCharCode(10);
@@ -154,11 +155,11 @@ function briefWithDiagram(): string {
     conclusion: "Keep the lamp.", author: { kind: "agent", name: "Desk agent" }, nextStep: null,
     limits: [], claims: [], evidence: [], questions: [],
   };
-  const body = `<section><h2>Timer</h2><diagram notation="mermaid" title="Timer circuit" description="The timer switches the lamp.">${flow}</diagram></section>`;
+  const body = `${lampContextHtml}<section><h2>Timer</h2><diagram notation="mermaid" title="Timer circuit" description="The timer switches the lamp.">${flow}</diagram></section>`;
   return `---\n${JSON.stringify(records)}\n---\n${body}\n`;
 }
 
-test("draws a diagram inside a brief body instead of showing only its source", async () => {
+test("draws the first body diagram after the theses instead of burying it in a later section", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
   try {
     writeFileSync(join(directory, "desk.html"), briefWithDiagram());
@@ -166,13 +167,17 @@ test("draws a diagram inside a brief body instead of showing only its source", a
       const page = await html(base, "/reports/desk-brief/1");
       const image = page.match(/\/diagrams\/[^"]+/)?.[0];
       expect(image?.endsWith(".svg")).toBe(true);
-      expect(page).toContain(`alt="Timer circuit"`);
+      const picture = page.indexOf(`alt="Timer circuit"`);
+      expect(page.indexOf(lampContextHtml)).toBeGreaterThan(-1);
+      expect(picture).toBeGreaterThan(page.indexOf(lampContextHtml));
+      expect(picture).toBeLessThan(page.indexOf("<h2>Timer</h2>"));
+      expect(page.match(/alt="Timer circuit"/g)).toHaveLength(1);
       const drawing = await fetch(new URL(image ?? "", base));
       expect(drawing.status).toBe(200);
       const svg = await drawing.text();
       expect(svg).toContain(">Timer</");
       expect(svg).not.toContain("<script");
-      expect(diagramFiles(directory)).toEqual([expect.stringMatching(/^desk\.diagram\.body-0\.1\.[0-9a-f]{16}\.svg$/)]);
+      expect(diagramFiles(directory)).toEqual([expect.stringMatching(/^desk\.diagram\.body-1\.1\.[0-9a-f]{16}\.svg$/)]);
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });

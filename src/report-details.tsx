@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
-import type { LegacyReport as Report } from "./board.ts";
+import type { LegacyReport as Report, Report as AnyReport } from "./board.ts";
+import { recordDiagramKey } from "./diagrams.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
 import { Actor, Disclosure, Field, Link, RecordCard, Section, Subsection, TextField } from "./page-ui.tsx";
@@ -144,18 +145,21 @@ function VisualReview({ report }: { readonly report: OfType<"visual-review"> }) 
   </RecordCard>;
 }
 
-export function Diagrams({ report, assets }: { readonly report: Report; readonly assets?: DiagramAssets | undefined }): ReactElement | null {
+export function Diagrams({ report, assets }: { readonly report: AnyReport; readonly assets?: DiagramAssets | undefined }): ReactElement | null {
   const diagrams = report.diagrams ?? [];
   if (!diagrams.length) return null;
   return <Section id="diagrams" title={diagrams.length === 1 ? "Diagram" : "Diagrams"}>
-    {diagrams.map((diagram) => <div key={diagram.diagramId}>
-      <DiagramFigure id={`diagram-${diagram.diagramId}`} name={diagram.diagramId}
-        title={diagram.title} source={diagram.source} description={diagram.description}
-        image={assets?.images.get(diagram.diagramId)} error={assets?.errors.get(diagram.diagramId)} />
-      {diagram.evidenceIds?.length ? <ul role="list" className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-        {diagram.evidenceIds.map((id) => <li key={id}><EvidenceLink report={report} id={id} /></li>)}
-      </ul> : null}
-    </div>)}
+    {diagrams.map((diagram) => {
+      const key = recordDiagramKey(report.type, diagram.diagramId);
+      return <div key={key}>
+        <DiagramFigure id={`diagram-${diagram.diagramId}`} name={diagram.diagramId}
+          title={diagram.title} source={diagram.source} description={diagram.description}
+          image={assets?.images.get(key)} error={assets?.errors.get(key)} />
+        {diagram.evidenceIds?.length ? <ul role="list" className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          {diagram.evidenceIds.map((id) => <li key={id}><EvidenceLink report={report} id={id} /></li>)}
+        </ul> : null}
+      </div>;
+    })}
   </Section>;
 }
 

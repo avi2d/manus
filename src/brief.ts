@@ -1,6 +1,6 @@
 import { Effect, Result, Schema, SchemaIssue } from "effect";
 import { createScanner, findNodeAtLocation, parseTree, type Node, type ParseError } from "jsonc-parser";
-import { Body, checkBody, maxBodyDepth, type BodyNode } from "./body-parts.ts";
+import { Body, bodyDiagrams, bodyText, checkBody, maxBodyDepth, type BodyNode } from "./body-parts.ts";
 import { parseHtmlBody } from "./html-body.ts";
 import { BriefRecords, parseOptions } from "./schema.ts";
 
@@ -89,6 +89,25 @@ function decodeJson<A>(
   return decode(source).pipe(Effect.mapError((error) => fieldProblems(source, startLine, error)));
 }
 
+const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
+
+function contextIssues([context]: typeof Body.Type): ReturnType<typeof checkBody> {
+  if (!context || !("tag" in context) || (context.tag !== "ul" && context.tag !== "ol") ||
+    !context.children.length) {
+    return [{
+      path: [0], fix: "Context first: Open the brief with a nonempty list (<ul> or <ol>) of decision theses.",
+    }];
+  }
+  return context.children.flatMap((item, index) => {
+    if (!("tag" in item) || item.tag !== "li") return [];
+    const text = bodyText(item).trim();
+    const hasBlock = item.children.some((child) =>
+      "tag" in child && (child.tag === "p" || child.tag === "ul" || child.tag === "ol"));
+    if (!hasBlock && /[\p{L}\p{N}]/u.test(text) && [...sentences.segment(text)].length === 1) return [];
+    return [{ path: [0, index], fix: "Context first: Write one sentence in each thesis, without paragraphs or sublists." }];
+  });
+}
+
 const checkBrief = Effect.fnUntraced(function*(
   records: typeof BriefRecords.Type,
   body: typeof Body.Type,
@@ -99,6 +118,13 @@ const checkBrief = Effect.fnUntraced(function*(
     questions: new Set(records.questions.map(({ questionId }) => questionId)),
   });
   if (issues.length) return yield* briefError(issues.map(({ path, fix }) => ({ line: lineFor(path), fix })));
+  const rules = [...contextIssues(body)];
+  if (!records.diagrams?.length && !bodyDiagrams(body).length) {
+    rules.push({
+      path: [0], fix: "Visualization over text: Add at least one Mermaid diagram to records.diagrams or the brief body.",
+    });
+  }
+  if (rules.length) return yield* briefError(rules.map(({ path, fix }) => ({ line: lineFor(path), fix })));
   return { ...records, body } satisfies Brief;
 });
 

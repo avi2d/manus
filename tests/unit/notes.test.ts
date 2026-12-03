@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import { makeBoard, type Report } from "../../src/board.ts";
 import { reportPage } from "../../src/board-pages.tsx";
 import { renderExportHtml } from "../../src/export-page.tsx";
+import { lampContext, lampDiagram } from "../fixtures/lamp-brief.ts";
 import { decodeBrief } from "../../src/brief.ts";
 import { checkNoteTarget, parseTargetInput, targetLabel } from "../../src/note-targets.ts";
 import {
@@ -44,6 +45,7 @@ async function lampBrief(caption: readonly unknown[] = [{ text: "Desk" }]): Prom
     limits: [],
     claims: [],
     evidence: [],
+    diagrams: [lampDiagram],
     questions: [{
       questionId: "bulb",
       question: "Which bulb stays?",
@@ -58,7 +60,7 @@ async function lampBrief(caption: readonly unknown[] = [{ text: "Desk" }]): Prom
     tag: "tr",
     children: [{ tag: "td", children: [{ text: light }] }, { tag: "td", children: [{ text: "Checked" }] }],
   });
-  const body = [{
+  const body = [lampContext, {
     tag: "section",
     children: [
       { tag: "h2", children: [{ text: "Lamp" }] },

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { lampContext, lampContextHtml, lampDiagram } from "../fixtures/lamp-brief.ts";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const records = {
@@ -21,16 +22,21 @@ const records = {
   questions: [],
 };
 
-function validate(extension: "html" | "report.json", source: string) {
+function runBrief(extension: "html" | "report.json", source: string, command: "validate" | "serve" = "validate") {
   const dir = mkdtempSync(join(tmpdir(), "manus-body-"));
   try {
     const file = join(dir, `report.${extension}`);
     writeFileSync(file, source);
-    const proc = Bun.spawnSync([process.execPath, cli, "validate", file]);
+    const args = command === "validate" ? [file] : [dir, "--port", "0"];
+    const proc = Bun.spawnSync([process.execPath, cli, command, ...args], { timeout: 5000 });
     return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+function validate(extension: "html" | "report.json", source: string) {
+  return runBrief(extension, source);
 }
 
 function html(body: string, manifest: unknown = records) {
@@ -108,7 +114,8 @@ test("refuses an unsupported entity instead of showing its source text on the pa
 });
 
 test("keeps a bare ampersand as text instead of refusing it as an entity", () => {
-  expect(validate("html", html("<p>Lamp &amp; desk & chair</p>")).code).toBe(0);
+  expect(validate("html", html(lampContextHtml + "<p>Lamp &amp; desk & chair</p>", { ...records, diagrams: [lampDiagram] })).code)
+    .toBe(0);
 });
 
 test("refuses an upper-case record link instead of accepting a fragment the page never matches", () => {
@@ -156,11 +163,11 @@ const diagramSource = "flowchart LR; Timer -->|turns off| Lamp";
 
 test("accepts a diagram in a section instead of refusing a titled figure", () => {
   const body = `<section><h2>Timer</h2><diagram ${diagramAttrs}>${diagramSource}</diagram></section>`;
-  expect(validate("html", html(body)).code).toBe(0);
+  expect(validate("html", html(lampContextHtml + body)).code).toBe(0);
 });
 
 test("accepts a JSON diagram part instead of refusing a titled figure", () => {
-  const source = JSON.stringify({ records, body: [{
+  const source = JSON.stringify({ records, body: [lampContext, {
     tag: "section",
     children: [
       { tag: "h2", children: [{ text: "Timer" }] },
@@ -200,8 +207,8 @@ test.each(["html", "report.json"] as const)(
   (extension) => {
     function document(length: number) {
       const source = "A".repeat(length);
-      return extension === "html" ? html(`<diagram ${diagramAttrs}>${source}</diagram>`)
-        : JSON.stringify({ records, body: [{
+      return extension === "html" ? html(`${lampContextHtml}<diagram ${diagramAttrs}>${source}</diagram>`)
+        : JSON.stringify({ records, body: [lampContext, {
           tag: "diagram", notation: "mermaid", title: "Timer flow",
           description: "The timer turns off the lamp.", source,
         }] });
@@ -223,7 +230,7 @@ test.each(["<<interface>> A", "<widget>", "</widget>", "<p>", "</p>", "<diagram>
     expect(result.stderr).not.toContain("Add a quoted");
     expect(result.stderr).not.toContain("no matching tag");
     const escaped = source.replaceAll("<", "&lt;");
-    expect(validate("html", html(`<diagram ${diagramAttrs}>classDiagram\n${escaped}</diagram>`)).code).toBe(0);
+    expect(validate("html", html(`${lampContextHtml}<diagram ${diagramAttrs}>classDiagram\n${escaped}</diagram>`)).code).toBe(0);
   },
 );
 
@@ -277,6 +284,58 @@ test("names the report diagrams field and the brief diagram part instead of send
   expect(proc.exitCode).toBe(0);
   expect(output).toContain("a report's diagrams field");
   expect(output).toContain("<diagram> part in a brief body");
+});
+
+const placementCases = [
+  {
+    title: "refuses a text-only brief instead of accepting theses as its visualization",
+    htmlBody: lampContextHtml,
+    jsonBody: [lampContext],
+    diagrams: undefined,
+    rule: "Visualization over text",
+  },
+  {
+    title: "refuses a late thesis list instead of letting detail open the brief",
+    htmlBody: "<p>The switch worked after restart.</p>" + lampContextHtml,
+    jsonBody: [{ tag: "p", children: [{ text: "The switch worked after restart." }] }, lampContext],
+    diagrams: [lampDiagram],
+    rule: "Context first",
+  },
+  {
+    title: "refuses two sentences in one thesis instead of counting the whole list item as one",
+    htmlBody: "<ol><li><strong>Keep the lamp.</strong> The timer works.</li></ol>",
+    jsonBody: [{ tag: "ol", children: [{ tag: "li", children: [
+      { tag: "strong", children: [{ text: "Keep the lamp." }] }, { text: " The timer works." },
+    ] }] }],
+    diagrams: [lampDiagram],
+    rule: "Context first",
+  },
+  {
+    title: "refuses an empty thesis instead of treating a blank list item as decision context",
+    htmlBody: "<ul><li> </li></ul>",
+    jsonBody: [{ tag: "ul", children: [{ tag: "li", children: [{ text: " " }] }] }],
+    diagrams: [lampDiagram],
+    rule: "Context first",
+  },
+];
+
+for (const { title, htmlBody, jsonBody, diagrams, rule } of placementCases) {
+  test.each(["html", "report.json"] as const)(`%s ${title} in validate and serve`, (extension) => {
+    const manifest = { ...records, diagrams };
+    const source = extension === "html" ? html(htmlBody, manifest) : JSON.stringify({ records: manifest, body: jsonBody });
+    for (const command of ["validate", "serve"] as const) {
+      const result = runBrief(extension, source, command);
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain(rule + ":");
+    }
+  });
+}
+
+test.each(["html", "report.json"] as const)("accepts %s with only a records diagram instead of requiring a duplicate in the body", (extension) => {
+  const manifest = { ...records, diagrams: [lampDiagram] };
+  const source = extension === "html" ? html(lampContextHtml, manifest) : JSON.stringify({ records: manifest, body: [lampContext] });
+  expect(validate(extension, source).code).toBe(0);
 });
 
 test("prints the requested playbook instead of the full guide", () => {

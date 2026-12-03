@@ -75,8 +75,6 @@ function briefTables(body: readonly BodyNode[]): BriefTable[] {
 }
 
 function reportDiagrams(report: Report): ReadonlyArray<string> {
-  // A brief body diagram carries no ID, so a diagram note cannot anchor on a brief.
-  if (report.type === "brief") return [];
   return (report.diagrams ?? []).map((diagram) => diagram.diagramId);
 }
 

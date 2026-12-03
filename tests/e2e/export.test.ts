@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lampContextHtml, lampDiagram } from "../fixtures/lamp-brief.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -124,6 +125,7 @@ test("exports a brief with its body table and question instead of only JSON repo
       limits: [],
       claims: [],
       evidence: [],
+      diagrams: [lampDiagram],
       questions: [{
         questionId: "bulb",
         question: "Which bulb stays?",
@@ -137,7 +139,7 @@ test("exports a brief with its body table and question instead of only JSON repo
     const table = "<table><caption>Desk</caption><thead><tr><th>Light</th><th>Result</th></tr></thead>" +
       "<tbody><tr><td>Warm</td><td>Soft</td></tr></tbody></table>";
     const source = "---" + newline + JSON.stringify(records) + newline + "---" + newline +
-      "<section><h2>Lamp</h2>" + table + "</section>" + newline;
+      lampContextHtml + "<section><h2>Lamp</h2>" + table + "</section>" + newline;
     writeFileSync(join(directory, "desk.html"), source);
     const out = copyOutside(directory, "copy.html");
     expect(runExport("desk-light", directory, out).code).toBe(0);
