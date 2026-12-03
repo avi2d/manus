@@ -14,7 +14,7 @@ Bad: “The desk lamp is cheaper. The wall lamp looks nicer. The choice is settl
   table: `Use a table when each row answers the same questions. Give the takeaway above it, label the columns, and put units and statuses in words.
 Good: “Only the window desk met the threshold.” Columns: Desk | Light (lux) | Result. Row: Window | 510 | Pass.
 Bad: Columns: Name | Number | Color. Row: Window | 510 | Green.`,
-  input: `Ask one question at a time. Name what each answer causes, and say what you recommend and why. Use the typed question records. Review notes stay drafts on the board until the reviewer presses Send, and the receipt shows the send and the agent answer.
+  input: `Ask one question at a time. Name what each answer causes, and say what you recommend and why. Use the typed question and decision records. Review notes stay drafts on the board until the reviewer presses Send, and the receipt shows the send and the agent answer.
 Good: “Which lamp should we keep? Desk: leave the wiring alone. Wall: schedule an electrician. I recommend Desk because no wiring changes are needed. Waiting for the room owner.”
 Bad: “Desk is preselected. We counted your choice as sent.”`,
   diagram: `Use a diagram field when a flow, boundary, or sequence takes less work to read as a picture. Set the notation to Mermaid and give the source, a title, and a text description that carries the same point.

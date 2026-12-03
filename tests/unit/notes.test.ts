@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { Effect } from "effect";
+import { JSDOM } from "jsdom";
 import { makeBoard, type Report } from "../../src/board.ts";
 import { reportPage } from "../../src/board-pages.tsx";
 import { renderExportHtml } from "../../src/export-page.tsx";
 import { decodeBrief } from "../../src/brief.ts";
-import { checkNoteTarget, parseTargetInput } from "../../src/note-targets.ts";
+import { checkNoteTarget, parseTargetInput, targetLabel } from "../../src/note-targets.ts";
 import {
   checkDecisionOptions,
   createDraft,
@@ -29,7 +30,7 @@ async function reportFor(sample: unknown): Promise<Report> {
   return document;
 }
 
-async function lampBrief(): Promise<Report> {
+async function lampBrief(caption: readonly unknown[] = [{ text: "Desk" }]): Promise<Report> {
   const records = {
     schemaVersion: 1,
     type: "brief",
@@ -64,7 +65,7 @@ async function lampBrief(): Promise<Report> {
       {
         tag: "table",
         children: [
-          { tag: "caption", children: [{ text: "Desk" }] },
+          { tag: "caption", children: caption },
           {
             tag: "thead",
             children: [{
@@ -114,8 +115,14 @@ test("accepts a table row inside the option count instead of refusing a real cel
 test("refuses a table row past the options instead of guessing a cell", async () => {
   const report = await reportFor(choice);
   expect(checkNoteTarget(report, { kind: "table-row", table: "options", row: 9 })).toBe(
-    "The options table has 2 options, so row 9 is past the end.",
+    "The options table has 2 options, so option 9 is past the end.",
   );
+});
+
+test("labels an option-choice table target as an option instead of a row the board draws as a column", () => {
+  const target = { kind: "table-row", table: "options", row: 1 } as const;
+  expect(targetLabel(target, "option-choice")).toBe("Table options, option 1");
+  expect(targetLabel({ kind: "table-row", table: "Desk", row: 2 }, "brief")).toBe("Table Desk, row 2");
 });
 
 test("refuses a table target on a report without tables instead of guessing a cell", async () => {
@@ -133,6 +140,21 @@ test("refuses a row past the brief table instead of guessing a cell", async () =
   expect(checkNoteTarget(report, { kind: "table-row", table: "Desk", row: 5 })).toBe(
     'Table "Desk" has 2 rows, so row 5 is past the end.',
   );
+});
+
+test("finds a brief table by its whole caption text instead of only its plain text pieces", async () => {
+  const report = await lampBrief([{ tag: "em", children: [{ text: "Desk" }] }, { text: " readings " }]);
+  const parsed = parseTargetInput("table-row", "Desk readings:2");
+  if ("error" in parsed) throw new Error(parsed.error);
+  expect(checkNoteTarget(report, parsed.target)).toBeUndefined();
+});
+
+test("keeps a colon inside a caption instead of refusing the table target", async () => {
+  const report = await lampBrief([{ text: "Desk: lux" }]);
+  const parsed = parseTargetInput("table-row", "Desk: lux:2");
+  expect(parsed).toEqual({ target: { kind: "table-row", table: "Desk: lux", row: 2 } });
+  if ("error" in parsed) throw new Error(parsed.error);
+  expect(checkNoteTarget(report, parsed.target)).toBeUndefined();
 });
 
 test("reads a table target as table and row instead of splitting the name", () => {
@@ -410,5 +432,32 @@ test("keeps reviewer proposals separate from agent selections in board and offli
       expect(page).toContain("Proposed selection: retry");
       expect(page).not.toContain("Selected retry");
     }
+  }
+});
+
+test("puts the agent answer and the waiting line inside the receipt values instead of loose in the list", async () => {
+  const report = await reportFor(choice);
+  const created = createDraft(emptyNotes(), report, {
+    draftId: "receipt", idempotencyKey: "receipt-key", reportId: report.reportId, version: report.version,
+    target: { kind: "section", sectionId: "details" }, text: "Check the retry cost.",
+    createdAt: "2026-01-01T09:00:00Z",
+  });
+  if ("error" in created) throw new Error(created.error);
+  const sent = deliverDraft(created.store, report, "receipt", "receipt-key", "2026-01-01T09:01:00Z", false);
+  if ("error" in sent) throw new Error(sent.error);
+  const answered = postNoteAnswer(sent.store, report, "receipt", {
+    text: "Retry costs one request.", answeredAt: "2026-01-01T09:02:00Z",
+  });
+  if ("error" in answered) throw new Error(answered.error);
+  const entry = [...(await Effect.runPromise(makeBoard([report]))).values()][0];
+  if (!entry) throw new Error("Expected entry.");
+  for (const [store, value] of [[sent.store, "Waiting for the agent answer."], [answered.store, "Retry costs one request."]] as const) {
+    const page = reportPage(entry, undefined, { notes: notesFor(store, report.reportId, report.version), controls: false });
+    const list = new JSDOM(page).window.document.querySelector("#note-receipt dl");
+    if (!list) throw new Error("Expected the receipt list.");
+    expect([...list.children].map((child) => child.tagName)).toEqual(["DIV", "DIV"]);
+    const answer = [...list.querySelectorAll("dt")].find((term) => term.textContent === "Agent answer");
+    expect(answer?.nextElementSibling?.tagName).toBe("DD");
+    expect(answer?.nextElementSibling?.textContent).toContain(value);
   }
 });

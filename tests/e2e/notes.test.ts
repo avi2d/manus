@@ -215,7 +215,7 @@ test("shows the receipt and the agent answer instead of leaving the send unanswe
           { stdout: "pipe", stderr: "pipe" },
         );
         expect(blocked.exitCode).toBe(1);
-        expect(blocked.stderr.toString()).toContain("Cannot lock the notes");
+        expect(blocked.stderr.toString()).toContain("Cannot post the answer: Cannot lock the notes");
         expect(pendingList(cliNotes(["pending"], directory).stdout.toString())).toHaveLength(1);
       } finally {
         rmSync(join(directory, ".manus-notes", "write.lock"), { recursive: true });

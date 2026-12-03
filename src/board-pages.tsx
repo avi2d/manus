@@ -241,7 +241,7 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
       {showSidebar ? <ReportSidebar entry={entry} /> : null}
       <div className="min-w-0 space-y-6 lg:col-start-1">
         <ReportSections entry={entry} showChoiceQuestion={!showSidebar} assets={assets} />
-        {view?.notes ? <NotesSection reportId={report.reportId} version={report.version}
+        {view?.notes ? <NotesSection reportType={report.type} reportId={report.reportId} version={report.version}
           notes={view.notes} controls={view.controls ?? false} message={view.message} draftForm={view.draftForm} /> : null}
         <Disclosure label="Report details" id="context">
           <dl className="space-y-3">

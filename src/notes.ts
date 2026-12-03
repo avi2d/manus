@@ -46,7 +46,7 @@ export type NotesForRevision = {
   readonly sent: readonly SentNote[];
 };
 
-class NotesError extends Schema.TaggedError<NotesError>()("NotesError", {
+export class NotesError extends Schema.TaggedError<NotesError>()("NotesError", {
   status: Schema.Literals([400, 500]),
   message: Schema.String,
 }) {}

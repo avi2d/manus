@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import type { Report } from "./board.ts";
-import type { BodyNode } from "./body-parts.ts";
+import { bodyText, type BodyNode } from "./body-parts.ts";
 
 export const noteKinds = ["section", "table-row", "diagram", "decision"] as const;
 export type NoteKind = (typeof noteKinds)[number];
@@ -48,8 +48,7 @@ function collectTables(nodes: readonly BodyNode[], into: BodyNode[]): void {
 function tableCaption(table: BodyNode): string | undefined {
   if ("text" in table || table.tag !== "table") return undefined;
   const caption = table.children.find((child) => !("text" in child) && child.tag === "caption");
-  if (caption === undefined || "text" in caption || caption.tag === "diagram") return undefined;
-  return caption.children.map((node) => ("text" in node ? node.text : "")).join("");
+  return caption === undefined ? undefined : bodyText(caption).trim();
 }
 
 function countTableRows(table: BodyNode): number {
@@ -116,9 +115,9 @@ function checkTableRowTarget(report: Report, table: string, row: number): string
   if (report.type !== "option-choice") {
     return "The report has no tables. Target a section, diagram, or decision instead.";
   }
-  if (table !== "options") return "The report has one table: options. Target options:row instead.";
+  if (table !== "options") return "The report has one table: options. Target options:N, where N is the option number.";
   if (row > report.options.length) {
-    return "The options table has " + report.options.length + " options, so row " + row + " is past the end.";
+    return "The options table has " + report.options.length + " options, so option " + row + " is past the end.";
   }
   return undefined;
 }
@@ -162,10 +161,12 @@ export function checkNoteTarget(report: Report, target: NoteTarget, hasRecordedD
   }
 }
 
-export function targetLabel(target: NoteTarget): string {
+export function targetLabel(target: NoteTarget, reportType: Report["type"]): string {
   switch (target.kind) {
     case "section": return "Section " + target.sectionId;
-    case "table-row": return "Table " + target.table + ", row " + target.row;
+    case "table-row": return reportType === "option-choice"
+      ? "Table " + target.table + ", option " + target.row
+      : "Table " + target.table + ", row " + target.row;
     case "diagram": return "Diagram " + target.diagramId;
     case "decision": return "Decision " + target.questionId;
   }
@@ -175,9 +176,10 @@ export function parseTargetInput(kind: NoteKind, input: string): { target: NoteT
   const text = input.trim();
   if (!text) return { error: "Name the target the note is about." };
   if (kind === "table-row") {
-    const [table, row, ...extra] = text.split(":");
-    const count = Number(row);
-    if (table === undefined || !table || !Number.isInteger(count) || count < 1 || extra.length > 0) {
+    const split = text.lastIndexOf(":");
+    const table = text.slice(0, Math.max(split, 0)).trim();
+    const count = Number(text.slice(split + 1));
+    if (split < 0 || !table || !Number.isInteger(count) || count < 1) {
       return { error: "Write the table target as table:row, such as options:1." };
     }
     return { target: { kind, table, row: count } };

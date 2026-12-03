@@ -1,34 +1,34 @@
 import type { ReactElement } from "react";
+import type { Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
 import { noteKinds, targetLabel } from "./note-targets.ts";
 import type { NoteDraft, NotesForRevision, SentNote } from "./notes.ts";
 import { RecordCard, Section } from "./page-ui.tsx";
 
-function SentCard({ note }: { readonly note: SentNote }) {
+function SentCard({ note, reportType }: { readonly note: SentNote; readonly reportType: Report["type"] }) {
   return <RecordCard id={"note-" + note.noteId}>
     <div className="space-y-1">
-      <h3 className="font-semibold">{targetLabel(note.target)}</h3>
+      <h3 className="font-semibold">{targetLabel(note.target, reportType)}</h3>
       <Markdown text={note.text} />
       {note.selectedOptionId ? <p className="text-sm text-muted-foreground">Proposed selection: {note.selectedOptionId}</p> : null}
     </div>
     <dl className="space-y-1 text-sm">
       <div><dt className="font-medium text-muted-foreground">Receipt</dt><dd>Sent <time dateTime={note.sentAt}>{note.sentAt}</time>.</dd></div>
-      {note.answer ? <>
-        <div><dt className="font-medium text-muted-foreground">Agent answer</dt>
-          <dd><time dateTime={note.answer.answeredAt}>{note.answer.answeredAt}</time>
-            {note.answer.selectedOptionId ? " · Selected " + note.answer.selectedOptionId : ""}</dd></div>
-        {note.answer.text ? <Markdown text={note.answer.text} /> : null}
-      </> : <p className="text-muted-foreground">Waiting for the agent answer.</p>}
+      <div><dt className="font-medium text-muted-foreground">Agent answer</dt>
+        {note.answer ? <dd><time dateTime={note.answer.answeredAt}>{note.answer.answeredAt}</time>
+          {note.answer.selectedOptionId ? " · Selected " + note.answer.selectedOptionId : ""}
+          {note.answer.text ? <Markdown text={note.answer.text} /> : null}</dd>
+          : <dd className="text-muted-foreground">Waiting for the agent answer.</dd>}</div>
     </dl>
   </RecordCard>;
 }
 
-function DraftCard({ note, reportId, version }: {
-  readonly note: NoteDraft; readonly reportId: string; readonly version: number;
+function DraftCard({ note, reportType, reportId, version }: {
+  readonly note: NoteDraft; readonly reportType: Report["type"]; readonly reportId: string; readonly version: number;
 }) {
   return <RecordCard id={"draft-" + note.draftId}>
     <div className="space-y-1">
-      <h3 className="font-semibold">Draft for {targetLabel(note.target)}</h3>
+      <h3 className="font-semibold">Draft for {targetLabel(note.target, reportType)}</h3>
       <Markdown text={note.text} />
       {note.selectedOptionId ? <p className="text-sm text-muted-foreground">Proposed selection: {note.selectedOptionId}</p> : null}
     </div>
@@ -88,17 +88,17 @@ function NewDraftForm({ reportId, version, values }: {
   </RecordCard>;
 }
 
-export function NotesSection({ reportId, version, notes, controls, message, draftForm }: {
-  readonly reportId: string; readonly version: number; readonly notes: NotesForRevision;
+export function NotesSection({ reportType, reportId, version, notes, controls, message, draftForm }: {
+  readonly reportType: Report["type"]; readonly reportId: string; readonly version: number; readonly notes: NotesForRevision;
   readonly controls: boolean; readonly message?: string | undefined;
   readonly draftForm?: DraftFormValues | undefined;
 }): ReactElement {
   return <Section id="notes" title="Review notes">
     {message ? <p role="status" className="text-sm font-medium">{message}</p> : null}
-    {notes.sent.length ? notes.sent.map((note) => <SentCard key={note.noteId} note={note} />)
+    {notes.sent.length ? notes.sent.map((note) => <SentCard key={note.noteId} note={note} reportType={reportType} />)
       : <p className="text-sm text-muted-foreground">No sent notes on this revision.</p>}
     {controls ? <>
-      {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} reportId={reportId} version={version} />)}
+      {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} reportType={reportType} reportId={reportId} version={version} />)}
       <NewDraftForm reportId={reportId} version={version} values={draftForm} />
     </> : null}
   </Section>;

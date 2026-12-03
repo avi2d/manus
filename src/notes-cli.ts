@@ -1,6 +1,6 @@
 import { BunFileSystem, BunPath } from "@effect/platform-bun";
 import { Console, Effect } from "effect";
-import { loadNotes, pendingNotes, postNoteAnswer, updateNotes } from "./notes.ts";
+import { loadNotes, NotesError, pendingNotes, postNoteAnswer, updateNotes } from "./notes.ts";
 import { loadBoard } from "./serve.ts";
 
 export const notesUsage = "Usage: manus notes pending [dir] | manus notes answer [dir] --note <id> --text <text> [--select <optionId>]";
@@ -79,13 +79,13 @@ export const runNotes = Effect.fnUntraced(function*(args: readonly string[]) {
         });
       });
       const answered = store.notes[parsed.note];
-      if (!answered || answered.state !== "sent") return yield* Effect.fail("The answered note is missing.");
+      if (!answered || answered.state !== "sent") return yield* new NotesError({ status: 500, message: "The answered note is missing." });
       yield* Console.log(JSON.stringify({ noteId: parsed.note, acceptedAt: answered.sentAt, answeredAt }));
       return 0;
     });
     return yield* program.pipe(
       Effect.provide([BunFileSystem.layer, BunPath.layer]),
-      Effect.catch((message) => Console.error("Cannot post the answer: " + String(message)).pipe(Effect.as(1))),
+      Effect.catch((error) => Console.error("Cannot post the answer: " + error.message).pipe(Effect.as(1))),
     );
   }
   yield* Console.error(notesUsage);
