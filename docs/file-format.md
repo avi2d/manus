@@ -51,6 +51,8 @@ A decision record does not execute the selected option.
 Each report revision shows a review notes section on the board.
 A note targets one section, table row, diagram, or decision on that revision.
 A decision note snapshots the offered options and the proposed selection at draft time.
+A decision note may carry a proposed selection with no text.
+While a sent decision note with a selection has no answer, the board refuses another selection for the same question on that revision.
 Drafts persist across reloads and nothing is delivered until Send.
 A failed send keeps the draft and names the error, and a retry with the same send key delivers once.
 A sent note carries a receipt with the accepted time, then the agent answer with its time.

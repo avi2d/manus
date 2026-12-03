@@ -126,6 +126,7 @@ bun run test
 | --- | --- |
 | [`src/schema.ts`](src/schema.ts) | Effect schemas and decoders for reports and decision records. |
 | [`src/serve.ts`](src/serve.ts) | The local board server. |
+| [`src/publish.ts`](src/publish.ts) | The `publish` command that adds one report revision to a reports directory. |
 | [`src/notes.ts`](src/notes.ts) | Review note drafts, sends, receipts, and answers. |
 | [`src/note-targets.ts`](src/note-targets.ts) | Note targets and their checks against a revision. |
 | [`src/notes-view.tsx`](src/notes-view.tsx) | Review notes section of a report page. |
