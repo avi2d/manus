@@ -8,13 +8,12 @@ import { guide } from "./guide.ts";
 import { notesUsage, runNotes } from "./notes-cli.ts";
 import { runPublish } from "./publish.ts";
 import { decodeDocument } from "./schema.ts";
+import { formatPath } from "./schema-path.ts";
 import { readDocument, serve } from "./serve.ts";
 
 class FileReadError extends Schema.TaggedError<FileReadError>()("FileReadError", {
   path: Schema.String,
 }) {}
-
-import { reportOutline } from "./report-outline.ts";
 
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
@@ -50,17 +49,6 @@ function documentErrors(issue: SchemaIssue.Issue, input: unknown): Issues {
       : [{ path: [], message: `Expected an object whose type is one of ${types}` }];
   }
   return applied.flatMap((member) => formatIssues(member).issues);
-}
-
-function formatPath(parts: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> = []): string {
-  let path = "$";
-  for (const part of parts) {
-    const key = typeof part === "object" ? part.key : part;
-    if (typeof key === "number") path += `[${key}]`;
-    else if (typeof key === "string" && /^[a-z_$][a-z0-9_$]*$/iu.test(key)) path += `.${key}`;
-    else path += `[${JSON.stringify(String(key))}]`;
-  }
-  return path;
 }
 
 function printErrors(issues: Issues) {
@@ -119,7 +107,7 @@ const runValidate = Effect.fnUntraced(function*(command: string | undefined, arg
     catch: () => new FileReadError({ path }),
   }).pipe(Effect.result);
   if (Result.isFailure(file)) {
-    yield* Console.error(`$: Cannot read ${JSON.stringify(file.failure.path)}`);
+    yield* Console.error(`$: Cannot read ${JSON.stringify(file.failure.path)}\nFile: ${path}`);
     return 1;
   }
 
@@ -137,16 +125,14 @@ const runValidate = Effect.fnUntraced(function*(command: string | undefined, arg
   const json = yield* decodeJson(file.success).pipe(Effect.result);
   if (Result.isFailure(json)) {
     yield* printErrors(formatIssues(json.failure.issue).issues);
+    yield* Console.error(`File: ${path}`);
     return 1;
   }
 
   const result = yield* decodeDocument(json.success).pipe(Effect.result);
   if (Result.isFailure(result)) {
-    const issues = documentErrors(result.failure.issue, json.success);
-    yield* printErrors(issues);
-    if (issues.some((issue) => issue.path?.some((key) => typeof key === "string" && Object.hasOwn(reportOutline, key)))) {
-      yield* Console.error(`File: ${path}`);
-    }
+    yield* printErrors(documentErrors(result.failure.issue, json.success));
+    yield* Console.error(`File: ${path}`);
     return 1;
   }
 

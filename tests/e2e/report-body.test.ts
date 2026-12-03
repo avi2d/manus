@@ -30,7 +30,7 @@ function runBrief(extension: "html" | "report.json", source: string, command: "v
     writeFileSync(file, source);
     const args = command === "validate" ? [file] : [dir, "--port", "0"];
     const proc = Bun.spawnSync([process.execPath, cli, command, ...args], { timeout: 5000 });
-    return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString() };
+    return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString().replaceAll(file, `report.${extension}`) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -48,7 +48,7 @@ test("refuses a script instead of passing it through as a report part", () => {
   expect(validate("html", html("<p>Keep the lamp.</p>\n<script></script>"))).toEqual({
     code: 1,
     stdout: "",
-    stderr: "Line 5: Remove <script>; it is not a report part.\n",
+    stderr: "Line 5: Remove <script>; it is not a report part.\nFile: report.html\n",
   });
 });
 
@@ -56,7 +56,7 @@ test("refuses an event handler instead of passing it through on an allowed part"
   expect(validate("html", html('<p onclick="">Keep the lamp.</p>'))).toEqual({
     code: 1,
     stdout: "",
-    stderr: "Line 4: Remove onclick from <p>; that attribute is not allowed.\n",
+    stderr: "Line 4: Remove onclick from <p>; that attribute is not allowed.\nFile: report.html\n",
   });
 });
 
@@ -72,12 +72,12 @@ test("refuses automatic paragraph repair instead of moving a list outside a para
 test("refuses a short row instead of printing a table with missing cells", () => {
   const table = "<table><caption>Desk</caption><thead><tr><th>Light</th><th>Result</th></tr></thead>" +
     "<tbody><tr><td>510</td></tr></tbody></table>";
-  expect(validate("html", html(table)).stderr).toBe("Line 4: Use <td> cells and give each body row as many cells as the header row.\n");
+  expect(validate("html", html(table)).stderr).toBe("Line 4: Use <td> cells and give each body row as many cells as the header row.\nFile: report.html\n");
 });
 
 test("refuses a broken evidence link instead of rendering a link to an absent record", () => {
   expect(validate("html", html('<p><a href="#evidence-missing">Lamp receipt</a></p>')).stderr)
-    .toBe("Line 4: Add the evidence record for #evidence-missing or fix the link.\n");
+    .toBe("Line 4: Add the evidence record for #evidence-missing or fix the link.\nFile: report.html\n");
 });
 
 test("refuses a recommendation that names an option the question did not offer", () => {
@@ -90,27 +90,27 @@ test("refuses a recommendation that names an option the question did not offer",
     recommendation: { optionId: "other", basis: "No wiring changes." },
   }];
   expect(validate("html", html("<p>The lamp is ready.</p>", { ...records, questions })).stderr)
-    .toBe("Line 2: Fix $.questions[0].recommendation.optionId: No option with ID: other\n");
+    .toBe("Line 2: Fix $.questions[0].recommendation.optionId: No option with ID: other\nFile: report.html\n");
 });
 
 test("reports each forbidden attribute instead of stopping at the first one", () => {
   expect(validate("html", html('<p onclick="" style="">Keep the lamp.</p>')).stderr).toBe(
     "Line 4: Remove onclick from <p>; that attribute is not allowed.\n" +
-    "Line 4: Remove style from <p>; that attribute is not allowed.\n",
+    "Line 4: Remove style from <p>; that attribute is not allowed.\nFile: report.html\n",
   );
 });
 
 test("reports a records problem beside a body problem instead of hiding it until the body passes", () => {
   expect(validate("html", html("<script></script>", { ...records, nextStep: "soon" })).stderr).toBe(
     "Line 2: Fix $.nextStep: Expected object | null\n" +
-    "Line 4: Remove <script>; it is not a report part.\n",
+    "Line 4: Remove <script>; it is not a report part.\nFile: report.html\n",
   );
 });
 
 test("refuses an unsupported entity instead of showing its source text on the page", () => {
   expect(validate("html", html("<p>Light &mdash; 510&#160;lux</p>")).stderr).toBe(
     "Line 4: Write the character for &mdash; itself, or write &amp; for a literal &.\n" +
-    "Line 4: Write the character for &#160; itself, or write &amp; for a literal &.\n",
+    "Line 4: Write the character for &#160; itself, or write &amp; for a literal &.\nFile: report.html\n",
   );
 });
 
@@ -125,13 +125,13 @@ test("refuses an upper-case record link instead of accepting a fragment the page
     artifactVersion: "1", environment: "Desk", observedAt: "2026-01-01T09:00:00Z",
   }];
   expect(validate("html", html('<p><a href="#EVIDENCE-lamp">Receipt</a></p>', { ...records, evidence })).stderr)
-    .toBe("Line 4: Use an absolute HTTP or HTTPS URL without credentials, or link to a record.\n");
+    .toBe("Line 4: Use an absolute HTTP or HTTPS URL without credentials, or link to a record.\nFile: report.html\n");
 });
 
 test("names the slash in a self-closing break instead of reporting a malformed attribute", () => {
   expect(validate("html", html("<p>One<br/>Two<br />Three</p>")).stderr).toBe(
     "Line 4: Write <br> without a slash.\n" +
-    "Line 4: Write <br> without a slash.\n",
+    "Line 4: Write <br> without a slash.\nFile: report.html\n",
   );
 });
 
@@ -142,7 +142,7 @@ test("refuses an invalid JSON body link at its line instead of accepting an unty
   }] }, null, 2);
   const line = source.split("\n").findIndex((text) => text.includes('"tag": "a"'));
   expect(validate("report.json", source).stderr)
-    .toBe(`Line ${line}: Add the question record for #question-missing or fix the link.\n`);
+    .toBe(`Line ${line}: Add the question record for #question-missing or fix the link.\nFile: report.report.json\n`);
 });
 
 test("refuses JSON body styles with one fix each instead of advice for every other part shape", () => {
@@ -155,9 +155,26 @@ test("refuses JSON body styles with one fix each instead of advice for every oth
   const onclick = lines.findIndex((text) => text.includes('"onclick":')) + 1;
   expect(validate("report.json", source).stderr).toBe(
     `Line ${style}: Fix $.body[0].style: Expected no excess property\n` +
-    `Line ${onclick}: Fix $.body[1].onclick: Expected no excess property\n`,
+    `Line ${onclick}: Fix $.body[1].onclick: Expected no excess property\nFile: report.report.json\n`,
   );
 });
+
+test.each(["html", "report.json"] as const)(
+  "quotes missing outline keys in %s instead of printing ambiguous dotted paths",
+  (extension) => {
+    for (const key of Object.keys(lampOutline)) {
+      const incomplete = { ...records, [key]: undefined };
+      const source = extension === "html" ? html(lampContextHtml + lampDiagramHtml, incomplete)
+        : JSON.stringify({ records: incomplete, body: [lampContext, lampDiagramPart] });
+      const field = extension === "html" ? "$" : "$.records";
+      expect(validate(extension, source)).toEqual({
+        code: 1,
+        stdout: "",
+        stderr: `Line ${extension === "html" ? 2 : 1}: Fix ${field}[${JSON.stringify(key)}]: Missing key\nFile: report.${extension}\n`,
+      });
+    }
+  },
+);
 
 const diagramAttrs = 'notation="mermaid" title="Timer flow" description="The timer turns off the lamp."';
 const diagramSource = "flowchart LR; Timer -->|turns off| Lamp";
@@ -237,24 +254,24 @@ test.each(["<<interface>> A", "<widget>", "</widget>", "<p>", "</p>", "<diagram>
 
 test("refuses a diagram without a text description instead of showing a figure no one can check", () => {
   const body = `<section><h2>Timer</h2><diagram notation="mermaid" title="Timer flow">${diagramSource}</diagram></section>`;
-  expect(validate("html", html(body)).stderr).toBe("Line 4: Add a quoted description to <diagram>.\n");
+  expect(validate("html", html(body)).stderr).toBe("Line 4: Add a quoted description to <diagram>.\nFile: report.html\n");
 });
 
 test("refuses an unknown diagram notation instead of saving source the board cannot draw", () => {
   const body = `<section><h2>Timer</h2><diagram notation="plantuml" title="Timer flow" ` +
     `description="The timer turns off the lamp.">${diagramSource}</diagram></section>`;
-  expect(validate("html", html(body)).stderr).toBe("Line 4: Use mermaid as the diagram notation.\n");
+  expect(validate("html", html(body)).stderr).toBe("Line 4: Use mermaid as the diagram notation.\nFile: report.html\n");
 });
 
 test("refuses an oversized diagram source instead of saving text the page cannot show", () => {
   const body = `<section><h2>Timer</h2><diagram ${diagramAttrs}>${"A-->B\n".repeat(700)}</diagram></section>`;
-  expect(validate("html", html(body)).stderr).toBe("Line 4: Keep diagram source under 4000 characters.\n");
+  expect(validate("html", html(body)).stderr).toBe("Line 4: Keep diagram source under 4000 characters.\nFile: report.html\n");
 });
 
 test("refuses a diagram inside a paragraph instead of drawing a figure where only text belongs", () => {
   const body = `<p><diagram ${diagramAttrs}>${diagramSource}</diagram></p>`;
   expect(validate("html", html(body)).stderr)
-    .toBe("Line 4: Move <diagram> out of <p> or use an allowed part there.\n");
+    .toBe("Line 4: Move <diagram> out of <p> or use an allowed part there.\nFile: report.html\n");
 });
 
 test("refuses a JSON diagram inside a paragraph instead of drawing a figure where only text belongs", () => {
@@ -270,13 +287,13 @@ test("refuses a JSON diagram inside a paragraph instead of drawing a figure wher
   }] }, null, 2);
   const line = source.split("\n").findIndex((text) => text.includes('"tag": "diagram"'));
   expect(validate("report.json", source).stderr)
-    .toBe(`Line ${line}: Move <diagram> out of <p> or use an allowed part there.\n`);
+    .toBe(`Line ${line}: Move <diagram> out of <p> or use an allowed part there.\nFile: report.report.json\n`);
 });
 
 test("refuses a diagram that links to missing evidence instead of keeping a dangling evidence link", () => {
   const body = `<section><h2>Timer</h2><diagram ${diagramAttrs} evidence="missing-run">${diagramSource}</diagram></section>`;
   expect(validate("html", html(body)).stderr)
-    .toBe("Line 4: Add the evidence record for missing-run or fix the diagram evidence.\n");
+    .toBe("Line 4: Add the evidence record for missing-run or fix the diagram evidence.\nFile: report.html\n");
 });
 
 test("names the report diagrams field and the brief diagram part instead of sending brief writers to a field briefs refuse", () => {

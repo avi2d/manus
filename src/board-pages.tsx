@@ -188,7 +188,7 @@ function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   const step = activeStep(entry);
   const heading = sidebarHeading(entry);
   const isBrief = report.type === "brief";
-  return <aside aria-labelledby="next-step-label" className="min-w-0 self-start lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+  return <aside aria-labelledby="next-step-label" className="min-w-0">
     <RecordCard id="next-step">
       <h2 id="next-step-label" className={step && !isBrief ? "sr-only" : "text-base font-semibold"}>{heading}</h2>
       {step && (isBrief || step !== report.subject) ? <div className="font-medium"><Markdown text={step} /></div> : null}
