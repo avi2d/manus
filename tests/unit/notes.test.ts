@@ -174,12 +174,12 @@ test("sends a retried key once instead of storing the note twice", async () => {
     createdAt: "2026-01-01T09:00:00Z",
   });
   if ("error" in first) throw new Error(first.error);
-  const sent = deliverDraft(first.store, "d-1", "k-1", "2026-01-01T09:01:00Z");
+  const sent = deliverDraft(first.store, report, "d-1", "k-1", "2026-01-01T09:01:00Z", false);
   if ("error" in sent) throw new Error(sent.error);
-  const replay = deliverDraft(sent.store, "d-1", "k-1", "2026-01-01T09:02:00Z");
+  const replay = deliverDraft(sent.store, report, "d-1", "k-1", "2026-01-01T09:02:00Z", false);
   if ("error" in replay) throw new Error(replay.error);
   expect(replay.store.notes["d-1"]).toEqual(sent.store.notes["d-1"]);
-  expect(deliverDraft(replay.store, "d-1", "wrong-key", "2026-01-01T09:03:00Z")).toEqual({
+  expect(deliverDraft(replay.store, report, "d-1", "wrong-key", "2026-01-01T09:03:00Z", false)).toEqual({
     error: "The send key does not match the draft. Reload the revision.",
   });
   expect(notesFor(replay.store, "csv-export", 1).sent).toHaveLength(1);
@@ -198,7 +198,7 @@ test("refuses a send with the wrong key instead of delivering a draft twice", as
     createdAt: "2026-01-01T09:00:00Z",
   });
   if ("error" in first) throw new Error(first.error);
-  expect(deliverDraft(first.store, "d-9", "k-other", "2026-01-01T09:01:00Z")).toEqual({
+  expect(deliverDraft(first.store, report, "d-9", "k-other", "2026-01-01T09:01:00Z", false)).toEqual({
     error: "The send key does not match the draft. Reload the revision.",
   });
 });
@@ -234,7 +234,7 @@ test("stores a decision answer against the revision shown instead of the latest 
     createdAt: "2026-01-01T09:00:00Z",
   });
   if ("error" in created) throw new Error(created.error);
-  const sent = deliverDraft(created.store, "d-3", "k-3", "2026-01-01T09:01:00Z");
+  const sent = deliverDraft(created.store, first, "d-3", "k-3", "2026-01-01T09:01:00Z", false);
   if ("error" in sent) throw new Error(sent.error);
   const answered = postNoteAnswer(sent.store, first, "d-3", {
     text: "Retry keeps the filter.",
@@ -265,7 +265,7 @@ test("refuses an answer whose stored options left the revision instead of record
     createdAt: "2026-01-01T09:00:00Z",
   });
   if ("error" in created) throw new Error(created.error);
-  const sent = deliverDraft(created.store, "d-4", "k-4", "2026-01-01T09:01:00Z");
+  const sent = deliverDraft(created.store, shown, "d-4", "k-4", "2026-01-01T09:01:00Z", false);
   if ("error" in sent) throw new Error(sent.error);
   const relabeled: unknown = JSON.parse(JSON.stringify(choice));
   if (!isRecord(relabeled) || !Array.isArray(relabeled["options"])) {
@@ -286,8 +286,60 @@ test("refuses an answer whose stored options left the revision instead of record
     selectedOptionId: "retry",
     answeredAt: "2026-01-01T09:02:00Z",
   })).toEqual({
-    error: "The stored options do not match csv-retry version 1. Refresh the note from the revision shown.",
+    error: "The stored options do not match csv-retry version 1. Send a new note from the revision shown.",
   });
+});
+
+test("refuses Send when the stored options moved instead of delivering a stale decision", async () => {
+  const loaded = await reportFor(choice);
+  if (loaded.type !== "option-choice") throw new Error("Expected an option choice fixture.");
+  const shown = loaded;
+  const created = createDraft(emptyNotes(), shown, {
+    draftId: "d-6",
+    idempotencyKey: "k-6",
+    reportId: "csv-retry",
+    version: 1,
+    target: { kind: "decision", questionId: "question" },
+    text: "Which option ships?",
+    createdAt: "2026-01-01T09:00:00Z",
+  });
+  if ("error" in created) throw new Error(created.error);
+  const relabeled: unknown = JSON.parse(JSON.stringify(choice));
+  if (!isRecord(relabeled) || !Array.isArray(relabeled["options"])) {
+    throw new Error("Expected options in the option choice fixture.");
+  }
+  const changed = await reportFor({
+    ...relabeled,
+    options: relabeled["options"].map((option) =>
+      isRecord(option) && option["optionId"] === "retry" ? { ...option, label: "Retry with backoff" } : option),
+  });
+  expect(deliverDraft(created.store, changed, "d-6", "k-6", "2026-01-01T09:01:00Z", false)).toEqual({
+    error: "The stored options do not match csv-retry version 1. The draft is kept below.",
+  });
+  const retry = deliverDraft(created.store, shown, "d-6", "k-6", "2026-01-01T09:01:00Z", false);
+  if ("error" in retry) throw new Error(retry.error);
+  expect(retry.store.notes["d-6"]?.state).toBe("sent");
+});
+
+test("refuses Send when the section left the revision instead of sending to a missing anchor", async () => {
+  const report = await reportFor(research);
+  const created = createDraft(emptyNotes(), report, {
+    draftId: "d-7",
+    idempotencyKey: "k-7",
+    reportId: "csv-export",
+    version: 1,
+    target: { kind: "section", sectionId: "evidence" },
+    text: "Check the export run.",
+    createdAt: "2026-01-01T09:00:00Z",
+  });
+  if ("error" in created) throw new Error(created.error);
+  const emptied: unknown = JSON.parse(JSON.stringify(research));
+  if (!isRecord(emptied)) throw new Error("Expected the research fixture.");
+  const changed = await reportFor({ ...emptied, evidence: [] });
+  const refused = deliverDraft(created.store, changed, "d-7", "k-7", "2026-01-01T09:01:00Z", false);
+  if (!("error" in refused)) throw new Error("Expected Send to refuse a missing section.");
+  expect(refused.error).toContain("The revision shows no section \"evidence\"");
+  expect(refused.error).toContain("The draft is kept below.");
 });
 
 test("keeps a text answer on a comment note instead of asking the agent to choose", async () => {
@@ -302,7 +354,7 @@ test("keeps a text answer on a comment note instead of asking the agent to choos
     createdAt: "2026-01-01T09:00:00Z",
   });
   if ("error" in created) throw new Error(created.error);
-  const sent = deliverDraft(created.store, "d-5", "k-5", "2026-01-01T09:01:00Z");
+  const sent = deliverDraft(created.store, report, "d-5", "k-5", "2026-01-01T09:01:00Z", false);
   if ("error" in sent) throw new Error(sent.error);
   const answered = postNoteAnswer(sent.store, report, "d-5", {
     text: "The run matches the log.",
@@ -341,7 +393,7 @@ test("keeps reviewer proposals separate from agent selections in board and offli
     createdAt: "2026-01-01T09:00:00Z",
   });
   if ("error" in created) throw new Error(created.error);
-  const sent = deliverDraft(created.store, "proposal", "proposal-key", "2026-01-01T09:01:00Z");
+  const sent = deliverDraft(created.store, report, "proposal", "proposal-key", "2026-01-01T09:01:00Z", false);
   if ("error" in sent) throw new Error(sent.error);
   const answered = postNoteAnswer(sent.store, report, "proposal", {
     text: "Need more data.", answeredAt: "2026-01-01T09:02:00Z",

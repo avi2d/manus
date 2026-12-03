@@ -301,6 +301,59 @@ test("refuses an answer for stale options instead of recording against the shown
   }
 });
 
+test("refuses Send after the options moved instead of delivering a stale draft", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-notes-"));
+  try {
+    writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
+    const route = "/reports/csv-retry/1";
+    let draft = "";
+    let key = "";
+    await withBoard(directory, async (base) => {
+      await fetch(new URL("/notes/drafts", base), {
+        method: "POST",
+        redirect: "manual",
+        ...draftForm(base, "Which option ships?", "decision", "question", ""),
+      });
+      const withDraft = await html(base, route);
+      draft = hidden(withDraft, "draft");
+      key = hidden(withDraft, "key");
+    });
+    const changed = {
+      ...choice,
+      options: choice.options.map((option) =>
+        option.optionId === "retry" ? { ...option, label: "Retry with backoff" } : option),
+    };
+    writeFileSync(join(directory, "report.json"), JSON.stringify(changed));
+    await withBoard(directory, async (base) => {
+      const refused = await fetch(new URL("/notes/sends", base), {
+        method: "POST",
+        redirect: "manual",
+        body: new URLSearchParams({ report: "csv-retry", version: "1", draft, key }).toString(),
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin },
+      });
+      expect(refused.status).toBe(400);
+      const kept = await html(base, route);
+      expect(kept).toContain("The stored options do not match csv-retry version 1.");
+      expect(kept).toContain("The draft is kept below.");
+      expect(kept).toContain("Which option ships?");
+      expect(pendingList(cliNotes(["pending"], directory).stdout.toString())).toHaveLength(0);
+    });
+    writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
+    await withBoard(directory, async (base) => {
+      const sent = await fetch(new URL("/notes/sends", base), {
+        method: "POST",
+        redirect: "manual",
+        body: new URLSearchParams({ report: "csv-retry", version: "1", draft, key }).toString(),
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin },
+      });
+      expect(sent.status).toBe(303);
+      expect(await html(base, route)).toContain("Sent");
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("submits browser note forms instead of rejecting the board's own origin", async () => {
   const directory = mkdtempSync(join(process.cwd(), ".notes-browser-test-"));
   try {

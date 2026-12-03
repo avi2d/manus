@@ -106,7 +106,7 @@ type NotePath = "/notes/drafts" | "/notes/sends" | "/notes/discards";
 
 function changeNote(entry: BoardEntry, store: NotesFile, form: FormData, path: NotePath) {
   if (path === "/notes/sends") {
-    return deliverDraft(store, formField(form, "draft"), formField(form, "key"), new Date().toISOString());
+    return deliverDraft(store, entry.report, formField(form, "draft"), formField(form, "key"), new Date().toISOString(), entry.decisions.length > 0);
   }
   if (path === "/notes/discards") return discardDraft(store, formField(form, "draft"));
   const kind = formField(form, "kind");

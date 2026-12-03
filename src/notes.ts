@@ -154,11 +154,22 @@ export function createDraft(
   return { store: { notes: { ...store.notes, [draft.draftId]: draft } } };
 }
 
+function checkSendable(report: Report, hasRecordedDecisions: boolean, draft: NoteDraft): string | undefined {
+  if (draft.target.kind === "decision") {
+    const mismatch = checkDecisionOptions(report, draft.questionId ?? "", draft.options ?? []);
+    return mismatch === undefined ? undefined : mismatch + ". The draft is kept below.";
+  }
+  const moved = checkNoteTarget(report, draft.target, hasRecordedDecisions);
+  return moved === undefined ? undefined : moved + " The draft is kept below.";
+}
+
 export function deliverDraft(
   store: NotesFile,
+  report: Report,
   draftId: string,
   idempotencyKey: string,
   sentAt: string,
+  hasRecordedDecisions: boolean,
 ): { store: NotesFile } | { error: string } {
   const draft = store.notes[draftId];
   if (!draft) return { error: "The draft is gone. Save the note again." };
@@ -166,6 +177,8 @@ export function deliverDraft(
     return { error: "The send key does not match the draft. Reload the revision." };
   }
   if (draft.state === "sent") return { store };
+  const sendable = checkSendable(report, hasRecordedDecisions, draft);
+  if (sendable !== undefined) return { error: sendable };
   const sent: SentNote = {
     state: "sent",
     reportId: draft.reportId,
@@ -209,7 +222,7 @@ function checkDecisionAnswer(
     return { error: "The note belongs to " + found.reportId + " version " + found.version + ", not this revision." };
   }
   const mismatch = checkDecisionOptions(report, found.questionId ?? "question", found.options ?? []);
-  if (mismatch !== undefined) return { error: mismatch + ". Refresh the note from the revision shown." };
+  if (mismatch !== undefined) return { error: mismatch + ". Send a new note from the revision shown." };
   const selected = incoming.selectedOptionId;
   if (selected !== undefined && !(found.options ?? []).some((option) => option.optionId === selected)) {
     return { error: "The stored options name no " + JSON.stringify(selected) + ". Answer without a selection." };
