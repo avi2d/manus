@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { chromium, type Locator } from "playwright-core";
+import { chromium, type Locator, type Page } from "playwright-core";
 import choice from "../../examples/option-choice.json";
 import type { SentNote } from "../../src/notes.ts";
 import { withBoard } from "./support/board.ts";
@@ -17,6 +17,28 @@ async function expectSeparated(first: Locator, second: Locator) {
     left.y - right.y - right.height,
   );
   expect(separation).toBeGreaterThan(0);
+}
+
+type Case = { id: string; superseded: boolean; receipt: "none" | "sent" | "answered" };
+
+async function expectRowSpaced(page: Page, { id, superseded, receipt }: Case) {
+  const row = page.getByRole("listitem").filter({
+    has: page.locator(`a[href="/reports/${id}/1"]`),
+  });
+  const progress = row.getByText(receipt === "answered" ? "1 of 1 answered" : "0 of 1 answered", { exact: true });
+  expect(await progress.count()).toBe(1);
+  if (receipt === "answered") {
+    await expectSeparated(row.getByText("Completed", { exact: true }), progress);
+  }
+  if (superseded || receipt === "none") {
+    await expectSeparated(row.getByText(superseded ? "Superseded" : "Needs your decision", { exact: true }), progress);
+  }
+  if (superseded) {
+    await expectSeparated(progress, row.getByRole("link", { name: "Open version 2" }));
+  }
+  if (receipt === "sent") {
+    await expectSeparated(progress, row.getByText("Waiting for agent replies", { exact: true }));
+  }
 }
 
 test("separates row badges and revision links instead of joining their edges", async () => {
@@ -57,25 +79,7 @@ test("separates row badges and revision links instead of joining their edges", a
         for (const width of [1280, 390, 320]) {
           await page.setViewportSize({ width, height: 900 });
           expect((await page.goto(base.href))?.status()).toBe(200);
-          for (const { id, superseded, receipt } of cases) {
-            const row = page.getByRole("listitem").filter({
-              has: page.locator(`a[href="/reports/${id}/1"]`),
-            });
-            const progress = row.getByText(receipt === "answered" ? "1 of 1 answered" : "0 of 1 answered", { exact: true });
-            expect(await progress.count()).toBe(1);
-            if (receipt === "answered") {
-              await expectSeparated(row.getByText("Completed", { exact: true }), progress);
-            }
-            if (superseded || receipt === "none") {
-              await expectSeparated(row.getByText(superseded ? "Superseded" : "Needs your decision", { exact: true }), progress);
-            }
-            if (superseded) {
-              await expectSeparated(progress, row.getByRole("link", { name: "Open version 2" }));
-            }
-            if (receipt === "sent") {
-              await expectSeparated(progress, row.getByText("Waiting for agent replies", { exact: true }));
-            }
-          }
+          for (const entry of cases) await expectRowSpaced(page, entry);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         }
       } finally {
