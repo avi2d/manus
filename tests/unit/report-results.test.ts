@@ -79,7 +79,7 @@ for (const { name, render } of renderers) {
     expect(inference?.querySelector("p")?.textContent).toBe("Unchecked");
   });
 
-  test(`shows partial claim checks instead of hiding uncertainty in the ${name}`, async () => {
+  test(`labels each listed partial claim and counts only the conclusion instead of an unattributed total in the ${name}`, async () => {
     const report = await Effect.runPromise(decodeDocument({
       ...research, claims: research.claims.map((claim) => ({ ...claim, checkStatus: "partially-checked" })),
     }));
@@ -87,13 +87,43 @@ for (const { name, render } of renderers) {
     const entry = [...board.values()][0];
     if (!entry) throw new Error("Missing report.");
     const document = new JSDOM(render(entry)).window.document;
-    expect(document.querySelector('section[aria-label="Already done"]')?.textContent).toContain("partially checked");
+    const done = document.querySelector('section[aria-label="Already done"]');
+    const listed = [...(done?.querySelectorAll("li") ?? [])];
+    expect(listed.map((item) => item.querySelector("p")?.textContent)).toEqual(["Partially checked"]);
+    expect(done?.textContent).toContain("1 claim partially checked.");
+  });
+
+  test(`marks a cited After record as After instead of its array position in the ${name}`, async () => {
+    const [diagram] = visual.diagrams;
+    if (!diagram) throw new Error("Missing diagram fixture.");
+    const report = await Effect.runPromise(decodeDocument({
+      ...visual, diagrams: [{ ...diagram, evidenceIds: [visual.afterEvidenceId] }],
+    }));
+    const board = await Effect.runPromise(makeBoard([report]));
+    const entry = [...board.values()][0];
+    if (!entry) throw new Error("Missing report.");
+    const document = new JSDOM(render(entry)).window.document;
+    const marker = document.querySelector(`a[href="#evidence-${visual.afterEvidenceId}"]`);
+    const card = document.getElementById(`evidence-${visual.afterEvidenceId}`);
+    expect(marker?.textContent).toBe("[After]");
+    expect(card?.querySelector("h3")?.textContent).toBe("After");
   });
 }
 
-test.each([false, true])("accepts status details notes only when the section exists (%s)", async (hasSteps) => {
-  const report = await Effect.runPromise(decodeDocument({ ...status, remainingSteps: hasSteps ? status.remainingSteps : [] }));
+test.each([
+  { name: "status with steps", sample: status },
+  { name: "status without steps", sample: { ...status, remainingSteps: [] } },
+  { name: "research", sample: research },
+  { name: "option choice", sample: choice },
+  { name: "review", sample: review },
+  { name: "visual review", sample: visual },
+])("accepts details notes on the $name page only when the page shows #details", async ({ sample }) => {
+  const report = await Effect.runPromise(decodeDocument(sample));
   if (report.type === "decision") throw new Error("Expected report.");
-  const result = checkNoteTarget(report, { kind: "section", sectionId: "details" });
-  expect(result === undefined).toBe(hasSteps);
+  const board = await Effect.runPromise(makeBoard([report]));
+  const entry = [...board.values()][0];
+  if (!entry) throw new Error("Missing report.");
+  const document = new JSDOM(reportPage(entry)).window.document;
+  const accepted = checkNoteTarget(report, { kind: "section", sectionId: "details" }) === undefined;
+  expect(accepted).toBe(document.getElementById("details") !== null);
 });

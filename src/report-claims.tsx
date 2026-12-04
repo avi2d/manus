@@ -45,7 +45,7 @@ function ClaimCard({ report, claim }: { readonly report: Report; readonly claim:
 const plurals = new Intl.PluralRules("en");
 
 function ResultClaim({ claim }: { readonly claim: Claim }) {
-  const label = claim.kind === "unknown" ? "Unknown" : claim.checkStatus === "not-checked" ? "Unchecked" : undefined;
+  const label = [claim.kind === "unknown" ? "Unknown" : undefined, claimCheckLabel(claim)].filter(Boolean).join(" · ");
   return <li className="space-y-1">
     {label ? <p className="text-sm text-muted-foreground">{label}</p> : null}
     <Markdown text={claim.text} />
@@ -68,18 +68,19 @@ function CheckNames({ checks, outcome }: {
 
 export function ReportResults({ report }: { readonly report: Report }): ReactElement | null {
   const claims = report.claims.filter((claim) => !claimAlreadyShown(report, claim));
-  const unchecked = report.claims.filter((claim) => claim.checkStatus === "not-checked" && claimAlreadyShown(report, claim)).length;
+  const shown = report.claims.filter((claim) => claimAlreadyShown(report, claim));
+  const unchecked = shown.filter((claim) => claim.checkStatus === "not-checked").length;
   const failed = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "failed") : [];
   const notRun = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "not-run") : [];
-  const partial = report.claims.filter((claim) => claim.checkStatus === "partially-checked");
-  if (!claims.length && !failed.length && !notRun.length && !partial.length && !unchecked) return null;
+  const partial = shown.filter((claim) => claim.checkStatus === "partially-checked").length;
+  if (!claims.length && !failed.length && !notRun.length && !partial && !unchecked) return null;
   return <div className="space-y-3">
     {claims.length ? <ul className="list-disc space-y-2 ps-5">
       {claims.map((claim) => <ResultClaim key={claim.claimId} claim={claim} />)}
     </ul> : null}
     <CheckNames checks={failed} outcome="failed" />
     <CheckNames checks={notRun} outcome="not run" />
-    {partial.length ? <p>{partial.length} {plurals.select(partial.length) === "one" ? "claim partially checked" : "claims partially checked"}.</p> : null}
+    {partial ? <p>{partial} {plurals.select(partial) === "one" ? "claim partially checked" : "claims partially checked"}.</p> : null}
     {unchecked ? <p>{unchecked} {plurals.select(unchecked) === "one" ? "claim not checked" : "claims not checked"}.</p> : null}
   </div>;
 }
