@@ -37,7 +37,6 @@ const Option = Schema.Struct(optionFields);
 const questionFields = {
   question: Markdown,
   options: Schema.TupleWithRest(Schema.Tuple([Option, Option]), [Option]),
-  recommendation: Recommendation,
 };
 
 const evidenceFields = {
@@ -119,7 +118,11 @@ const Brief = Schema.Struct({
   ...commonReportFields,
   type: Schema.Literal("brief"),
   nextStep: Schema.NullOr(Schema.Struct({ action: Markdown, owner: Actor })),
-  questions: Schema.Array(Schema.Struct({ questionId: Id, ...questionFields })),
+  questions: Schema.Array(Schema.Struct({
+    questionId: Id,
+    ...questionFields,
+    recommendation: Schema.optionalKey(Recommendation),
+  })),
 });
 
 const Research = Schema.Struct({
@@ -197,6 +200,7 @@ const Decision = Schema.Struct({
   decisionId: Id,
   report: Schema.Struct({ reportId: Id, version: PositiveInteger }),
   ...questionFields,
+  recommendation: Recommendation,
   selectedOptionId: Id,
   decidedBy: Actor,
   decidedAt: UtcTimestamp,
@@ -239,10 +243,10 @@ function checkReferences(
 function checkOptions(
   issues: Issue[],
   options: ReadonlyArray<{ readonly optionId: string }>,
-  recommendation: typeof Recommendation.Type,
+  recommendation: typeof Recommendation.Type | undefined,
 ): ReadonlySet<string> {
   const optionIds = collectIds(issues, options.map((option, i) => [option.optionId, ["options", i, "optionId"]]));
-  checkReference(issues, optionIds, recommendation.optionId, ["recommendation", "optionId"], "option");
+  if (recommendation) checkReference(issues, optionIds, recommendation.optionId, ["recommendation", "optionId"], "option");
   return optionIds;
 }
 

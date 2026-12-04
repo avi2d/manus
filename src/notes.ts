@@ -75,9 +75,11 @@ export function notesFor(store: NotesFile, reportId: string, version: number): N
   return { drafts, sent };
 }
 
-export function pendingDecisionChoice(notes: readonly SentNote[], questionId: string): SentNote | undefined {
-  return notes.find((note) => note.target.kind === "decision" && note.target.questionId === questionId &&
-    note.selectedOptionId !== undefined && note.answer === undefined);
+export type SentChoice = SentNote & { readonly selectedOptionId: string };
+
+export function sentDecisionChoice(notes: readonly SentNote[], questionId: string): SentChoice | undefined {
+  return notes.findLast((note): note is SentChoice => note.target.kind === "decision" &&
+    note.target.questionId === questionId && note.selectedOptionId !== undefined);
 }
 
 export function isChoiceLocked(
@@ -86,7 +88,7 @@ export function isChoiceLocked(
   selectedOptionId: string | undefined,
 ): boolean {
   if (target.kind !== "decision" || selectedOptionId === undefined) return false;
-  return pendingDecisionChoice(sent, target.questionId) !== undefined;
+  return sentDecisionChoice(sent, target.questionId) !== undefined;
 }
 
 function checkChoiceLock(
@@ -95,7 +97,7 @@ function checkChoiceLock(
 ): string | undefined {
   const sent = notesFor(store, note.reportId, note.version).sent;
   if (!isChoiceLocked(sent, note.target, note.selectedOptionId)) return undefined;
-  return "A choice is already sent for this question. Wait for the agent reply. To change your mind, send a text note without a selection.";
+  return "A choice is already sent for this question. To change your mind, send a text note without a selection.";
 }
 
 export function pendingNotes(store: NotesFile): readonly SentNote[] {
@@ -307,9 +309,9 @@ export const loadNotes = Effect.fnUntraced(function* (directory: string) {
   );
 });
 
-export const updateNotes = Effect.fnUntraced(function* (
+export const transactNotes = Effect.fnUntraced(function* <Updated extends { store: NotesFile }>(
   directory: string,
-  update: (store: NotesFile) => { store: NotesFile } | { error: string },
+  update: (store: NotesFile) => Updated | { error: string },
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -329,6 +331,7 @@ export const updateNotes = Effect.fnUntraced(function* (
       const current = yield* loadNotes(directory);
       const updated = update(current);
       if ("error" in updated) return yield* new NotesError({ status: 400, message: updated.error });
+      if (updated.store === current) return updated;
       yield* Effect.scoped(Effect.gen(function* () {
         const temporary = yield* fs.makeTempFileScoped({ directory: folder, prefix: "notes-" });
         yield* fs.writeFileString(temporary, JSON.stringify(updated.store));
@@ -336,10 +339,18 @@ export const updateNotes = Effect.fnUntraced(function* (
       })).pipe(
         Effect.mapError((cause) => new NotesError({ status: 500, message: "Cannot write the notes file: " + String(cause) })),
       );
-      return updated.store;
+      return updated;
     }),
     () => fs.remove(lock, { recursive: true }).pipe(
       Effect.mapError((cause) => new NotesError({ status: 500, message: "Cannot unlock the notes: " + String(cause) })),
     ),
   );
+});
+
+export const updateNotes = Effect.fnUntraced(function* (
+  directory: string,
+  update: (store: NotesFile) => { store: NotesFile } | { error: string },
+) {
+  const { store } = yield* transactNotes(directory, update);
+  return store;
 });

@@ -22,7 +22,7 @@ Both formats require the [five section fields](file-format.md#reports) in additi
 | `nextStep` | `null` if no step remains, or an object with `action` and an actor as `owner`. |
 | `limits` | Array of limits on the conclusion. |
 | `claims`, `evidence` | Arrays of the [version 1 records](file-format.md#claims-and-evidence). |
-| `questions` | Array of records with `questionId`, `question`, at least two `options`, and `recommendation`. |
+| `questions` | Array of records with `questionId`, `question`, at least two `options`, and an optional `recommendation`. |
 
 A claim has `claimId`, `kind`, `text`, `checkStatus`, and an array of `evidenceIds`.
 Set `kind` to `observation`, `inference`, or `unknown`.
@@ -33,6 +33,7 @@ Set its `kind` to `artifact` or `run`.
 A run also has `input`, `command`, `expectation` with `source` and `result`, `observedResult`, and `output`.
 An option has `optionId`, `label`, and `result`.
 A recommendation has `optionId` and `basis`.
+If you omit the recommendation, the reviewer must choose an option for that question themselves.
 IDs use letters, digits, dots, underscores, or hyphens, starting with a letter or digit.
 
 A question is not an answer.

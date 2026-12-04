@@ -7,6 +7,7 @@ import { Schema } from "effect";
 import { chromium } from "playwright-core";
 import { JSDOM } from "jsdom";
 
+import { lampContext, lampDiagramPart, lampOutline } from "../fixtures/lamp-brief.ts";
 import { cli, withBoard } from "./support/board.ts";
 
 const pilotFixture = fileURLToPath(new URL("../fixtures/malformed-quota-resets.html", import.meta.url));
@@ -61,7 +62,7 @@ test("rejects duplicate revisions without accepting invalid reports or overwriti
 test.each([
   { file: pilotFixture, question: "reset-policy", first: "keep-window", second: "fail-read" },
   { file: fileURLToPath(new URL("../../examples/option-choice.json", import.meta.url)), question: "question", first: "manual", second: "retry" },
-])("refuses competing choices from stale drafts and new forms until the agent replies: $question", async ({ file, question, first, second }) => {
+])("refuses competing choices from stale drafts even after the agent replies: $question", async ({ file, question, first, second }) => {
   const scratch = mkdtempSync(join(tmpdir(), "manus-choice-lock-"));
   try {
     const directory = join(scratch, "reports");
@@ -121,7 +122,7 @@ test.each([
       if (!textNote) throw new Error("A text note must remain sendable during the choice lock.");
       expect((await post("/notes/sends", textNote)).status).toBe(303);
       runPilotCommand("notes", "answer", directory, "--note", note.noteId, "--text", "Choice received.");
-      expect((await post("/notes/sends", stale)).status).toBe(303);
+      expect((await post("/notes/sends", stale)).status).toBe(400);
       expect((await post("/notes/sends", original)).status).toBe(303);
     });
   } finally {
@@ -209,8 +210,9 @@ test("publishes a report and returns one decision receipt instead of losing or d
         expect(receipt.acceptedAt).toBe(note.sentAt);
         expect(pending()).toEqual([]);
         await page.reload();
-        expect(await page.getByRole("radio").count()).toBe(3);
-        expect(await page.getByRole("button", { name: "Save decision draft" }).count()).toBe(1);
+        expect(await page.getByText("Completed", { exact: true }).count()).toBe(1);
+        expect(await page.getByRole("radio").count()).toBe(0);
+        expect(await page.getByRole("button", { name: "Save decision draft" }).count()).toBe(0);
         const card = page.locator("#note-" + note.noteId);
         expect(await card.getByText(reply, { exact: true }).count()).toBe(1);
         const timestamps = await card.locator("time").evaluateAll((items) => items.map((item) => item.getAttribute("datetime")));
@@ -226,6 +228,141 @@ test("publishes a report and returns one decision receipt instead of losing or d
     expect(copy).toContain("Proposed selection: Keep the window and report an unknown reset");
     expect(copy).not.toContain("<form");
     expect(copy).not.toContain("<button");
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}, 60000);
+
+function decisionBrief(reportId: string, version: number) {
+  const options = [
+    { optionId: "keep", label: "Keep it", result: "Leave it in place." },
+    { optionId: "move", label: "Move it", result: "Put it on the other desk." },
+  ];
+  const recommendation = { optionId: "keep", basis: "The cable reaches this desk." };
+  return {
+    records: {
+      ...lampOutline, schemaVersion: 1, type: "brief", reportId, version,
+      subject: "Desk lights", scope: "One desk", conclusion: "The timer works.",
+      author: { kind: "agent", name: "Desk agent" }, nextStep: null, limits: [], claims: [], evidence: [],
+      questions: [
+        { questionId: "lamp", question: "Where should the lamp go?", options, recommendation },
+        { questionId: "timer", question: "Where should the timer go?", options, recommendation },
+        { questionId: "cable", question: "Where should the cable go?", options },
+      ],
+    },
+    body: [lampContext, lampDiagramPart],
+  };
+}
+
+test("sends only open recommendations once and does not complete a revision before its last reply", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "manus-decision-review-"));
+  try {
+    const directory = join(scratch, "reports");
+    mkdirSync(directory);
+    writeFileSync(join(directory, "desk.report.json"), JSON.stringify(decisionBrief("desk", 1)));
+    writeFileSync(join(directory, "other.report.json"), JSON.stringify(decisionBrief("other", 1)));
+    await withBoard(directory, async (base) => {
+      const browser = await chromium.launch({ channel: "chrome" });
+      try {
+        const page = await browser.newPage();
+        const route = new URL("/reports/desk/1", base).href;
+        const pending = () => decodePilotPending(runPilotCommand("notes", "pending", directory));
+        const answer = (questionId: string, reply: string) => {
+          const note = pending().find((candidate) => candidate.reportId === "desk" && candidate.questionId === questionId);
+          if (!note) throw new Error("No sent choice for " + questionId);
+          runPilotCommand("notes", "answer", directory, "--note", note.noteId, "--text", reply);
+        };
+        const batch = page.getByRole("button", { name: "Do all as recommended", exact: true });
+        async function sendIndividual(questionId: string) {
+          const question = page.locator("#question-" + questionId);
+          await question.getByRole("radio", { name: "Move it" }).check();
+          await question.getByRole("button", { name: "Save decision draft" }).click();
+          await page.getByRole("button", { name: "Send", exact: true }).click();
+          await page.waitForURL(route + "#notes");
+        }
+        async function checkWaitScope() {
+          await page.goto(new URL("/reports/other/1", base).href);
+          await batch.click();
+          await page.waitForURL((url) => url.pathname === "/reports/other/1" && url.searchParams.has("recommendations"));
+          expect(pending().map(({ reportId, questionId, selectedOptionId }) => [reportId, questionId, selectedOptionId])).toEqual([
+            ["other", "lamp", "keep"], ["other", "timer", "keep"],
+          ]);
+          expect(runPilotCommand("notes", "wait", directory, "--timeout", "1")).toBe(runPilotCommand("notes", "pending", directory));
+          expect(runPilotCommand("notes", "wait", directory, "--report", "desk", "--timeout", "1").trim()).toBe("[]");
+        }
+
+        async function checkCompleted() {
+          await page.reload();
+          expect(await page.getByText("Completed", { exact: true }).count()).toBe(1);
+          expect(await page.getByText("3 of 3 answered", { exact: true }).count()).toBe(1);
+          expect(await page.getByRole("radio").count()).toBe(0);
+          expect(await batch.count()).toBe(0);
+          await page.goto(base.href);
+          const completed = page.getByRole("region", { name: "Inactive" });
+          expect(await completed.getByText("Completed", { exact: true }).count()).toBe(1);
+          await completed.getByText("Choices and agent replies", { exact: true }).click();
+          expect(await completed.getByText("Chosen by: Local reviewer", { exact: true }).count()).toBe(3);
+          expect(await completed.getByText("The cable moves.", { exact: true }).count()).toBe(1);
+        }
+
+        await checkWaitScope();
+        await page.goto(route);
+        await sendIndividual("lamp");
+        answer("lamp", "The lamp moves.");
+        await page.goto(route);
+        const request = page.waitForRequest((candidate) => candidate.method() === "POST" &&
+          new URL(candidate.url()).pathname === "/notes/recommendations");
+        const waiter = Bun.spawn([process.execPath, cli, "notes", "wait", directory, "--report", "desk", "--timeout", "8"], {
+          stdout: "pipe", stderr: "pipe",
+        });
+        try {
+          await Bun.sleep(400);
+          expect(waiter.exitCode).toBeNull();
+          await batch.click();
+          const payload = (await request).postData();
+          if (!payload) throw new Error("The recommendation form submitted no body.");
+          expect(await waiter.exited).toBe(0);
+          const received = decodePilotPending(await new Response(waiter.stdout).text());
+          expect(received).toEqual(pending().filter(({ reportId }) => reportId === "desk"));
+          expect(received.map(({ questionId, selectedOptionId }) => [questionId, selectedOptionId])).toEqual([["timer", "keep"]]);
+          await page.getByText("Skipped", { exact: true }).waitFor();
+          expect(await page.getByText("Skipped", { exact: true }).count()).toBe(1);
+          expect(await page.getByText("Already sent: Where should the lamp go?").count()).toBe(1);
+          expect(await page.getByText("No recommendation: Where should the cable go?").count()).toBe(1);
+          expect(await page.getByText("Sent: Move it", { exact: true }).count()).toBe(1);
+          const replay = await fetch(new URL("/notes/recommendations", base), {
+            method: "POST", redirect: "manual", headers: { Origin: base.origin },
+            body: new URLSearchParams(payload),
+          });
+          expect(replay.status).toBe(303);
+          expect(pending().filter(({ reportId }) => reportId === "desk")).toEqual([...received]);
+          answer("timer", "The timer stays.");
+          expect((await fetch(route).then((response) => response.text()))).toContain("2 of 3 answered");
+          await page.reload();
+          await sendIndividual("cable");
+          await page.goto(route);
+          expect(await page.getByText("Completed", { exact: true }).count()).toBe(0);
+          answer("cable", "The cable moves.");
+          await checkCompleted();
+        } finally {
+          if (waiter.exitCode === null) waiter.kill();
+          await waiter.exited;
+        }
+      } finally {
+        await browser.close();
+      }
+    });
+    const offline = join(scratch, "desk.html");
+    runPilotCommand("export", "desk", directory, "--out", offline);
+    const copy = new JSDOM(readFileSync(offline, "utf8"));
+    try {
+      const document = copy.window.document;
+      expect(document.body.textContent).toContain("Completed");
+      expect(document.querySelector("#question-cable")?.textContent).toContain("The cable moves.");
+      expect(document.querySelector("form")).toBeNull();
+    } finally {
+      copy.window.close();
+    }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

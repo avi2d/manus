@@ -11,8 +11,10 @@ import {
   notesFor,
   updateNotes,
   type NotesFile,
+  transactNotes,
   type NotesForRevision,
 } from "./notes.ts";
+import { sendRecommendations } from "./decision-review.ts";
 import type { DraftFormValues } from "./notes-view.tsx";
 import { noteKinds, parseTargetInput, type NoteKind } from "./note-targets.ts";
 import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
@@ -83,23 +85,31 @@ function showRevision(
   message: string | undefined,
   status: number,
   draftForm?: DraftFormValues,
+  recommendationError?: string,
 ): Response {
   return new Response("<!doctype html>" + reportPage(entry, assets.get(reportUrl(entry.report)), {
     notes,
     controls: true,
     draftForm,
-    ...(message === undefined ? {} : { message }),
+    recommendationError,
+    message,
   }), {
     status,
     headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
   });
 }
 
-function goRevision(entry: BoardEntry): Response {
+function goRevision(entry: BoardEntry, suffix = "#notes"): Response {
   return new Response(null, {
     status: 303,
-    headers: { ...headers, Location: reportUrl(entry.report) + "#notes" },
+    headers: { ...headers, Location: reportUrl(entry.report) + suffix },
   });
+}
+
+function recommendationReceipt(skippedSent: readonly string[]): string {
+  const params = new URLSearchParams({ recommendations: "sent" });
+  for (const id of skippedSent) params.append("skipped", id);
+  return "?" + params.toString() + "#questions";
 }
 
 type NotePath = "/notes/drafts" | "/notes/sends" | "/notes/discards";
@@ -137,7 +147,7 @@ const handleNotePost = Effect.fnUntraced(function* (
   if (request.headers.get("Origin") !== new URL(request.url).origin) {
     return new Response("Note changes require the board's own origin.", { status: 403, headers });
   }
-  if (path !== "/notes/drafts" && path !== "/notes/sends" && path !== "/notes/discards") {
+  if (path !== "/notes/drafts" && path !== "/notes/sends" && path !== "/notes/discards" && path !== "/notes/recommendations") {
     return new Response("<!doctype html>" + missingPage(), {
       status: 404,
       headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
@@ -155,8 +165,16 @@ const handleNotePost = Effect.fnUntraced(function* (
       headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
     });
   }
-  const outcome = yield* Effect.result(updateNotes(directory, (store) => changeNote(entry, store, form, path)));
-  if (Result.isSuccess(outcome)) return goRevision(entry);
+  const outcome = yield* Effect.result(
+    path === "/notes/recommendations"
+      ? transactNotes(directory, (store) => entry.state.kind === "active"
+        ? sendRecommendations(store, entry.report, formField(form, "key"), new Date().toISOString())
+        : { error: "This revision is not open for choices." }).pipe(
+          Effect.map(({ skippedSent }) => goRevision(entry, recommendationReceipt(skippedSent))),
+        )
+      : updateNotes(directory, (store) => changeNote(entry, store, form, path)).pipe(Effect.as(goRevision(entry))),
+  );
+  if (Result.isSuccess(outcome)) return outcome.success;
   const store = yield* loadNotes(directory).pipe(Effect.catchTag("NotesError", () => Effect.succeed(emptyNotes())));
   const draftForm = path === "/notes/drafts" ? {
     fromQuestion: formField(form, "from-question") === "yes",
@@ -166,7 +184,9 @@ const handleNotePost = Effect.fnUntraced(function* (
     selected: formField(form, "selected"),
   } : undefined;
   return showRevision(entry, assets, notesFor(store, entry.report.reportId, entry.report.version),
-    outcome.failure.message, "status" in outcome.failure ? outcome.failure.status : 500, draftForm);
+    path === "/notes/recommendations" ? undefined : outcome.failure.message,
+    "status" in outcome.failure ? outcome.failure.status : 500, draftForm,
+    path === "/notes/recommendations" ? outcome.failure.message : undefined);
 });
 
 const handleRequest = Effect.fnUntraced(function* (
@@ -194,7 +214,10 @@ const handleRequest = Effect.fnUntraced(function* (
       headers: { ...headers, "Content-Type": type + "; charset=utf-8" },
     });
   if (path === "/board.css") return respond(css, 200, "text/css");
-  if (path === "/") return respond("<!doctype html>" + boardPage(board.values()), 200, "text/html");
+  if (path === "/") {
+    const store = yield* loadNotes(directory);
+    return respond("<!doctype html>" + boardPage(board.values(), store), 200, "text/html");
+  }
   const svg = pictures.get(path);
   if (svg !== undefined) {
     return new Response(request.method === "HEAD" ? null : svg, {
@@ -208,6 +231,8 @@ const handleRequest = Effect.fnUntraced(function* (
   return respond("<!doctype html>" + reportPage(entry, assets.get(path), {
     notes: notesFor(store, entry.report.reportId, entry.report.version),
     controls: true,
+    recommendationReceipt: url.searchParams.get("recommendations") === "sent"
+      ? { skippedSent: url.searchParams.getAll("skipped") } : undefined,
   }), 200, "text/html");
 });
 

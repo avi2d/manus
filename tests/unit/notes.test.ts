@@ -494,12 +494,12 @@ test("keeps a text note sendable during the lock instead of blocking the change 
   expect(isChoiceLocked(sent, { kind: "decision", questionId: "question" }, undefined)).toBe(false);
 });
 
-test("frees the question after the agent reply instead of locking it past the answer", () => {
+test("keeps the sent choice locked after the reply instead of reopening a completed question", () => {
   const answered = {
     ...sentChoice("n-1"),
     answer: { text: "Retry keeps the filter.", answeredAt: "2026-01-01T09:02:00Z" },
   };
-  expect(isChoiceLocked([answered], { kind: "decision", questionId: "question" }, "manual")).toBe(false);
+  expect(isChoiceLocked([answered], { kind: "decision", questionId: "question" }, "manual")).toBe(true);
 });
 
 test("leaves the next question open instead of locking the whole revision", () => {

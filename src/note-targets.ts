@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import type { Report } from "./board.ts";
+import type { Brief } from "./brief.ts";
 import { bodyText, type BodyNode } from "./body-parts.ts";
 
 export const noteKinds = ["section", "table-row", "diagram", "decision"] as const;
@@ -130,15 +131,18 @@ function checkDiagramTarget(report: Report, diagramId: string): string | undefin
   return "The revision draws no diagram " + JSON.stringify(diagramId) + ". It draws " + quoted(diagrams) + ".";
 }
 
+export type ReportQuestion = Brief["questions"][number];
+
+export function reportQuestions(report: Report): readonly ReportQuestion[] {
+  if (report.type === "brief") return report.questions;
+  if (report.type !== "option-choice") return [];
+  const { question, options, recommendation } = report;
+  return [{ questionId: "question", question, options, recommendation }];
+}
+
 export function reportQuestionOptions(report: Report, questionId: string): NoteOption[] | undefined {
-  const take = (options: readonly NoteOption[]): NoteOption[] =>
-    options.map((option) => ({ optionId: option.optionId, label: option.label, result: option.result }));
-  if (report.type === "brief") {
-    const asked = report.questions.find((question) => question.questionId === questionId);
-    return asked === undefined ? undefined : take(asked.options);
-  }
-  if (report.type === "option-choice" && questionId === "question") return take(report.options);
-  return undefined;
+  return reportQuestions(report).find((question) => question.questionId === questionId)?.options
+    .map(({ optionId, label, result }) => ({ optionId, label, result }));
 }
 
 function checkDecisionTarget(report: Report, questionId: string): string | undefined {

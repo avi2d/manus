@@ -26,6 +26,12 @@ Join the `url` from `publish` to the loopback base URL from `serve` to open the 
 
 ## Send the choice
 
+To send all recommended choices at once, press **Do all as recommended**.
+The board skips questions with no recommendation or a choice already sent and lists them under **Skipped**.
+No draft is saved for a choice sent this way.
+
+To send questions one at a time:
+
 1. Under **Question**, pick an option.
    Add a note if the agent needs your reason.
 1. Press **Save decision draft**.
@@ -35,20 +41,22 @@ Join the `url` from `publish` to the loopback base URL from `serve` to open the 
    If a Send succeeds but you miss the response, retrying that draft cannot deliver it twice.
 
 After Send, the question shows **Sent** with your choice instead of the option form.
-Until the agent replies, you cannot save or send another choice for that question on the same revision.
+You can send one choice per question on each revision.
 This includes drafts saved in another tab.
 To change your mind, send a text note against the question with no proposed selection.
-After the agent replies, reload the report to choose again.
 
 ## Read the choice and write the reply
 
-List sent notes the agent has not answered:
+To wait for a sent note without checking by hand, run:
 
 ```sh
-bun src/cli.ts notes pending ./reports
+bun src/cli.ts notes wait ./reports --report malformed-quota-resets --timeout 60
 ```
 
-The command prints a JSON array.
+Omit `--report` to wait for notes from any report in the directory.
+The timeout is in seconds, from 1 to 3600, and defaults to 30.
+The command prints a JSON array as soon as notes are pending and prints `[]` if the wait expires.
+To list pending notes without waiting, run `bun src/cli.ts notes pending ./reports`.
 For a decision, match `reportId`, `version`, and `questionId` before using `selectedOptionId` as the person's choice.
 A text-only note can target the same question without making another choice.
 `text` holds any accompanying note.
@@ -60,13 +68,14 @@ bun src/cli.ts notes answer ./reports --note <noteId> --text "Received your choi
 
 The command prints a JSON receipt with `noteId`, `acceptedAt`, and `answeredAt`.
 The note no longer appears in `notes pending`.
-Reload the report to see the reply under **Review notes**.
-A sent choice and its reply stay on the report revision as review notes.
-They do not write a separate decision record or carry out the choice.
+Reload the report to see the reply and the number of questions the agent has answered.
+When the agent has replied to every sent choice and no questions remain open, the report and board show **Completed**.
+The report shows the choices as made by the local reviewer because the board does not ask reviewers to sign in.
+The choices and replies do not write a separate decision record or carry out the choices.
 
 ## Keep an offline copy
 
-Export the latest revision with its sent notes and replies:
+Export the latest revision with its progress, sent notes, and replies:
 
 ```sh
 bun src/cli.ts export malformed-quota-resets ./reports --out ./quota-review.html
