@@ -73,7 +73,9 @@ for (const { name, render } of renderers) {
     if (!entry) throw new Error("Missing report.");
     const document = new JSDOM(render(entry)).window.document;
     const items = [...document.querySelectorAll('section[aria-label="Already done"] li')];
-    const inference = items.find((item) => item.textContent?.includes(choice.claims[0]?.text ?? ""));
+    const [claim] = choice.claims;
+    if (!claim) throw new Error("Missing inference fixture.");
+    const inference = items.find((item) => item.textContent.includes(claim.text));
     expect(inference?.querySelector("p")?.textContent).toBe("Unchecked");
   });
 

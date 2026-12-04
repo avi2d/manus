@@ -58,7 +58,7 @@ A run also records its input, command, the source and value of an independent ex
 Use a UTC timestamp such as `2026-01-01T09:00:00Z`.
 Add an optional `checks` array of Markdown strings for verification steps that do not belong to a single evidence record.
 The board and offline copy show evidence records and checks at the bottom in a section that starts collapsed.
-Claim text and unsuccessful check summaries stay visible in **Already done**.
+Claim text and unsuccessful check summaries stay visible above the proof.
 
 ## Decisions
 

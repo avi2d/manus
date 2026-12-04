@@ -58,6 +58,14 @@ function claimAlreadyShown(report: Report, claim: Claim): boolean {
     claimStatement(report, claim)?.place === "evidence";
 }
 
+function CheckNames({ checks, outcome }: {
+  readonly checks: readonly { readonly name: string }[];
+  readonly outcome: "failed" | "not run";
+}): ReactElement | null {
+  return checks.length ? <p>{checks.length} {plurals.select(checks.length) === "one" ? "check" : "checks"} {outcome}: {checks.map((check, index) =>
+    <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null;
+}
+
 export function ReportResults({ report }: { readonly report: Report }): ReactElement | null {
   const claims = report.claims.filter((claim) => !claimAlreadyShown(report, claim));
   const unchecked = report.claims.filter((claim) => claim.checkStatus === "not-checked" && claimAlreadyShown(report, claim)).length;
@@ -69,10 +77,8 @@ export function ReportResults({ report }: { readonly report: Report }): ReactEle
     {claims.length ? <ul className="list-disc space-y-2 ps-5">
       {claims.map((claim) => <ResultClaim key={claim.claimId} claim={claim} />)}
     </ul> : null}
-    {failed.length ? <p>{failed.length} {plurals.select(failed.length) === "one" ? "check failed" : "checks failed"}: {failed.map((check, index) =>
-      <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null}
-    {notRun.length ? <p>{notRun.length} {plurals.select(notRun.length) === "one" ? "check not run" : "checks not run"}: {notRun.map((check, index) =>
-      <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null}
+    <CheckNames checks={failed} outcome="failed" />
+    <CheckNames checks={notRun} outcome="not run" />
     {partial.length ? <p>{partial.length} {plurals.select(partial.length) === "one" ? "claim partially checked" : "claims partially checked"}.</p> : null}
     {unchecked ? <p>{unchecked} {plurals.select(unchecked) === "one" ? "claim not checked" : "claims not checked"}.</p> : null}
   </div>;
