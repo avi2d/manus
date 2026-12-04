@@ -1,6 +1,11 @@
 import { MainText, type Markdown } from "./markdown.ts";
 
-export function outlineSchema(text: typeof Markdown) {
+export type Outline = Record<
+  "Goal and expected result" | "Current situation and facts" | "Already done" | "Constraints and inputs" | "Clear ask",
+  typeof Markdown
+>;
+
+export function outlineSchema(text: typeof Markdown): Outline {
   return {
     "Goal and expected result": text,
     "Current situation and facts": text,

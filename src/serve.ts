@@ -26,7 +26,7 @@ import { buildStyles } from "./styles.ts";
 
 class BoardError extends Schema.TaggedError<BoardError>()("BoardError", { message: Schema.String }) {}
 
-export const readDocument = Effect.fnUntraced(function*(name: string, source: string, authoring = false) {
+export const readDocument = Effect.fnUntraced(function*(name: string, source: string, authoring: boolean | undefined = false) {
   const format = briefFormat(name);
   if (format) return yield* decodeBrief(source, format, authoring);
   return yield* (authoring ? decodeDocumentJson(source) : decodeStoredDocumentJson(source));

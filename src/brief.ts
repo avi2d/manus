@@ -182,7 +182,7 @@ const decodeRichBrief = Effect.fnUntraced(function*(source: string, authoring: b
   }, authoring);
 });
 
-export const decodeBrief = Effect.fnUntraced(function*(source: string, format: NonNullable<ReturnType<typeof briefFormat>>, authoring = true) {
+export const decodeBrief = Effect.fnUntraced(function*(source: string, format: NonNullable<ReturnType<typeof briefFormat>>, authoring: boolean | undefined = true) {
   if (source.length > 1_000_000) return yield* problem(1, "Keep the report under one million characters.");
   return yield* (format === "html" ? decodeHtmlBrief(source, authoring) : decodeRichBrief(source, authoring));
 });
