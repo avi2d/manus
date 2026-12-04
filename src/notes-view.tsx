@@ -88,7 +88,7 @@ function NewDraftForm({ reportId, version, canSelect, values }: {
   const id = useId();
   return <RecordCard>
     <h3 className="font-semibold">New note</h3>
-    <form method="post" action="/notes/drafts#notes" className="space-y-4">
+    <form method="post" action="/notes/drafts" className="space-y-4">
       <input type="hidden" name="report" value={reportId} />
       <input type="hidden" name="version" value={version} />
       <FieldGroup className="gap-4">
