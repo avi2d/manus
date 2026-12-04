@@ -107,14 +107,14 @@ function SkippedQuestions({ reviews, receipt }: {
     return [];
   });
   if (!skipped.length) return null;
-  return <div className="space-y-1 text-sm text-muted-foreground">
-    <p className="font-medium">{receipt ? "Skipped" : "Won’t send"}</p>
-    <ul className="list-disc space-y-1 ps-5">
+  return <RecordCard>
+    <p className="text-sm font-medium">{receipt ? "Skipped" : "Won’t send"}</p>
+    <ul className="list-disc space-y-1 ps-5 text-sm text-muted-foreground">
       {skipped.map(({ question, reason, href }) => <li key={question.questionId}>
         {reason}: <Link href={href}><Markdown text={question.question} inline /></Link>
       </li>)}
     </ul>
-  </div>;
+  </RecordCard>;
 }
 
 export function Questions({ report, reviews, canChoose, failure, receipt, recommendationError }: {

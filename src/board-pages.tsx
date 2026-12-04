@@ -107,7 +107,7 @@ function CompletedBadge() {
 function QuestionProgress({ entry, reviews }: Omit<BoardRow, "complete">) {
   if (entry.state.kind === "complete" && !reviews.some(({ choice }) => choice)) return null;
   const { answered, total } = decisionProgress(reviews);
-  return total > 0 ? <p className="text-sm text-muted-foreground">{answered} of {total} answered</p> : null;
+  return total > 0 ? <Badge variant="secondary">{answered} of {total} answered</Badge> : null;
 }
 
 function CompletedChoices({ reviews }: { readonly reviews: readonly QuestionReview[] }) {
