@@ -105,7 +105,7 @@ export const renderDiagram = Effect.fnUntraced(function*(diagram: string, source
   return sanitizeSvg(result.svg);
 });
 
-export function diagramHash(source: string, notation: DiagramNotation = "mermaid"): string {
+export function diagramHash(source: string, notation: DiagramNotation): string {
   return new Bun.CryptoHasher("sha256").update(rendererVersions[notation] + "\n" + source).digest("hex").slice(0, 16);
 }
 
@@ -113,7 +113,7 @@ function reportStem(file: string): string {
   return file.replace(/\.(?:json|html)$/, "");
 }
 
-export function diagramFileName(file: string, diagramKey: string, source: string, notation: DiagramNotation = "mermaid"): string {
+export function diagramFileName(file: string, diagramKey: string, source: string, notation: DiagramNotation): string {
   return reportStem(file) + ".diagram." + diagramKey + "." + diagramHash(source, notation) + ".svg";
 }
 

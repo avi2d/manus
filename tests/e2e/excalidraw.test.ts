@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { JSDOM } from "jsdom";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -68,21 +69,31 @@ function checkLampPicture(drawing: string): void {
   expect(drawing).not.toMatch(/https?:\/\/(?!www\.w3\.org\/)/);
 }
 
-test("embeds the same native picture and scene in the export instead of leaving links to the board", async () => {
+test("keeps a wide Excalidraw export in a scroll region instead of shrinking it or linking to the board", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-excalidraw-"));
   try {
     const input = join(directory, "reports");
     const output = join(directory, "offline.html");
-    await Bun.write(join(input, "lamp.html"), fixture);
+    const wideBrief = (await fixture.text()).replace('"width":230', '"width":1200');
+    await Bun.write(join(input, "lamp.html"), wideBrief);
     const run = Bun.spawnSync([process.execPath, cli, "export", "lamp-excalidraw", input, "--out", output]);
     expect(run.exitCode, run.stderr.toString()).toBe(0);
     const page = await Bun.file(output).text();
     const svg = page.match(/<img src="data:image\/svg\+xml;charset=utf-8,([^"]+)"/)?.[1];
     if (svg === undefined) throw new Error("Expected an inline SVG image.");
-    checkLampPicture(decodeURIComponent(svg));
+    const drawing = decodeURIComponent(svg);
+    checkLampPicture(drawing);
+    const picture = new JSDOM(drawing, { contentType: "image/svg+xml" }).window.document.documentElement;
+    expect(Number(picture.getAttribute("width"))).toBeGreaterThan(1200);
+    const pageDocument = new JSDOM(page).window.document;
+    const region = pageDocument.querySelector("figure img")?.parentElement;
+    expect(region?.classList.contains("diagram-picture")).toBe(true);
+    expect(region?.getAttribute("role")).toBe("region");
+    expect(region?.getAttribute("aria-label")).toBe("Desk lamp timer diagram");
+    expect(region?.getAttribute("tabindex")).toBe("0");
     const scene = page.match(/href="data:application\/json;base64,([^"]+)" download="lamp-excalidraw-v1-body-1.excalidraw"/)?.[1];
     if (scene === undefined) throw new Error("Expected an inline scene attachment.");
-    expect(Buffer.from(scene, "base64").toString()).toBe(lampScene(await fixture.text()));
+    expect(Buffer.from(scene, "base64").toString()).toBe(lampScene(wideBrief));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

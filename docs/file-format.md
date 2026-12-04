@@ -105,7 +105,8 @@ Inline text fields such as subjects, option labels, and criteria hold only text 
 The board shows report-level diagrams after the conclusion and before detailed records.
 Each diagram is a titled figure with its description and links to its evidence.
 Mermaid diagrams show the source as code.
-Excalidraw diagrams offer a scene download and a link to the full-size SVG.
+Pictures keep their natural width and scroll horizontally when they do not fit.
+Excalidraw diagrams offer a scene download, and the board links to the full-size SVG.
 A diagram inside a report body shows the figure without evidence links.
 Each diagram, at report level or inside a brief body, is drawn to a sanitized SVG file beside the report.
 Drawing happens when `manus render [dir]` runs and when `manus serve` starts.
@@ -131,6 +132,7 @@ The export command writes the current revision of one report as a single HTML fi
 The file inlines the board styles and each drawn picture, and carries the recorded answers.
 It holds no scripts, forms, handlers, or external references.
 Excalidraw pictures and their source downloads are included in the HTML file.
+Wide pictures scroll horizontally at their natural size, with no separate full-size link.
 Links to other reports become plain text, and a diagram with no picture keeps its title, description, and source.
 
 ## What validation checks

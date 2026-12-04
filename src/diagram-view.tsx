@@ -31,11 +31,9 @@ export function DiagramFigure({ diagram, id, name, assets }: {
   return <figure className="diagram-figure" id={id} tabIndex={id ? -1 : undefined}>
     <figcaption><Markdown text={title} inline /></figcaption>
     {error !== undefined ? <p role="alert">Diagram "{name}" did not render: {error}</p> : null}
-    {image === undefined ? null : notation === "excalidraw"
-      ? <div className="diagram-preview"><img src={image} alt={alt} aria-describedby={descriptionId} /></div>
-      : <div className="diagram-picture" role="region" aria-label={alt + " diagram"} tabIndex={0}>
-        <img src={image} alt={alt} aria-describedby={descriptionId} />
-      </div>}
+    {image === undefined ? null : <div className="diagram-picture" role="region" aria-label={alt + " diagram"} tabIndex={0}>
+      <img src={image} alt={alt} aria-describedby={descriptionId} />
+    </div>}
     <div id={descriptionId}><Markdown text={description} /></div>
     {download === undefined ? null : <ul role="list" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
       <li><Link href={download.href} download={download.file}>Download .excalidraw</Link></li>
