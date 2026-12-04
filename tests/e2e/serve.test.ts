@@ -318,7 +318,7 @@ test("shows one shared reversibility result instead of repeating it under both o
       const page = await html(base, "/reports/csv-retry/1");
       const comparison = boardList(page, "details");
       expect(comparison.split(reversibility)).toHaveLength(2);
-      expect(comparison).toMatch(new RegExp(`<td colSpan="2"[^>]*><div[^>]*><p>${reversibility}`));
+      expect(comparison).toMatch(new RegExp(`<td [^>]*colSpan="2"[^>]*><div[^>]*><p>${reversibility}`));
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });

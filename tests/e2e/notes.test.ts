@@ -384,8 +384,9 @@ test("sends the keyboard-selected option instead of the first option on a script
         await page.keyboard.press("ArrowDown");
         const second = page.getByRole("radio", { name: "Reset filters" });
         expect(await second.isChecked()).toBe(true);
-        expect(await second.evaluate((radio) => radio.matches(":focus-visible") &&
-          getComputedStyle(radio).boxShadow.includes("0px 0px 3px"))).toBe(true);
+        await page.waitForFunction(() => document.activeElement?.matches(":focus-visible") === true &&
+          getComputedStyle(document.activeElement).boxShadow.includes("0px 0px 3px"));
+        expect(await second.evaluate((radio) => radio === document.activeElement)).toBe(true);
         await page.keyboard.press("Tab");
         const note = page.getByRole("textbox", { name: "Note (optional)", exact: true });
         expect(await note.evaluate((field) => field === document.activeElement)).toBe(true);
