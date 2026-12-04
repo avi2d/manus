@@ -103,7 +103,7 @@ flowchart TD
   <caption>Results for a malformed absolute reset</caption>
   <thead><tr><th>Provider</th><th>With a valid delay</th><th>Without a delay</th></tr></thead>
   <tbody>
-    <tr><td>Claude</td><td>Rejects the read<a href="#evidence-collector-replay">Collector replay</a></td><td>Rejects the read</td></tr>
+    <tr><td>Claude</td><td><a href="#evidence-collector-replay">Rejects the read</a></td><td>Rejects the read</td></tr>
     <tr><td>Codex</td><td>Uses the delay</td><td>Keeps quota without a reset</td></tr>
     <tr><td>OpenCode Go</td><td>Uses the delay</td><td>Keeps quota without a reset</td></tr>
   </tbody>
@@ -111,7 +111,7 @@ flowchart TD
 <section>
   <h2>What a null reset changes</h2>
   <p>Subquo keeps the measured percentage and caps freshness at the first known reset or two minutes. The pick helper still refuses a window with an unknown reset.</p>
-  <p>Firstmate ranks known headroom, but cannot skip a floor or set a wake time from an unknown reset.<a href="#evidence-reader-replay">Firstmate replay</a></p>
+  <p>Firstmate ranks known headroom, but cannot skip a floor or set a wake time from <a href="#evidence-reader-replay">an unknown reset</a>.</p>
 </section>
 <section>
   <h2>What stays out of the proposed change</h2>

@@ -71,7 +71,9 @@ test("opens the collapsed evidence at the cited record instead of following an i
         const marker = page.getByRole("link", { name: "Evidence 1", exact: true });
         expect(await disclosure.evaluate((details) => details.hasAttribute("open"))).toBe(false);
         expect(await page.getByRole("heading", { name: "Verification steps" }).count()).toBe(0);
-        expect(await page.getByRole("link", { name: "Collector replay", exact: true }).count()).toBe(0);
+        const citedCell = page.getByRole("cell").filter({ has: marker });
+        expect(await citedCell.textContent()).toBe("Rejects the read[1]");
+        expect(await citedCell.getByRole("link", { name: "Rejects the read", exact: true }).count()).toBe(0);
         expect(await marker.textContent()).toBe("[1]");
         await marker.press("Enter");
         await target.waitFor({ state: "visible" });

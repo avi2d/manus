@@ -21,7 +21,7 @@ const records = {
 const cases = [
   { name: "base-commit HTML", file: "legacy.html", id: "malformed-quota-resets",
     source: readFileSync(new URL("../fixtures/legacy-quota-resets.html", import.meta.url), "utf8"),
-    text: "Malformed absolute quota resets" },
+    text: "The collector replay[1] exercised refresh", citation: { href: "#evidence-collector-replay", marker: "[1]" } },
   { name: "JSON", file: "legacy.json", id: research.reportId,
     source: JSON.stringify({ ...research, scope: longText, conclusion: "Read the [quota guide](https://example.com/quota)." }),
     text: "quota guide" },
@@ -33,7 +33,16 @@ const cases = [
     text: "quota guide" },
 ];
 
-test.each(cases)("reads stored $name without weakening validate or publish", async ({ file, id, source, text }) => {
+function expectStoredText(html: string, { text, citation }: typeof cases[number]) {
+  const article = JSDOM.fragment(html).querySelector("article");
+  expect(article?.textContent).toContain(text);
+  if (citation) {
+    expect(article?.querySelector(`sup a[href="${citation.href}"]`)?.textContent).toBe(citation.marker);
+  }
+}
+
+test.each(cases)("keeps stored $name text intact without weakening validate or publish", async (sample) => {
+  const { file, id, source } = sample;
   const root = mkdtempSync(join(process.cwd(), ".stored-prose-"));
   const board = join(root, "board");
   mkdirSync(board);
@@ -47,11 +56,11 @@ test.each(cases)("reads stored $name without weakening validate or publish", asy
     expect(run("render", board).code).toBe(0);
     const copy = join(root, "copy.html");
     expect(run("export", id, board, "--out", copy).code).toBe(0);
-    expect(JSDOM.fragment(readFileSync(copy, "utf8")).querySelector("article")?.textContent).toContain(text);
+    expectStoredText(readFileSync(copy, "utf8"), sample);
     await withBoard(board, async (base) => {
       const response = await fetch(new URL("/reports/" + id + "/1", base));
       expect(response.status).toBe(200);
-      expect(JSDOM.fragment(await response.text()).querySelector("article")?.textContent).toContain(text);
+      expectStoredText(await response.text(), sample);
     });
     expect(run("notes", "pending", board).code).toBe(0);
     const fresh = join(root, "fresh.json");

@@ -67,8 +67,8 @@ Keep each paragraph or bullet to 35 words.
 | Inline parts | `strong`, `em`, `code`, `br`, and `a`. |
 
 Use one `href` on a link.
-Use `#evidence-ID` to add a numbered marker for an evidence record, such as `<a href="#evidence-timer-run">Timer run</a>`.
-The marker replaces the link text and opens the record in **Evidence and checks**.
+Wrap the words you want to cite in a `#evidence-ID` link, such as `The <a href="#evidence-timer-run">timer run</a> passed.`
+The report keeps the words in the sentence and adds a numbered marker that opens the record in **Evidence and checks**.
 Put the source URL in the evidence record or a verification step, not in the body.
 Use `#question-ID` to link to a question.
 Do not nest links.

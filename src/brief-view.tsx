@@ -1,4 +1,4 @@
-import { createElement, type ReactElement, type ReactNode } from "react";
+import { createElement, Fragment, type ReactElement, type ReactNode } from "react";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "./components/ui/table.tsx";
 import { bodyDiagramKey, bodyDiagrams, bodyText, linkedEvidenceId, type BodyNode, type BodyTag } from "./body-parts.ts";
 import type { Brief } from "./brief.ts";
@@ -42,7 +42,7 @@ function part(
   if (node.tag === "a") {
     const id = linkedEvidenceId(node.href);
     return id === undefined ? <a key={key} href={node.href} className="text-link">{children}</a>
-      : <EvidenceMarker key={key} report={report} id={id} />;
+      : <Fragment key={key}>{children}<EvidenceMarker report={report} id={id} /></Fragment>;
   }
   if (node.tag === "table") {
     const [caption] = node.children;
