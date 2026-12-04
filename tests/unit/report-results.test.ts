@@ -29,8 +29,10 @@ for (const { name, render } of renderers) {
       const entry = [...board.values()][0];
       if (!entry) throw new Error("Missing report.");
       const document = new JSDOM(render(entry)).window.document;
+      document.querySelector("#evidence")?.closest("details")?.remove();
+      const main = document.querySelector("article")?.textContent;
+      for (const claim of sample.claims) expect(main).toContain(claim.text);
       const done = document.querySelector('section[aria-label="Already done"]');
-      for (const claim of sample.claims) expect(done?.textContent).toContain(claim.text);
       expect(done?.querySelector('a[href^="#evidence-"]')).toBeNull();
     },
   );

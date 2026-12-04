@@ -52,20 +52,29 @@ function ResultClaim({ claim }: { readonly claim: Claim }) {
   </li>;
 }
 
+function claimAlreadyShown(report: Report, claim: Claim): boolean {
+  if (claim.text === report.conclusion) return true;
+  return report.type === "option-choice" && claim.text === report.recommendation.basis &&
+    claimStatement(report, claim)?.place === "evidence";
+}
+
 export function ReportResults({ report }: { readonly report: Report }): ReactElement | null {
+  const claims = report.claims.filter((claim) => !claimAlreadyShown(report, claim));
+  const unchecked = report.claims.filter((claim) => claim.checkStatus === "not-checked" && claimAlreadyShown(report, claim)).length;
   const failed = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "failed") : [];
   const notRun = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "not-run") : [];
   const partial = report.claims.filter((claim) => claim.checkStatus === "partially-checked");
-  if (!report.claims.length && !failed.length && !notRun.length) return null;
+  if (!claims.length && !failed.length && !notRun.length && !partial.length && !unchecked) return null;
   return <div className="space-y-3">
-    {report.claims.length ? <ul className="list-disc space-y-2 ps-5">
-      {report.claims.map((claim) => <ResultClaim key={claim.claimId} claim={claim} />)}
+    {claims.length ? <ul className="list-disc space-y-2 ps-5">
+      {claims.map((claim) => <ResultClaim key={claim.claimId} claim={claim} />)}
     </ul> : null}
     {failed.length ? <p>{failed.length} {plurals.select(failed.length) === "one" ? "check failed" : "checks failed"}: {failed.map((check, index) =>
       <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null}
     {notRun.length ? <p>{notRun.length} {plurals.select(notRun.length) === "one" ? "check not run" : "checks not run"}: {notRun.map((check, index) =>
       <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null}
     {partial.length ? <p>{partial.length} {plurals.select(partial.length) === "one" ? "claim partially checked" : "claims partially checked"}.</p> : null}
+    {unchecked ? <p>{unchecked} {plurals.select(unchecked) === "one" ? "claim not checked" : "claims not checked"}.</p> : null}
   </div>;
 }
 

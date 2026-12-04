@@ -335,11 +335,16 @@ test("does not repeat report options or their question when a decision records t
   });
 });
 
-test("keeps each research finding and limit once instead of repeating the same text across sections", async () => {
+test("does not repeat a research conclusion in the main text or hide an observed finding in the proof", async () => {
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/csv-export/1");
-    expect(page.split("18 строк данных без заголовка.")).toHaveLength(2);
-    expect(page.split("Число строк совпало с числом выбранных заказов.")).toHaveLength(2);
+    const boundary = page.indexOf('id="evidence"');
+    expect(boundary).toBeGreaterThan(0);
+    const main = page.slice(0, boundary);
+    const proof = page.slice(boundary);
+    expect(main.split("18 строк данных без заголовка.")).toHaveLength(2);
+    expect(proof.split("18 строк данных без заголовка.")).toHaveLength(2);
+    expect(main.split("Число строк совпало с числом выбранных заказов.")).toHaveLength(2);
     expect(page.split("Повторное скачивание после обрыва сети.")).toHaveLength(2);
     expect(page).not.toContain("Сбой сети не проверяли");
     expect(page).not.toContain('id="claim-network-retry"');
@@ -390,7 +395,9 @@ test("links the option basis to the evidence that states it instead of to a clai
       expect(basis).toContain(">[1]</a>");
       expect(page).not.toContain("See supporting claim");
       expect(claimCard(page, "retry-preserves-filter")).toContain('href="#evidence-filter-run">See Evidence 1</a>');
-      expect(page.split(choice.recommendation.basis)).toHaveLength(3);
+      const boundary = page.indexOf('id="evidence"');
+      expect(page.slice(0, boundary).split(choice.recommendation.basis)).toHaveLength(2);
+      expect(page.slice(boundary).split(choice.recommendation.basis)).toHaveLength(2);
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });
