@@ -178,7 +178,7 @@ test("publishes a report and returns one decision receipt instead of losing or d
         mkdirSync(lock);
         try {
           expect(await clickSend()).toBe(500);
-          expect(await page.getByRole("status").textContent()).toContain("Cannot lock the notes");
+          expect(await page.getByRole("alert").textContent()).toContain("Cannot lock the notes");
           expect(await page.getByText("Proposed selection: Keep the window and report an unknown reset").count()).toBe(1);
           expect(pending()).toEqual([]);
         } finally {

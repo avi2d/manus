@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { Badge } from "./components/ui/badge.tsx";
+import { Button } from "./components/ui/button.tsx";
+import { Card, CardContent, CardHeader } from "./components/ui/card.tsx";
 import type { reportOutline } from "./report-outline.ts";
 import { reportType, reportUrl, type BoardEntry, type Decision, type Report } from "./board.ts";
 import { BriefBody, BriefOpening, openingBodyDiagram } from "./brief-view.tsx";
@@ -13,7 +16,6 @@ import { Diagrams, ReportConstraints, ReportDetails, ReportFacts, StatusReplies 
 import { ClaimSection } from "./report-claims.tsx";
 import { Decisions } from "./report-decisions.tsx";
 import { EvidenceSection } from "./report-evidence.tsx";
-import { Badge, Card, CardContent, CardHeader } from "./ui.tsx";
 
 function stepOwner({ report }: BoardEntry): Report["author"] | null {
   if (report.type === "brief") return report.nextStep?.owner ?? null;
@@ -69,12 +71,7 @@ function RowSummary({ entry }: { readonly entry: BoardEntry }) {
 }
 
 function StatusBadge({ entry }: { readonly entry: BoardEntry }) {
-  const attention = waitsForPerson(entry);
-  const indicator = attention ? "bg-amber-500" : entry.state.kind === "complete" ? "bg-emerald-500" : null;
-  return <Badge className={attention ? "border-amber-500/60 text-foreground" : "text-muted-foreground"} variant="outline">
-    {indicator ? <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${indicator}`} /> : null}
-    {stateLabel(entry)}
-  </Badge>;
+  return <Badge variant={waitsForPerson(entry) ? "secondary" : "outline"}>{stateLabel(entry)}</Badge>;
 }
 
 function ReportLabel({ entry }: { readonly entry: BoardEntry }) {
@@ -110,7 +107,7 @@ function CompletedBadge() {
 function QuestionProgress({ entry, reviews }: Omit<BoardRow, "complete">) {
   if (entry.state.kind === "complete" && !reviews.some(({ choice }) => choice)) return null;
   const { answered, total } = decisionProgress(reviews);
-  return total > 0 ? <p className="text-sm text-muted-foreground">{answered} of {total} answered</p> : null;
+  return total > 0 ? <Badge variant="secondary">{answered} of {total} answered</Badge> : null;
 }
 
 function CompletedChoices({ reviews }: { readonly reviews: readonly QuestionReview[] }) {
@@ -130,8 +127,8 @@ function BoardRowStatus({ entry, reviews, complete }: BoardRow) {
     <div className="flex flex-wrap gap-2">
       <CompletedBadge />
       {superseded ? <StatusBadge entry={entry} /> : null}
+      <QuestionProgress entry={entry} reviews={reviews} />
     </div>
-    <QuestionProgress entry={entry} reviews={reviews} />
     {superseded ? <RowSummary entry={entry} /> : null}
     <CompletedChoices reviews={reviews} />
   </div>;
@@ -142,8 +139,10 @@ function BoardRowStatus({ entry, reviews, complete }: BoardRow) {
   </div>;
   const waiting = waitsForPerson(entry);
   return <div className="min-w-0 space-y-1.5">
-    {entry.state.kind !== "active" || waiting ? <StatusBadge entry={entry} /> : null}
-    <QuestionProgress entry={entry} reviews={reviews} />
+    <div className="flex flex-wrap items-center gap-2 empty:hidden">
+      {entry.state.kind !== "active" || waiting ? <StatusBadge entry={entry} /> : null}
+      <QuestionProgress entry={entry} reviews={reviews} />
+    </div>
     <div className={waiting ? "font-medium" : "text-sm text-muted-foreground"}><RowSummary entry={entry} /></div>
   </div>;
 }
@@ -213,12 +212,12 @@ function BriefJumps({ entry }: { readonly entry: BoardEntry }) {
 
 function Summary({ entry }: { readonly entry: BoardEntry }) {
   const { report } = entry;
-  return <Card className="min-w-0 gap-3 py-4">
-    <CardHeader className="px-4 sm:px-5">
+  return <Card className="min-w-0 gap-0 border-0 bg-muted/50 py-3 shadow-none">
+    <CardContent className="space-y-2 px-4">
       <h3 id="conclusion" className="sr-only">Conclusion</h3>
       <Markdown text={report.conclusion} />
       <BriefJumps entry={entry} />
-    </CardHeader>
+    </CardContent>
   </Card>;
 }
 
@@ -295,10 +294,16 @@ function RevisionNotes({ report, view, canSelect }: {
 function OutlineSection({ report, title, children }: {
   readonly report: Report; readonly title: keyof typeof reportOutline; readonly children?: ReactNode;
 }) {
-  return <section aria-label={title} className="rounded-xl border bg-card p-4 shadow-sm sm:p-6">
-    <h2 className="mb-2 text-xl font-semibold">{title}</h2>
-    <Markdown text={report[title]} />
-    {children ? <div className="mt-4 space-y-4">{children}</div> : null}
+  return <section aria-label={title}>
+    <Card className="min-w-0 gap-2 py-4 sm:py-6">
+      <CardHeader className="px-4 sm:px-6">
+        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+      </CardHeader>
+      <CardContent className="space-y-4 px-4 sm:px-6">
+        <Markdown text={report[title]} />
+        {children ? <div className="space-y-4">{children}</div> : null}
+      </CardContent>
+    </Card>
   </section>;
 }
 
@@ -312,8 +317,7 @@ function ReportHeader({ entry, reviews, complete }: BoardRow) {
       {state.kind === "superseded" || (!complete && (state.kind === "complete" ||
         (report.type === "option-choice" && waitsForPerson(entry) && reviews.some(({ choice }) => !choice))))
         ? <StatusBadge entry={entry} /> : null}
-      {report.type === "visual-review" ? <Badge variant="outline"
-        className={report.verdict === "accept" ? "text-muted-foreground" : "border-amber-500/60 text-foreground"}>
+      {report.type === "visual-review" ? <Badge variant={report.verdict === "accept" ? "outline" : "destructive"}>
         {report.verdict === "accept" ? "Accepted" : "Changes needed"}
       </Badge> : null}
     </div>
@@ -350,13 +354,13 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
   const hasOpenQuestions = reviews.some(({ choice }) => !choice);
   const showSidebar = hasSidebar(entry) && (!reviews.length || hasOpenQuestions);
   const openingDiagram = report.type === "brief" ? openingBodyDiagram(report) : undefined;
-  return page(markdownTitle(report.subject), <article className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
+  return page(markdownTitle(report.subject), <article className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
     <ReportHeader entry={entry} reviews={reviews} complete={isRevisionComplete(reviews, notes.sent)} />
-    <div className="max-w-3xl space-y-4">
+    {report.type === "brief" ? <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} /> : null}
+    <div className="space-y-4">
       <OutlineSection report={report} title="Goal and expected result" />
       <OutlineSection report={report} title="Current situation and facts">
-        {report.type === "brief" ? <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} />
-          : <Diagrams report={report} assets={assets} />}
+        {report.type !== "brief" ? <Diagrams report={report} assets={assets} /> : null}
         <Summary entry={entry} />
         {report.type !== "brief" ? <ReportFacts report={report} /> : null}
       </OutlineSection>
@@ -384,8 +388,13 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
 }
 
 export function missingPage(): string {
-  return page("Report not found", <div className="space-y-2">
-    <h1 className="text-2xl font-semibold tracking-tight">Report not found</h1>
-    <p>Check the URL or <Link href="/">open the report board</Link>.</p>
-  </div>);
+  return page("Report not found", <Card className="max-w-md gap-4">
+    <CardHeader>
+      <h1 className="text-2xl font-semibold tracking-tight">Report not found</h1>
+      <p className="text-sm text-muted-foreground">Check the URL or return to the report board.</p>
+    </CardHeader>
+    <CardContent>
+      <Button asChild><a href="/">Open report board</a></Button>
+    </CardContent>
+  </Card>);
 }

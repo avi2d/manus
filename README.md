@@ -124,6 +124,7 @@ Remove its `.manus-notes/write.lock` directory, then restart the board and retry
 
 ## Related topics
 
+- [Change board components](docs/change-board-components.md)
 - [Open the local board](docs/open-the-local-board.md)
 - [Send a decision from a local report](docs/review-a-decision.md)
 - [Version 1 file format](docs/file-format.md)
