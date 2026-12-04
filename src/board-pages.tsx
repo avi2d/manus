@@ -89,6 +89,7 @@ const reportInstantFormat = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+// The board renders on the server with scripts banned, so each row keeps the UTC instant.
 function ReportInstant({ reportedAt }: { readonly reportedAt: string }) {
   return <time dateTime={reportedAt}>{`${reportInstantFormat.format(new Date(reportedAt))} UTC`}</time>;
 }
