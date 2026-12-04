@@ -44,6 +44,14 @@ function ClaimCard({ report, claim }: { readonly report: Report; readonly claim:
 
 const plurals = new Intl.PluralRules("en");
 
+function ResultClaim({ claim }: { readonly claim: Claim }) {
+  const label = claim.kind === "unknown" ? "Unknown" : claim.checkStatus === "not-checked" ? "Unchecked" : undefined;
+  return <li className="space-y-1">
+    {label ? <p className="text-sm text-muted-foreground">{label}</p> : null}
+    <Markdown text={claim.text} />
+  </li>;
+}
+
 export function ReportResults({ report }: { readonly report: Report }): ReactElement | null {
   const failed = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "failed") : [];
   const notRun = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "not-run") : [];
@@ -51,7 +59,7 @@ export function ReportResults({ report }: { readonly report: Report }): ReactEle
   if (!report.claims.length && !failed.length && !notRun.length) return null;
   return <div className="space-y-3">
     {report.claims.length ? <ul className="list-disc space-y-2 ps-5">
-      {report.claims.map((claim) => <li key={claim.claimId}><Markdown text={claim.text} /></li>)}
+      {report.claims.map((claim) => <ResultClaim key={claim.claimId} claim={claim} />)}
     </ul> : null}
     {failed.length ? <p>{failed.length} {plurals.select(failed.length) === "one" ? "check failed" : "checks failed"}: {failed.map((check, index) =>
       <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null}

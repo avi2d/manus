@@ -64,6 +64,17 @@ for (const { name, render } of renderers) {
     expect(document.querySelector('section[aria-label="Already done"]')?.textContent).toContain("The lamp lights the desk.");
   });
 
+  test(`labels an unchecked inference instead of presenting it as a verified result in the ${name}`, async () => {
+    const report = await Effect.runPromise(decodeDocument(choice));
+    const board = await Effect.runPromise(makeBoard([report]));
+    const entry = [...board.values()][0];
+    if (!entry) throw new Error("Missing report.");
+    const document = new JSDOM(render(entry)).window.document;
+    const items = [...document.querySelectorAll('section[aria-label="Already done"] li')];
+    const inference = items.find((item) => item.textContent?.includes(choice.claims[0]?.text ?? ""));
+    expect(inference?.querySelector("p")?.textContent).toBe("Unchecked");
+  });
+
   test(`shows partial claim checks instead of hiding uncertainty in the ${name}`, async () => {
     const report = await Effect.runPromise(decodeDocument({
       ...research, claims: research.claims.map((claim) => ({ ...claim, checkStatus: "partially-checked" })),
