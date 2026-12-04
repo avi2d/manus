@@ -70,8 +70,9 @@ No other attributes are allowed.
 Scripts, styles, form controls, and images are outside the pilot vocabulary.
 The board draws both notations as static SVGs with a title and text description.
 A Mermaid diagram puts its text behind **Source**.
-An Excalidraw diagram fits the report width and provides **View full size** and **Download .excalidraw**.
-The offline export keeps the picture, description, and source download without a network connection.
+Pictures keep their natural width and scroll horizontally when they do not fit.
+An Excalidraw diagram provides **View full size** and **Download .excalidraw**.
+The offline export keeps the picture, description, and scene download without a network connection, and has no **View full size** link.
 Write a diagram as `<diagram>` with `notation`, `title`, and `description` attributes and the source as its text.
 Set `notation` to `excalidraw` or `mermaid`.
 Write `&amp;` for a literal ampersand and `&lt;` for a literal less-than sign in HTML source.
