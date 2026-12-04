@@ -27,7 +27,8 @@ Join the `url` from `publish` to the loopback base URL from `serve` to open the 
 ## Send the choice
 
 To send all recommended choices at once, press **Do all as recommended**.
-The board skips questions with no recommendation or a choice already sent and lists them under **Skipped**.
+The board skips questions with a choice already sent or a saved decision draft not sent yet, and lists them under **Skipped**.
+Send or discard those drafts yourself.
 No draft is saved for a choice sent this way.
 
 To send questions one at a time:
@@ -69,7 +70,8 @@ bun src/cli.ts notes answer ./reports --note <noteId> --text "Received your choi
 The command prints a JSON receipt with `noteId`, `acceptedAt`, and `answeredAt`.
 The note no longer appears in `notes pending`.
 Reload the report to see the reply and the number of questions the agent has answered.
-When the agent has replied to every sent choice and no questions remain open, the report and board show **Completed**.
+When every question has a sent choice and the agent has replied to every note sent on the revision, the report and board show **Completed**.
+A note sent after that, such as a change of mind, keeps the report open until the agent replies.
 The report shows the choices as made by the local reviewer because the board does not ask reviewers to sign in.
 The choices and replies do not write a separate decision record or carry out the choices.
 

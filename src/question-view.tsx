@@ -23,11 +23,11 @@ function QuestionOptions({ question, selectable, details, selected }: {
           <input type="radio" name="selected" value={optionId} required defaultChecked={optionId === selected} className="mt-1" />
           <span className="min-w-0 wrap-break-word"><Markdown text={label} inline /></span>
         </label> : <strong><Markdown text={label} inline /></strong>}
-        {optionId === recommendation?.optionId ? <Badge variant="outline">Recommended</Badge> : null}
+        {optionId === recommendation.optionId ? <Badge variant="outline">Recommended</Badge> : null}
       </div>
       {details ? <>
         <Markdown text={result} />
-        {optionId === recommendation?.optionId && result !== recommendation.basis
+        {optionId === recommendation.optionId && result !== recommendation.basis
           ? <div className="text-sm text-muted-foreground"><Markdown text={recommendation.basis} /></div> : null}
       </> : null}
     </li>)}
@@ -94,19 +94,19 @@ function RecommendationForm({ report }: { readonly report: Report }) {
 function SkippedQuestions({ reviews, receipt }: {
   readonly reviews: readonly QuestionReview[]; readonly receipt: RecommendationReceipt | undefined;
 }) {
-  const skipped = reviews.flatMap(({ question, choice }) => {
+  const skipped = reviews.flatMap(({ question, choice, draft }) => {
     if (choice && (receipt === undefined || receipt.skippedSent.includes(question.questionId))) {
-      return [{ question, reason: "Already sent" }];
+      return [{ question, reason: "Already sent", href: `#question-${question.questionId}` }];
     }
-    if (!choice && !question.recommendation) return [{ question, reason: "No recommendation" }];
+    if (!choice && draft) return [{ question, reason: "Your draft is not sent yet", href: `#draft-${draft.draftId}` }];
     return [];
   });
   if (!skipped.length) return null;
   return <div className="space-y-1 text-sm text-muted-foreground">
     <p className="font-medium">{receipt ? "Skipped" : "Won’t send"}</p>
     <ul className="list-disc space-y-1 ps-5">
-      {skipped.map(({ question, reason }) => <li key={question.questionId}>
-        {reason}: <Link href={`#question-${question.questionId}`}><Markdown text={question.question} inline /></Link>
+      {skipped.map(({ question, reason, href }) => <li key={question.questionId}>
+        {reason}: <Link href={href}><Markdown text={question.question} inline /></Link>
       </li>)}
     </ul>
   </div>;
@@ -118,7 +118,7 @@ export function Questions({ report, reviews, canChoose, failure, receipt, recomm
   readonly recommendationError: string | undefined;
 }): ReactElement | null {
   if (!reviews.length || (report.type === "option-choice" && !canChoose && !reviews.some(({ choice }) => choice))) return null;
-  const canSendRecommendations = canChoose && reviews.some(({ question, choice }) => !choice && question.recommendation);
+  const canSendRecommendations = canChoose && reviews.some(({ choice, draft }) => !choice && !draft);
   return <Section id="questions" title={reviews.length === 1 ? "Question" : "Questions"} level={3}>
     {recommendationError ? <p role="alert" className="text-sm font-medium">{recommendationError}</p> : null}
     {canSendRecommendations ? <RecommendationForm report={report} /> : null}

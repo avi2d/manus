@@ -40,7 +40,22 @@ function SentCard({ note, report, live }: { readonly note: SentNote; readonly re
   </RecordCard>;
 }
 
-function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonly report: Report; readonly locked: boolean }) {
+type DraftBlock = "choice-sent" | "revision-closed";
+
+const draftBlockMessages = {
+  "choice-sent": "A choice is already sent for this question. You can discard this draft.",
+  "revision-closed": "This revision is no longer open for choices. You can discard this draft.",
+} satisfies Record<DraftBlock, string>;
+
+function draftBlock(note: NoteDraft, sent: readonly SentNote[], canSelect: boolean): DraftBlock | undefined {
+  if (isChoiceLocked(sent, note.target, note.selectedOptionId)) return "choice-sent";
+  if (note.selectedOptionId !== undefined && !canSelect) return "revision-closed";
+  return undefined;
+}
+
+function DraftCard({ note, report, blocked }: {
+  readonly note: NoteDraft; readonly report: Report; readonly blocked: DraftBlock | undefined;
+}) {
   const { reportId, version } = report;
   return <RecordCard id={"draft-" + note.draftId}>
     <div className="space-y-1">
@@ -49,7 +64,7 @@ function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonl
       <SelectedOption note={note} />
     </div>
     <div className="flex flex-wrap gap-2">
-      {!locked ? <form method="post" action="/notes/sends#notes">
+      {!blocked ? <form method="post" action="/notes/sends#notes">
         <input type="hidden" name="report" value={reportId} />
         <input type="hidden" name="version" value={version} />
         <input type="hidden" name="draft" value={note.draftId} />
@@ -63,9 +78,8 @@ function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonl
         <button type="submit" className="rounded-md border px-3 py-1.5 text-sm">Discard</button>
       </form>
     </div>
-    <p className="text-sm text-muted-foreground">{locked
-      ? "A choice is already sent for this question. You can discard this draft."
-      : "The agent can read this only after you press Send."}</p>
+    <p className="text-sm text-muted-foreground">{blocked
+      ? draftBlockMessages[blocked] : "The agent can read this only after you press Send."}</p>
   </RecordCard>;
 }
 
@@ -118,7 +132,7 @@ export function NotesSection({ report, notes, controls, canSelect, message, draf
       : <p className="text-sm text-muted-foreground">No sent notes on this revision.</p>}
     {controls ? <>
       {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} report={report}
-        locked={note.selectedOptionId !== undefined && (!canSelect || isChoiceLocked(notes.sent, note.target, note.selectedOptionId))} />)}
+        blocked={draftBlock(note, notes.sent, canSelect)} />)}
       <NewDraftForm reportId={report.reportId} version={report.version} canSelect={canSelect} values={draftForm} />
     </> : null}
   </Section>;

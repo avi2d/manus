@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { reportOutline } from "./report-outline.ts";
 import { reportType, reportUrl, type BoardEntry, type Decision, type Report } from "./board.ts";
 import { BriefBody, BriefOpening, openingBodyDiagram } from "./brief-view.tsx";
-import { decisionProgress, questionReviews, type QuestionReview } from "./decision-review.ts";
+import { decisionProgress, isRevisionComplete, questionReviews, type QuestionReview } from "./decision-review.ts";
 import type { DiagramAssets } from "./diagram-view.tsx";
 import { Markdown, markdownTitle } from "./markdown-view.tsx";
 import { Actor, Disclosure, Empty, Field, Link, RecordCard, Section, TextField, page } from "./page-ui.tsx";
@@ -99,7 +99,7 @@ function ReportInstant({ reportedAt }: { readonly reportedAt: string }) {
   return <time dateTime={reportedAt}>{`${reportInstantFormat.format(new Date(reportedAt))} UTC`}</time>;
 }
 
-type BoardRow = { readonly entry: BoardEntry; readonly reviews: readonly QuestionReview[] };
+type BoardRow = { readonly entry: BoardEntry; readonly reviews: readonly QuestionReview[]; readonly complete: boolean };
 
 function CompletedBadge() {
   return <Badge variant="outline" className="text-muted-foreground">
@@ -107,7 +107,7 @@ function CompletedBadge() {
   </Badge>;
 }
 
-function QuestionProgress({ entry, reviews }: BoardRow) {
+function QuestionProgress({ entry, reviews }: Omit<BoardRow, "complete">) {
   if (entry.state.kind === "complete" && !reviews.some(({ choice }) => choice)) return null;
   const { answered, total } = decisionProgress(reviews);
   return total > 0 ? <p className="text-sm text-muted-foreground">{answered} of {total} answered</p> : null;
@@ -124,9 +124,9 @@ function CompletedChoices({ reviews }: { readonly reviews: readonly QuestionRevi
   </Disclosure>;
 }
 
-function BoardRowStatus({ entry, reviews }: BoardRow) {
+function BoardRowStatus({ entry, reviews, complete }: BoardRow) {
   const superseded = entry.state.kind === "superseded";
-  if (decisionProgress(reviews).complete) return <div className="min-w-0 space-y-1.5">
+  if (complete) return <div className="min-w-0 space-y-1.5">
     <div className="flex flex-wrap gap-2">
       <CompletedBadge />
       {superseded ? <StatusBadge entry={entry} /> : null}
@@ -158,7 +158,7 @@ function BoardList({ id, title, entries, empty }: {
     </div>
     <Card className="gap-0 py-0">
       {entries.length > 0 ? <ul role="list" className="divide-y">
-        {entries.map(({ entry, reviews }) => {
+        {entries.map(({ entry, reviews, complete }) => {
           const { report } = entry;
           const href = reportUrl(report);
           return <li key={href} className="grid gap-x-5 gap-y-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] sm:px-5">
@@ -168,7 +168,7 @@ function BoardList({ id, title, entries, empty }: {
               {report.reportedAt === undefined ? null
                 : <p className="text-sm text-muted-foreground"><ReportInstant reportedAt={report.reportedAt} /></p>}
             </div>
-            <BoardRowStatus entry={entry} reviews={reviews} />
+            <BoardRowStatus entry={entry} reviews={reviews} complete={complete} />
           </li>;
         })}
       </ul> : <CardContent className="px-4 py-4 sm:px-5"><Empty>{empty}</Empty></CardContent>}
@@ -182,9 +182,11 @@ export function boardPage(entries: Iterable<BoardEntry>, store: NotesFile): stri
   const waiting: BoardRow[] = [];
   for (const entry of entries) {
     const { report } = entry;
-    const reviews = questionReviews(report, notesFor(store, report.reportId, report.version).sent);
-    const row = { entry, reviews };
-    if (entry.state.kind !== "active" || decisionProgress(reviews).complete) inactive.push(row);
+    const notes = notesFor(store, report.reportId, report.version);
+    const reviews = questionReviews(report, notes);
+    const complete = isRevisionComplete(reviews, notes.sent);
+    const row = { entry, reviews, complete };
+    if (entry.state.kind !== "active" || complete) inactive.push(row);
     else if (waitsForPerson(entry) && (!reviews.length || reviews.some(({ choice }) => !choice))) waiting.push(row);
     else active.push(row);
   }
@@ -300,9 +302,8 @@ function OutlineSection({ report, title, children }: {
   </section>;
 }
 
-function ReportHeader({ entry, reviews }: { readonly entry: BoardEntry; readonly reviews: readonly QuestionReview[] }) {
+function ReportHeader({ entry, reviews, complete }: BoardRow) {
   const { report, state } = entry;
-  const { complete } = decisionProgress(reviews);
   return <header className="space-y-2">
     <div className="flex flex-wrap items-center gap-2">
       <ReportLabel entry={entry} />
@@ -344,12 +345,13 @@ function ReportAbout({ entry, showSidebar }: { readonly entry: BoardEntry; reado
 export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: ReportView): string {
   const { report } = entry;
   const active = entry.state.kind === "active";
-  const reviews = questionReviews(report, view?.notes?.sent ?? []);
+  const notes = view?.notes ?? { drafts: [], sent: [] };
+  const reviews = questionReviews(report, notes);
   const hasOpenQuestions = reviews.some(({ choice }) => !choice);
   const showSidebar = hasSidebar(entry) && (!reviews.length || hasOpenQuestions);
   const openingDiagram = report.type === "brief" ? openingBodyDiagram(report) : undefined;
   return page(markdownTitle(report.subject), <article className="mx-auto max-w-5xl space-y-5 sm:space-y-6">
-    <ReportHeader entry={entry} reviews={reviews} />
+    <ReportHeader entry={entry} reviews={reviews} complete={isRevisionComplete(reviews, notes.sent)} />
     <div className="max-w-3xl space-y-4">
       <OutlineSection report={report} title="Goal and expected result" />
       <OutlineSection report={report} title="Current situation and facts">

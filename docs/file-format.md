@@ -71,6 +71,7 @@ A decision note may carry a proposed selection with no text.
 Once a decision note with a selection is sent, the board refuses another selection for the same question on that revision.
 Drafts persist across reloads and the board delivers them only when you press Send.
 The board can also send recommended choices directly, without saving drafts.
+It skips a question that already has a sent choice or a saved decision draft with a selection.
 A failed send keeps the draft and names the error, and a retry with the same send key delivers once.
 A sent note carries a receipt with the accepted time, then the agent answer with its time.
 An answer to a decision note lands only when the stored options still match the revision shown.
@@ -80,7 +81,7 @@ A writer replaces `notes.json` atomically, so readers see a complete file.
 A concurrent writer fails without changing the file and can retry after the lock is released.
 The `pending` command lists sent notes without answers.
 The `wait` command waits for pending notes, and the `answer` command posts a reply.
-The report is complete when every question has a sent choice and an agent reply.
+The report is complete when every question has a sent choice and every note sent on that revision has an agent reply.
 Progress, sent notes, and replies land in [offline copies](#offline-copies) without any controls.
 
 ## Text

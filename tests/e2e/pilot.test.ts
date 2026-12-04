@@ -247,14 +247,14 @@ function decisionBrief(reportId: string, version: number) {
       questions: [
         { questionId: "lamp", question: "Where should the lamp go?", options, recommendation },
         { questionId: "timer", question: "Where should the timer go?", options, recommendation },
-        { questionId: "cable", question: "Where should the cable go?", options },
+        { questionId: "cable", question: "Where should the cable go?", options, recommendation },
       ],
     },
     body: [lampContext, lampDiagramPart],
   };
 }
 
-test("sends only open recommendations once and does not complete a revision before its last reply", async () => {
+test("sends only open recommendations once, keeps an unsent draft, and does not complete a revision before its last reply", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "manus-decision-review-"));
   try {
     const directory = join(scratch, "reports");
@@ -273,19 +273,30 @@ test("sends only open recommendations once and does not complete a revision befo
           runPilotCommand("notes", "answer", directory, "--note", note.noteId, "--text", reply);
         };
         const batch = page.getByRole("button", { name: "Do all as recommended", exact: true });
-        async function sendIndividual(questionId: string) {
+        async function submit(button: ReturnType<typeof page.getByRole>, path: string) {
+          const response = page.waitForResponse((candidate) => new URL(candidate.url()).pathname === path);
+          await button.click();
+          expect((await response).status()).toBe(303);
+          await page.waitForURL(route + "#notes");
+        }
+        async function saveIndividual(questionId: string) {
           const question = page.locator("#question-" + questionId);
           await question.getByRole("radio", { name: "Move it" }).check();
-          await question.getByRole("button", { name: "Save decision draft" }).click();
-          await page.getByRole("button", { name: "Send", exact: true }).click();
-          await page.waitForURL(route + "#notes");
+          await submit(question.getByRole("button", { name: "Save decision draft" }), "/notes/drafts");
+        }
+        async function sendDraft() {
+          await submit(page.getByRole("button", { name: "Send", exact: true }), "/notes/sends");
+        }
+        async function sendIndividual(questionId: string) {
+          await saveIndividual(questionId);
+          await sendDraft();
         }
         async function checkWaitScope() {
           await page.goto(new URL("/reports/other/1", base).href);
           await batch.click();
           await page.waitForURL((url) => url.pathname === "/reports/other/1" && url.searchParams.has("recommendations"));
           expect(pending().map(({ reportId, questionId, selectedOptionId }) => [reportId, questionId, selectedOptionId])).toEqual([
-            ["other", "lamp", "keep"], ["other", "timer", "keep"],
+            ["other", "lamp", "keep"], ["other", "timer", "keep"], ["other", "cable", "keep"],
           ]);
           expect(runPilotCommand("notes", "wait", directory, "--timeout", "1")).toBe(runPilotCommand("notes", "pending", directory));
           expect(runPilotCommand("notes", "wait", directory, "--report", "desk", "--timeout", "1").trim()).toBe("[]");
@@ -305,11 +316,45 @@ test("sends only open recommendations once and does not complete a revision befo
           expect(await completed.getByText("The cable moves.", { exact: true }).count()).toBe(1);
         }
 
+        async function checkSkipped() {
+          await page.getByText("Skipped", { exact: true }).waitFor();
+          expect(await page.getByText("Skipped", { exact: true }).count()).toBe(1);
+          expect(await page.getByText("Already sent: Where should the lamp go?").count()).toBe(1);
+          expect(await page.getByText("Your draft is not sent yet: Where should the cable go?").count()).toBe(1);
+          expect(await page.getByText("Sent: Move it", { exact: true }).count()).toBe(1);
+        }
+        async function sendSavedCable() {
+          await page.goto(route);
+          await sendDraft();
+          expect(pending().find(({ reportId, questionId }) => reportId === "desk" && questionId === "cable")?.selectedOptionId)
+            .toBe("move");
+          await page.goto(route);
+          expect(await page.getByText("Completed", { exact: true }).count()).toBe(0);
+        }
+        async function checkChangeOfMind() {
+          await page.goto(route);
+          const newNote = page.locator('form[action="/notes/drafts"]');
+          await newNote.locator('select[name="kind"]').selectOption("decision");
+          await newNote.locator('input[name="target"]').fill("lamp");
+          await newNote.locator('textarea[name="text"]').fill("Keep the lamp here after all.");
+          await submit(newNote.getByRole("button", { name: "Save draft" }), "/notes/drafts");
+          await sendDraft();
+          await page.goto(route);
+          expect(await page.getByText("Completed", { exact: true }).count()).toBe(0);
+          expect(await page.getByText("3 of 3 answered", { exact: true }).count()).toBe(1);
+          await page.goto(base.href);
+          const deskRow = 'a[href="/reports/desk/1"]';
+          expect(await page.getByRole("region", { name: "Active" }).locator(deskRow).count()).toBe(1);
+          expect(await page.getByRole("region", { name: "Inactive" }).locator(deskRow).count()).toBe(0);
+        }
+
         await checkWaitScope();
         await page.goto(route);
         await sendIndividual("lamp");
         answer("lamp", "The lamp moves.");
         await page.goto(route);
+        await saveIndividual("cable");
+        expect(await page.getByText("Your draft is not sent yet: Where should the cable go?").count()).toBe(1);
         const request = page.waitForRequest((candidate) => candidate.method() === "POST" &&
           new URL(candidate.url()).pathname === "/notes/recommendations");
         const waiter = Bun.spawn([process.execPath, cli, "notes", "wait", directory, "--report", "desk", "--timeout", "8"], {
@@ -325,11 +370,7 @@ test("sends only open recommendations once and does not complete a revision befo
           const received = decodePilotPending(await new Response(waiter.stdout).text());
           expect(received).toEqual(pending().filter(({ reportId }) => reportId === "desk"));
           expect(received.map(({ questionId, selectedOptionId }) => [questionId, selectedOptionId])).toEqual([["timer", "keep"]]);
-          await page.getByText("Skipped", { exact: true }).waitFor();
-          expect(await page.getByText("Skipped", { exact: true }).count()).toBe(1);
-          expect(await page.getByText("Already sent: Where should the lamp go?").count()).toBe(1);
-          expect(await page.getByText("No recommendation: Where should the cable go?").count()).toBe(1);
-          expect(await page.getByText("Sent: Move it", { exact: true }).count()).toBe(1);
+          await checkSkipped();
           const replay = await fetch(new URL("/notes/recommendations", base), {
             method: "POST", redirect: "manual", headers: { Origin: base.origin },
             body: new URLSearchParams(payload),
@@ -338,11 +379,11 @@ test("sends only open recommendations once and does not complete a revision befo
           expect(pending().filter(({ reportId }) => reportId === "desk")).toEqual([...received]);
           answer("timer", "The timer stays.");
           expect((await fetch(route).then((response) => response.text()))).toContain("2 of 3 answered");
-          await page.reload();
-          await sendIndividual("cable");
-          await page.goto(route);
-          expect(await page.getByText("Completed", { exact: true }).count()).toBe(0);
+          await sendSavedCable();
           answer("cable", "The cable moves.");
+          await checkCompleted();
+          await checkChangeOfMind();
+          answer("lamp", "The lamp stays.");
           await checkCompleted();
         } finally {
           if (waiter.exitCode === null) waiter.kill();

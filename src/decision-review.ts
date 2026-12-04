@@ -1,17 +1,43 @@
 import type { Report } from "./board.ts";
 import { reportQuestions, type ReportQuestion } from "./note-targets.ts";
-import { createDraft, deliverDraft, notesFor, sentDecisionChoice, type NotesFile, type SentChoice, type SentNote } from "./notes.ts";
+import {
+  createDraft,
+  deliverDraft,
+  notesFor,
+  sentDecisionChoice,
+  type NoteDraft,
+  type NotesFile,
+  type NotesForRevision,
+  type SentChoice,
+  type SentNote,
+} from "./notes.ts";
 
-export type QuestionReview = { readonly question: ReportQuestion; readonly choice: SentChoice | undefined };
+export type QuestionReview = {
+  readonly question: ReportQuestion;
+  readonly choice: SentChoice | undefined;
+  readonly draft: NoteDraft | undefined;
+};
 
-export function questionReviews(report: Report, sent: readonly SentNote[]): readonly QuestionReview[] {
-  return reportQuestions(report).map((question) => ({ question, choice: sentDecisionChoice(sent, question.questionId) }));
+function selectionDraft(drafts: readonly NoteDraft[], questionId: string): NoteDraft | undefined {
+  return drafts.findLast((draft) => draft.target.kind === "decision" &&
+    draft.target.questionId === questionId && draft.selectedOptionId !== undefined);
 }
 
-export function decisionProgress(reviews: readonly QuestionReview[]): { total: number; answered: number; complete: boolean } {
-  const total = reviews.length;
-  const answered = reviews.filter(({ choice }) => choice?.answer !== undefined).length;
-  return { total, answered, complete: total > 0 && answered === total };
+export function questionReviews(report: Report, notes: NotesForRevision): readonly QuestionReview[] {
+  return reportQuestions(report).map((question) => ({
+    question,
+    choice: sentDecisionChoice(notes.sent, question.questionId),
+    draft: selectionDraft(notes.drafts, question.questionId),
+  }));
+}
+
+export function decisionProgress(reviews: readonly QuestionReview[]): { total: number; answered: number } {
+  return { total: reviews.length, answered: reviews.filter(({ choice }) => choice?.answer !== undefined).length };
+}
+
+export function isRevisionComplete(reviews: readonly QuestionReview[], sent: readonly SentNote[]): boolean {
+  return reviews.length > 0 && reviews.every(({ choice }) => choice !== undefined) &&
+    sent.every((note) => note.answer !== undefined);
 }
 
 function digest(data: readonly unknown[]): string {
@@ -31,19 +57,19 @@ export function sendRecommendations(
   if (key !== recommendationKey(report)) {
     return { error: "The questions or recommendations changed. Check them before sending." };
   }
-  const reviews = questionReviews(report, notesFor(store, report.reportId, report.version).sent);
+  const reviews = questionReviews(report, notesFor(store, report.reportId, report.version));
   const skippedSent: string[] = [];
   let current = store;
-  for (const { question, choice } of reviews) {
+  for (const { question, choice, draft } of reviews) {
     if (choice) {
       skippedSent.push(question.questionId);
       continue;
     }
-    if (!question.recommendation) continue;
+    if (draft) continue;
     const identity = digest([report.reportId, report.version, question.questionId]);
     const draftId = "d-recommended-" + identity;
     const idempotencyKey = "k-recommended-" + identity;
-    const draft = createDraft(current, report, {
+    const created = createDraft(current, report, {
       draftId,
       idempotencyKey,
       reportId: report.reportId,
@@ -53,8 +79,8 @@ export function sendRecommendations(
       text: "",
       createdAt: sentAt,
     });
-    if ("error" in draft) return draft;
-    const delivered = deliverDraft(draft.store, report, draftId, idempotencyKey, sentAt, false);
+    if ("error" in created) return created;
+    const delivered = deliverDraft(created.store, report, draftId, idempotencyKey, sentAt, false);
     if ("error" in delivered) return delivered;
     current = delivered.store;
   }
