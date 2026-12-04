@@ -199,12 +199,12 @@ export function ReportComparison({ report, showQuestion }: {
   return <Section id="details" title="Compare options" level={3}><Choice report={report} showQuestion={showQuestion} /></Section>;
 }
 
-export function TypedChecks({ report }: { readonly report: Report }): ReactElement | null {
+export function reportChecks(report: Report): ReactElement | null {
   switch (report.type) {
     case "research": return <Section id="details" title="Research notes" level={3}><Research report={report} /></Section>;
     case "review": return <Section id="details" title="Review" level={3}><Review report={report} /></Section>;
     case "visual-review": return <Section id="details" title="Comparison details" level={3}><VisualReview report={report} /></Section>;
-    case "status": return <>
+    case "status": return report.remainingSteps.length || report.uncertainties.length ? <>
       <StatusSteps report={report} showChecks />
       {report.uncertainties.length ? <RecordCard><Subsection title="First check for each unknown">
         <dl className="space-y-3">
@@ -212,7 +212,7 @@ export function TypedChecks({ report }: { readonly report: Report }): ReactEleme
             <Field key={index} label={<Markdown text={unknown} inline />}><Markdown text={firstCheck} /></Field>)}
         </dl>
       </Subsection></RecordCard> : null}
-    </>;
+    </> : null;
     case "option-choice": return null;
   }
 }

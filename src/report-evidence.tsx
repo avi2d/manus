@@ -3,7 +3,7 @@ import type { Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
 import { Disclosure, Empty, Field, RecordCard, Subsection, TextField } from "./page-ui.tsx";
 import { ClaimSection } from "./report-claims.tsx";
-import { TypedChecks } from "./report-details.tsx";
+import { reportChecks } from "./report-details.tsx";
 import { evidenceId, evidenceLabel } from "./report-links.tsx";
 
 type Evidence = Report["evidence"][number];
@@ -55,6 +55,7 @@ export function EvidenceSection({ report }: { readonly report: Report }): ReactE
       .filter((id) => id !== report.beforeEvidenceId && id !== report.afterEvidenceId)]
     : report.evidence.map(({ evidenceId: id }) => id);
   const { checks = [] } = report;
+  const typedChecks = report.type === "brief" ? null : reportChecks(report);
   return <Disclosure label={evidenceSectionTitle} contentId="evidence">
     {ordered.map((id) => {
       const record = report.evidence.find((item) => item.evidenceId === id);
@@ -65,9 +66,9 @@ export function EvidenceSection({ report }: { readonly report: Report }): ReactE
         {checks.map((check, index) => <li key={index}><Markdown text={check} /></li>)}
       </ol>
     </Subsection></RecordCard> : null}
-    {report.type === "brief" ? null : <TypedChecks report={report} />}
+    {typedChecks}
     <ClaimSection report={report} />
-    {report.type === "brief" && !ordered.length && !checks.length && !report.claims.length
+    {!ordered.length && !checks.length && !report.claims.length && !typedChecks
       ? <Empty>No evidence or checks recorded.</Empty> : null}
   </Disclosure>;
 }

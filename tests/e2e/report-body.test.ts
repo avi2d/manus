@@ -125,7 +125,7 @@ test("refuses an upper-case record link instead of accepting a fragment the page
     artifactVersion: "1", environment: "Desk", observedAt: "2026-01-01T09:00:00Z",
   }];
   expect(validate("html", html('<p><a href="#EVIDENCE-lamp">Receipt</a></p>', { ...records, evidence })).stderr)
-    .toBe("Line 4: Use an absolute HTTP or HTTPS URL without credentials, or link to a record.\nFile: report.html\n");
+    .toBe("Line 4: Use #evidence-ID or #question-ID for record links. Move source links to Evidence and checks.\nFile: report.html\n");
 });
 
 test("names the slash in a self-closing break instead of reporting a malformed attribute", () => {

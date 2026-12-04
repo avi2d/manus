@@ -83,7 +83,7 @@ for (const { name, render } of renderers) {
   });
 
   test.each(["active", "complete", "superseded"] as const)(
-    `keeps all review check outcomes out of the main sections for %s reviews in the ${name}`,
+    `shows unsuccessful review checks without opening proof for %s reviews in the ${name}`,
     async (kind) => {
       const entry = await entryFor({
         ...review, ...lampOutline, limits,
@@ -94,9 +94,10 @@ for (const { name, render } of renderers) {
       });
       const state = kind === "superseded" ? { kind, version: 2 } : { kind };
       const document = new JSDOM(render({ ...entry, state })).window.document;
-      technicalDetail(document, "Keyboard check failed");
+      placement(document, "Already done", "Keyboard check failed");
+      expect(document.querySelector('section[aria-label="Already done"]')?.textContent).toContain("1 check failed");
       technicalDetail(document, "Текст в пустом списке");
-      technicalDetail(document, "Чтение с экрана");
+      placement(document, "Already done", "Чтение с экрана");
       technicalDetail(document, "Проверку проведёт агент перед запросом согласования.");
       placement(document, "Constraints and inputs", review.risk);
       placement(document, "Constraints and inputs", review.rollback);

@@ -2,12 +2,17 @@ import { Effect, Result, Schema, SchemaIssue } from "effect";
 import { createScanner, findNodeAtLocation, parseTree, type Node, type ParseError } from "jsonc-parser";
 import { Body, bodyDiagrams, bodyText, checkBody, maxBodyDepth, type BodyNode } from "./body-parts.ts";
 import { parseHtmlBody } from "./html-body.ts";
-import { BriefRecords, parseOptions } from "./schema.ts";
+import { BriefRecords, StoredBriefRecords, parseOptions } from "./schema.ts";
 import { formatPath } from "./schema-path.ts";
 
-const JsonBrief = Schema.Struct({ records: BriefRecords, body: Body });
-const decodeRecords = Schema.decodeUnknownEffect(Schema.fromJsonString(BriefRecords), parseOptions);
-const decodeJsonBrief = Schema.decodeUnknownEffect(Schema.fromJsonString(JsonBrief), parseOptions);
+function briefDecoders(records: typeof BriefRecords) {
+  return {
+    records: Schema.decodeUnknownEffect(Schema.fromJsonString(records), parseOptions),
+    json: Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({ records, body: Body })), parseOptions),
+  };
+}
+const authoringDecoders = briefDecoders(BriefRecords);
+const storedDecoders = briefDecoders(StoredBriefRecords);
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 const maxProblems = 20;
 
@@ -122,11 +127,12 @@ const checkBrief = Effect.fnUntraced(function*(
   records: typeof BriefRecords.Type,
   body: typeof Body.Type,
   lineFor: (path: readonly number[]) => number,
+  authoring: boolean,
 ) {
   const issues = checkBody(body, {
     evidence: new Set(records.evidence.map(({ evidenceId }) => evidenceId)),
     questions: new Set(records.questions.map(({ questionId }) => questionId)),
-  });
+  }, authoring);
   if (issues.length) return yield* briefError(issues.map(({ path, fix }) => ({ line: lineFor(path), fix })));
   const rules = [...contextIssues(body)];
   if (!bodyDiagrams(body).length) {
@@ -144,7 +150,7 @@ function nodeAt(body: readonly BodyNode[], [index, ...children]: readonly number
   if (node && "tag" in node && "children" in node) return nodeAt(node.children, children);
 }
 
-const decodeHtmlBrief = Effect.fnUntraced(function*(source: string) {
+const decodeHtmlBrief = Effect.fnUntraced(function*(source: string, authoring: boolean) {
   const start = /^---\r?\n/u.exec(source);
   if (!start) return yield* problem(1, "Start the report with --- before its JSON records.");
   const end = /^---(?:\r?\n|$)/mu.exec(source.slice(start[0].length));
@@ -156,7 +162,7 @@ const decodeHtmlBrief = Effect.fnUntraced(function*(source: string) {
   const bodyProblems = Result.isFailure(body)
     ? body.failure.map(({ offset, fix }) => ({ line: bodyLine(offset), fix }))
     : [];
-  const records = yield* decodeJson(decodeRecords, source.slice(start[0].length, recordsEnd), 2).pipe(
+  const records = yield* decodeJson((authoring ? authoringDecoders : storedDecoders).records, source.slice(start[0].length, recordsEnd), 2).pipe(
     Effect.mapError((problems) => briefError([...problems, ...bodyProblems])),
   );
   if (Result.isFailure(body)) return yield* briefError(bodyProblems);
@@ -164,19 +170,19 @@ const decodeHtmlBrief = Effect.fnUntraced(function*(source: string) {
   return yield* checkBrief(records, nodes, (path) => {
     const node = nodeAt(nodes, path);
     return bodyLine(node ? offsets.get(node) ?? 0 : 0);
-  });
+  }, authoring);
 });
 
-const decodeRichBrief = Effect.fnUntraced(function*(source: string) {
-  const { records, body } = yield* decodeJson(decodeJsonBrief, source, 1).pipe(Effect.mapError(briefError));
+const decodeRichBrief = Effect.fnUntraced(function*(source: string, authoring: boolean) {
+  const { records, body } = yield* decodeJson((authoring ? authoringDecoders : storedDecoders).json, source, 1).pipe(Effect.mapError(briefError));
   const root = parseTree(source);
   return yield* checkBrief(records, body, (parts) => {
     const path = parts.flatMap((index, i) => i ? ["children", index] : ["body", index]);
     return lineAt(source, jsonOffset(root, path));
-  });
+  }, authoring);
 });
 
-export const decodeBrief = Effect.fnUntraced(function*(source: string, format: NonNullable<ReturnType<typeof briefFormat>>) {
+export const decodeBrief = Effect.fnUntraced(function*(source: string, format: NonNullable<ReturnType<typeof briefFormat>>, authoring = true) {
   if (source.length > 1_000_000) return yield* problem(1, "Keep the report under one million characters.");
-  return yield* (format === "html" ? decodeHtmlBrief(source) : decodeRichBrief(source));
+  return yield* (format === "html" ? decodeHtmlBrief(source, authoring) : decodeRichBrief(source, authoring));
 });

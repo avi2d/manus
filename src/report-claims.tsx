@@ -42,6 +42,25 @@ function ClaimCard({ report, claim }: { readonly report: Report; readonly claim:
   </RecordCard>;
 }
 
+const plurals = new Intl.PluralRules("en");
+
+export function ReportResults({ report }: { readonly report: Report }): ReactElement | null {
+  const failed = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "failed") : [];
+  const notRun = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "not-run") : [];
+  const partial = report.claims.filter((claim) => claim.checkStatus === "partially-checked");
+  if (!report.claims.length && !failed.length && !notRun.length) return null;
+  return <div className="space-y-3">
+    {report.claims.length ? <ul className="list-disc space-y-2 ps-5">
+      {report.claims.map((claim) => <li key={claim.claimId}><Markdown text={claim.text} /></li>)}
+    </ul> : null}
+    {failed.length ? <p>{failed.length} {plurals.select(failed.length) === "one" ? "check failed" : "checks failed"}: {failed.map((check, index) =>
+      <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null}
+    {notRun.length ? <p>{notRun.length} {plurals.select(notRun.length) === "one" ? "check not run" : "checks not run"}: {notRun.map((check, index) =>
+      <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null}
+    {partial.length ? <p>{partial.length} {plurals.select(partial.length) === "one" ? "claim partially checked" : "claims partially checked"}.</p> : null}
+  </div>;
+}
+
 export function ClaimSection({ report }: { readonly report: Report }): ReactElement | null {
   if (!report.claims.length) return null;
   const title = report.type === "research" || report.type === "visual-review" ? "Findings" : "Claims";

@@ -88,7 +88,7 @@ function checkSectionTarget(report: Report, sectionId: string, hasRecordedDecisi
   if (report.type === "brief") {
     sections.add("decision-context");
     if (report.questions.length > 0) sections.add("questions");
-  } else {
+  } else if (report.type !== "status" || report.remainingSteps.length > 0) {
     sections.add("details");
   }
   if (hasRecordedDecisions) sections.add("decisions");

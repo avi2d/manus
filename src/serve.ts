@@ -21,15 +21,15 @@ import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
 import { briefFormat, decodeBrief } from "./brief.ts";
 import { diagramReportKey, ensureDiagrams, reportDiagrams, sceneFileName, type EnsuredDiagrams } from "./diagrams.ts";
 import type { DiagramAssets } from "./diagram-view.tsx";
-import { decodeDocumentJson } from "./schema.ts";
+import { decodeDocumentJson, decodeStoredDocumentJson } from "./schema.ts";
 import { buildStyles } from "./styles.ts";
 
 class BoardError extends Schema.TaggedError<BoardError>()("BoardError", { message: Schema.String }) {}
 
-export const readDocument = Effect.fnUntraced(function*(name: string, source: string) {
+export const readDocument = Effect.fnUntraced(function*(name: string, source: string, authoring = false) {
   const format = briefFormat(name);
-  if (format) return yield* decodeBrief(source, format);
-  return yield* decodeDocumentJson(source);
+  if (format) return yield* decodeBrief(source, format, authoring);
+  return yield* (authoring ? decodeDocumentJson(source) : decodeStoredDocumentJson(source));
 });
 
 export function isReportFile(name: string): boolean {

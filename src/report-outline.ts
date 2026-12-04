@@ -1,9 +1,13 @@
-import { MainText } from "./markdown.ts";
+import { MainText, type Markdown } from "./markdown.ts";
 
-export const reportOutline = {
-  "Goal and expected result": MainText,
-  "Current situation and facts": MainText,
-  "Already done": MainText,
-  "Constraints and inputs": MainText,
-  "Clear ask": MainText,
-};
+export function outlineSchema(text: typeof Markdown) {
+  return {
+    "Goal and expected result": text,
+    "Current situation and facts": text,
+    "Already done": text,
+    "Constraints and inputs": text,
+    "Clear ask": text,
+  };
+}
+
+export const reportOutline = outlineSchema(MainText);

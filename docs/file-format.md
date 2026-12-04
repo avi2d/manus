@@ -23,6 +23,8 @@ If there is no decision, write “For information, nothing to decide.”
 The board and offline copy show the sections in this order regardless of JSON key order.
 Keep each paragraph or bullet to 35 words.
 Put source links and verification steps in **Evidence and checks**, not in the five sections.
+These prose rules apply when validating or publishing a file.
+Stored reports remain readable under the earlier prose rules, with structural and safety checks enabled.
 Decision records refer to a report and do not repeat its sections.
 
 Each report names its subject, author, scope, conclusion, limits, and next-step owner.
@@ -56,6 +58,7 @@ A run also records its input, command, the source and value of an independent ex
 Use a UTC timestamp such as `2026-01-01T09:00:00Z`.
 Add an optional `checks` array of Markdown strings for verification steps that do not belong to a single evidence record.
 The board and offline copy show evidence records and checks at the bottom in a section that starts collapsed.
+Claim text and unsuccessful check summaries stay visible in **Already done**.
 
 ## Decisions
 
@@ -90,7 +93,9 @@ Progress, sent notes, and replies land in [offline copies](#offline-copies) with
 
 ## Text
 
-Text supports paragraphs, line breaks, emphasis, bold, lists, code, and absolute HTTP or HTTPS links.
+Text supports paragraphs, line breaks, emphasis, bold, lists, and code.
+Put absolute HTTP or HTTPS source links in evidence records or `checks`, not in main text.
+Other supporting fields, such as the research method, also accept these links and appear in **Evidence and checks**.
 Raw HTML, images, and other Markdown constructs are not allowed.
 Use code spans or blocks to quote markup as literal text.
 

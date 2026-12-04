@@ -1,0 +1,84 @@
+import { expect, test } from "bun:test";
+import { Effect } from "effect";
+import { JSDOM } from "jsdom";
+import { makeBoard } from "../../src/board.ts";
+import { reportPage } from "../../src/board-pages.tsx";
+import { decodeBrief } from "../../src/brief.ts";
+import { renderExportHtml } from "../../src/export-page.tsx";
+import { checkNoteTarget } from "../../src/note-targets.ts";
+import { decodeDocument } from "../../src/schema.ts";
+import { lampContextHtml, lampDiagramHtml, lampOutline } from "../fixtures/lamp-brief.ts";
+import research from "../../examples/research.json";
+import choice from "../../examples/option-choice.json";
+import review from "../../examples/review.json";
+import status from "../../examples/status.json";
+import visual from "../../examples/visual-review.json";
+
+const renderers = [
+  { name: "board", render: reportPage },
+  { name: "offline copy", render: (entry: Parameters<typeof reportPage>[0]) =>
+    renderExportHtml(entry, "", { images: new Map(), errors: new Map() }) },
+];
+
+for (const { name, render } of renderers) {
+  test.each([research, choice, review, status, visual])(
+    `keeps $type claim text visible instead of substituting proof links in the ${name}`,
+    async (sample) => {
+      const report = await Effect.runPromise(decodeDocument(sample));
+      const board = await Effect.runPromise(makeBoard([report]));
+      const entry = [...board.values()][0];
+      if (!entry) throw new Error("Missing report.");
+      const document = new JSDOM(render(entry)).window.document;
+      const done = document.querySelector('section[aria-label="Already done"]');
+      for (const claim of sample.claims) expect(done?.textContent).toContain(claim.text);
+      expect(done?.querySelector('a[href^="#evidence-"]')).toBeNull();
+    },
+  );
+
+  test.each([status, choice])(`shows empty $type proof instead of an empty disclosure in the ${name}`, async (sample) => {
+    const input = sample.type === "status"
+      ? { ...sample, claims: [], evidence: [], changeClaimIds: [], remainingSteps: [], uncertainties: [], checks: [] }
+      : { ...sample, claims: [], evidence: [], checks: [] };
+    const report = await Effect.runPromise(decodeDocument(input));
+    const board = await Effect.runPromise(makeBoard([report]));
+    const entry = [...board.values()][0];
+    if (!entry) throw new Error("Missing report.");
+    const document = new JSDOM(render(entry)).window.document;
+    expect(document.querySelector("#evidence")?.parentElement?.textContent).toContain("No evidence or checks recorded.");
+  });
+
+  test(`keeps brief claims visible instead of hiding them in the ${name}`, async () => {
+    const records = {
+      ...lampOutline, schemaVersion: 1, type: "brief", reportId: "claim-brief", version: 1,
+      subject: "Lamp", scope: "Desk", conclusion: "Keep it.", author: { kind: "agent", name: "Agent" },
+      claims: [{ claimId: "light", kind: "observation", text: "The lamp lights the desk.",
+        checkStatus: "not-checked", evidenceIds: [] }],
+      evidence: [], limits: [], nextStep: null, questions: [],
+    };
+    const report = await Effect.runPromise(decodeBrief("---\n" + JSON.stringify(records) + "\n---\n" +
+      lampContextHtml + lampDiagramHtml, "html"));
+    const board = await Effect.runPromise(makeBoard([report]));
+    const entry = [...board.values()][0];
+    if (!entry) throw new Error("Missing report.");
+    const document = new JSDOM(render(entry)).window.document;
+    expect(document.querySelector('section[aria-label="Already done"]')?.textContent).toContain("The lamp lights the desk.");
+  });
+
+  test(`shows partial claim checks instead of hiding uncertainty in the ${name}`, async () => {
+    const report = await Effect.runPromise(decodeDocument({
+      ...research, claims: research.claims.map((claim) => ({ ...claim, checkStatus: "partially-checked" })),
+    }));
+    const board = await Effect.runPromise(makeBoard([report]));
+    const entry = [...board.values()][0];
+    if (!entry) throw new Error("Missing report.");
+    const document = new JSDOM(render(entry)).window.document;
+    expect(document.querySelector('section[aria-label="Already done"]')?.textContent).toContain("partially checked");
+  });
+}
+
+test.each([false, true])("accepts status details notes only when the section exists (%s)", async (hasSteps) => {
+  const report = await Effect.runPromise(decodeDocument({ ...status, remainingSteps: hasSteps ? status.remainingSteps : [] }));
+  if (report.type === "decision") throw new Error("Expected report.");
+  const result = checkNoteTarget(report, { kind: "section", sectionId: "details" });
+  expect(result === undefined).toBe(hasSteps);
+});

@@ -15,6 +15,7 @@ import { ChoiceReceipt, Questions, type RecommendationReceipt } from "./question
 import { Diagrams, ReportComparison, ReportConstraints, ReportFacts, StatusReplies } from "./report-details.tsx";
 import { Decisions } from "./report-decisions.tsx";
 import { EvidenceSection, evidenceSectionTitle } from "./report-evidence.tsx";
+import { ReportResults } from "./report-claims.tsx";
 
 function stepOwner({ report }: BoardEntry): Report["author"] | null {
   if (report.type === "brief") return report.nextStep?.owner ?? null;
@@ -203,7 +204,6 @@ function BriefJumps({ entry }: { readonly entry: BoardEntry }) {
     ...(report.questions.length ? [{ href: "#questions", label: "Questions" }] : []),
     ...(decisions.length ? [{ href: "#decisions", label: "Recorded decisions" }] : []),
   ];
-  if (!links.length) return null;
   return <nav aria-label="Report sections" className="brief-jumps flex flex-wrap gap-x-4 gap-y-1 text-sm">
     {links.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
   </nav>;
@@ -358,6 +358,7 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
         {report.type !== "brief" ? <ReportFacts report={report} /> : null}
       </OutlineSection>
       <OutlineSection report={report} title="Already done">
+        <ReportResults report={report} />
         {report.type === "brief" ? <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} /> : null}
       </OutlineSection>
       <OutlineSection report={report} title="Constraints and inputs">
