@@ -84,11 +84,14 @@ export function Subsection({ title, children }: { readonly title: string; readon
   </div>;
 }
 
-export function Disclosure({ label, children, id, contentId }: {
+export function Disclosure({ label, children, id, contentId, sectionHeading = false }: {
   readonly label: string; readonly children: ReactNode; readonly id?: string; readonly contentId?: string;
+  readonly sectionHeading?: boolean;
 }): ReactElement {
   return <details id={id} className="border-t pt-2">
-    <summary className="w-fit cursor-pointer rounded-sm py-1 text-sm font-medium text-muted-foreground">{label}</summary>
+    <summary className="w-fit cursor-pointer rounded-sm py-1 text-sm font-medium text-muted-foreground">
+      {sectionHeading ? <h2 className="inline">{label}</h2> : label}
+    </summary>
     <div id={contentId} className="mt-2 space-y-3">{children}</div>
   </details>;
 }

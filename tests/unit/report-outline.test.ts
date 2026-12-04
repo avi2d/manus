@@ -105,6 +105,14 @@ for (const { name, render } of renderers) {
     },
   );
 
+  test(`does not nest proof under Clear ask or skip a heading level before the diagram in the ${name}`, async () => {
+    const document = new JSDOM(render(await entryFor(choice))).window.document;
+    expect(document.querySelector("#diagrams")?.tagName).toBe("H2");
+    expect(document.querySelector("#details")?.tagName).toBe("H2");
+    expect(document.querySelector("#evidence")?.previousElementSibling?.querySelector("h2")?.textContent).toBe("Evidence and checks");
+    expect(document.querySelector("#evidence #claims")?.tagName).toBe("H3");
+  });
+
   test(`keeps the visual-review setup in Evidence and checks instead of the main text in the ${name}`, async () => {
     const entry = await entryFor({ ...visualReview, ...lampOutline, limits });
     const document = new JSDOM(render(entry)).window.document;

@@ -56,7 +56,7 @@ export function EvidenceSection({ report }: { readonly report: Report }): ReactE
     : report.evidence.map(({ evidenceId: id }) => id);
   const { checks = [] } = report;
   const typedChecks = report.type === "brief" ? null : reportChecks(report);
-  return <Disclosure label={evidenceSectionTitle} contentId="evidence">
+  return <Disclosure label={evidenceSectionTitle} contentId="evidence" sectionHeading>
     {ordered.map((id) => {
       const record = report.evidence.find((item) => item.evidenceId === id);
       return record ? <EvidenceCard key={id} record={record} report={report} /> : null;

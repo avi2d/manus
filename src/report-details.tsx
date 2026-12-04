@@ -197,7 +197,7 @@ function VisualReview({ report }: { readonly report: OfType<"visual-review"> }) 
 
 export function Diagrams({ report, assets }: { readonly report: Report; readonly assets?: DiagramAssets | undefined }): ReactElement {
   const { diagrams } = report;
-  return <Section id="diagrams" title={diagrams.length === 1 ? "Diagram" : "Diagrams"} level={3}>
+  return <Section id="diagrams" title={diagrams.length === 1 ? "Diagram" : "Diagrams"}>
     {diagrams.map((diagram) => <DiagramFigure key={diagram.diagramId} id={`diagram-${diagram.diagramId}`}
       name={diagram.diagramId} diagram={diagram} assets={assets}
       markers={diagram.evidenceIds?.map((id) => <EvidenceMarker key={id} report={report} id={id} />)} />)}
@@ -207,7 +207,7 @@ export function Diagrams({ report, assets }: { readonly report: Report; readonly
 export function ReportComparison({ report, showQuestion }: {
   readonly report: OfType<"option-choice">; readonly showQuestion: boolean;
 }): ReactElement {
-  return <Section id="details" title="Compare options" level={3}><Choice report={report} showQuestion={showQuestion} /></Section>;
+  return <Section id="details" title="Compare options"><Choice report={report} showQuestion={showQuestion} /></Section>;
 }
 
 export function reportChecks(report: Report): ReactElement | null {

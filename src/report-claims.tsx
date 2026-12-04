@@ -88,7 +88,7 @@ export function ReportResults({ report }: { readonly report: Report }): ReactEle
 export function ClaimSection({ report }: { readonly report: Report }): ReactElement | null {
   if (!report.claims.length) return null;
   const title = report.type === "research" || report.type === "visual-review" ? "Findings" : "Claims";
-  return <Section id="claims" title={title}>
+  return <Section id="claims" title={title} level={3}>
     {report.claims.map((claim) => <ClaimCard key={claim.claimId} report={report} claim={claim} />)}
   </Section>;
 }

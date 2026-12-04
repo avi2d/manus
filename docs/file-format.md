@@ -112,7 +112,8 @@ Both hold [text](#text), so a heading or image in either is refused.
 Each evidence link names an evidence record in the same report.
 Inline text fields such as subjects, option labels, and criteria hold only text and never diagrams.
 The board shows report-level diagrams before the five main sections.
-Each diagram is a titled figure with a description and numbered markers for any evidence records.
+Each diagram is a titled figure with a description and markers for any evidence records.
+Markers are numbered except for the Before and After records in a visual review.
 Mermaid diagrams show the source as code.
 Pictures keep their natural width and scroll horizontally when they do not fit.
 Excalidraw diagrams offer a scene download, and the board links to the full-size SVG.
