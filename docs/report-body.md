@@ -43,7 +43,7 @@ A recorded choice uses a [separate decision file](file-format.md#decisions) tied
 The body opens with a nonempty `ul` or `ol` of decision theses, one sentence per item, with no paragraphs or sublists inside the items.
 Each thesis has a key word or phrase in a nonempty `strong` part.
 The validator names a breach of this rule **Context first**.
-Every brief needs at least one Mermaid diagram in the body.
+Every brief needs at least one Excalidraw or Mermaid diagram in the body.
 The validator names a missing diagram **Visualization over text**.
 On the board, the decision theses come first, followed by the first diagram in the body.
 Moving that diagram leaves no heading-only section or caption-only figure behind.
@@ -58,7 +58,7 @@ Other body parts appear in source order after the conclusion.
 | `ul`, `ol` | `li` items with text, inline parts, paragraphs, or nested lists. |
 | `pre` | `code` containing literal text. |
 | `figure` | Paragraphs, code blocks, tables, `diagram`, and `figcaption` with text and inline parts. |
-| `diagram` | Mermaid source as text with a title, a text description, and optional evidence links. No children. |
+| `diagram` | Excalidraw scene JSON or Mermaid source as text, with a title, a text description, and optional evidence links. No children. |
 | `table` | `caption`, `thead` with one `tr` of `th` cells, then `tbody` with one or more `tr` rows of `td` cells of the same width. |
 | `caption`, `th`, `td` | Text and inline parts. |
 | Inline parts | `strong`, `em`, `code`, `br`, and `a`. |
@@ -68,11 +68,39 @@ It accepts an absolute HTTP or HTTPS URL without credentials, `#evidence-ID`, or
 Do not nest links.
 No other attributes are allowed.
 Scripts, styles, form controls, and images are outside the pilot vocabulary.
-The board draws a diagram as a picture with its title and text description, and keeps the Mermaid source behind a Source disclosure.
+The board draws both notations as static SVGs with a title and text description.
+A Mermaid diagram puts its text behind **Source**.
+Pictures keep their natural width and scroll horizontally when they do not fit.
+An Excalidraw diagram provides **View full size** and **Download .excalidraw**.
+The offline export keeps the picture, description, and scene download without a network connection, and has no **View full size** link.
 Write a diagram as `<diagram>` with `notation`, `title`, and `description` attributes and the source as its text.
-Write `&lt;` for a literal `<` in the source, as in a Mermaid `<<interface>>` stereotype.
+Set `notation` to `excalidraw` or `mermaid`.
+Write `&amp;` for a literal ampersand and `&lt;` for a literal less-than sign in HTML source.
 Name evidence records in an optional `evidence` attribute with IDs separated by spaces.
 The matching JSON part holds the same fields and no children.
+
+## Excalidraw scenes
+
+The diagram source is a version 2 `.excalidraw` JSON object with `type` set to `"excalidraw"` and `version` set to `2`.
+That scene version is separate from the report revision.
+The [desk lamp timer brief](../examples/briefs/lamp-excalidraw.html) shows an Excalidraw scene in HTML.
+In a JSON brief, use the same scene as a JSON-encoded `source` string.
+See [how to revise an Excalidraw diagram](write-a-brief.md#add-or-revise-an-excalidraw-diagram) for the download and publish steps.
+
+| Field or limit | Accepted values |
+| --- | --- |
+| Scene size | Up to 128 KiB in UTF-8, with 1 to 100 elements. |
+| Elements | Rectangle, ellipse, diamond, text, arrow, and line. |
+| Geometry | Finite coordinates from -10,000 to 10,000, widths and heights from 0 to 10,000, and 2 to 32 points per connector. |
+| Text | Excalifont, set with `fontFamily: 5`. Sizes 8 to 96, and up to 500 UTF-16 code units per label. |
+| Colors | Three-digit or six-digit hex colors, or `transparent`. |
+| Bindings | Unique element IDs and matching links in both directions. A label can bind to a shape or arrow, and a connector endpoint can bind to a shape. |
+| Scene data | A background color and grid settings are allowed. `files` must be empty or absent. |
+
+Images, frames, freehand strokes, elbow arrows, embeds, element links, deleted elements, and unknown scene or element fields are not accepted.
+The [scene schema](../src/excalidraw-scene.ts) defines the exact fields.
+The server bundles Excalifont and removes active content and remote references from the rendered SVG.
+The board does not edit scenes.
 
 ## HTML source
 

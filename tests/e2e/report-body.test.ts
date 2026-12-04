@@ -260,7 +260,7 @@ test("refuses a diagram without a text description instead of showing a figure n
 test("refuses an unknown diagram notation instead of saving source the board cannot draw", () => {
   const body = `<section><h2>Timer</h2><diagram notation="plantuml" title="Timer flow" ` +
     `description="The timer turns off the lamp.">${diagramSource}</diagram></section>`;
-  expect(validate("html", html(body)).stderr).toBe("Line 4: Use mermaid as the diagram notation.\nFile: report.html\n");
+  expect(validate("html", html(body)).stderr).toBe("Line 4: Use mermaid or excalidraw as the diagram notation.\nFile: report.html\n");
 });
 
 test("refuses an oversized diagram source instead of saving text the page cannot show", () => {

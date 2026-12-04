@@ -14,8 +14,7 @@ function BodyDiagramFigure({ diagram, assets }: {
   readonly diagram: BodyDiagram; readonly assets: DiagramAssets | undefined;
 }): ReactElement {
   const { key, node } = diagram;
-  return <DiagramFigure name={key} title={node.title} source={node.source} description={node.description}
-    image={assets?.images.get(key)} error={assets?.errors.get(key)} />;
+  return <DiagramFigure name={key} diagram={node} assets={assets} />;
 }
 
 function shiftedHeading(tag: string): string {

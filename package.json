@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.6",
+    "@excalidraw/utils": "0.1.9",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/oxide": "4.3.5",
     "class-variance-authority": "0.7.1",

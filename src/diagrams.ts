@@ -1,10 +1,13 @@
-import { Console, Effect, FileSystem, Path, Schema } from "effect";
+import { Console, Effect, FileSystem, Path, Result, Schema } from "effect";
 import type { Mermaid } from "mermaid";
 import mermaidPackage from "mermaid/package.json";
 import type { Report } from "./board.ts";
 import { bodyDiagrams } from "./body-parts.ts";
 import { charWidth, cssEscape, measureShape, type Shape } from "./diagram-dom.ts";
 import { sanitizeSvg } from "./diagram-sanitize.ts";
+import { cleanExcalidrawSvg, renderExcalidraw, type ExcalidrawRenderError } from "./excalidraw-svg.ts";
+import type { DiagramNotation } from "./schema.ts";
+import packageJson from "../package.json";
 
 export class DiagramStoreError extends Schema.TaggedError<DiagramStoreError>()("DiagramStoreError", {
   message: Schema.String,
@@ -15,8 +18,10 @@ export class DiagramRenderError extends Schema.TaggedError<DiagramRenderError>()
   message: Schema.String,
 }) {}
 
-// Bump the revision when the converter options, the DOM stand-ins or the cleaning change, so older pictures redraw.
-const rendererVersion = "mermaid " + mermaidPackage.version + ", manus 4";
+const rendererVersions = {
+  mermaid: "mermaid " + mermaidPackage.version + ", manus 5",
+  excalidraw: "excalidraw " + packageJson.dependencies["@excalidraw/utils"] + ", Excalifont 1.000, manus 1",
+} satisfies Record<DiagramNotation, string>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -100,30 +105,32 @@ export const renderDiagram = Effect.fnUntraced(function*(diagram: string, source
   return sanitizeSvg(result.svg);
 });
 
-export function diagramHash(source: string): string {
-  return new Bun.CryptoHasher("sha256").update(rendererVersion + "\n" + source).digest("hex").slice(0, 16);
+export function diagramHash(source: string, notation: DiagramNotation): string {
+  return new Bun.CryptoHasher("sha256").update(rendererVersions[notation] + "\n" + source).digest("hex").slice(0, 16);
 }
 
 function reportStem(file: string): string {
   return file.replace(/\.(?:json|html)$/, "");
 }
 
-export function diagramFileName(file: string, diagramKey: string, source: string): string {
-  return reportStem(file) + ".diagram." + diagramKey + "." + diagramHash(source) + ".svg";
+export function diagramFileName(file: string, diagramKey: string, source: string, notation: DiagramNotation): string {
+  return reportStem(file) + ".diagram." + diagramKey + "." + diagramHash(source, notation) + ".svg";
 }
 
 const diagramFilePattern = /\.diagram\..+\.[0-9a-f]{16}\.svg$/;
 
-function reportDiagrams(report: Report): ReadonlyArray<{ readonly key: string; readonly source: string }> {
-  if (report.type === "brief") return bodyDiagrams(report.body).map(({ key, node }) => ({ key, source: node.source }));
-  return report.diagrams.map(({ diagramId, source }) => ({ key: diagramId, source }));
+type ReportDiagram = { readonly key: string; readonly source: string; readonly notation: DiagramNotation };
+
+export function reportDiagrams(report: Report): readonly ReportDiagram[] {
+  if (report.type === "brief") return bodyDiagrams(report.body).map(({ key, node: { source, notation } }) => ({ key, source, notation }));
+  return report.diagrams.map(({ diagramId, source, notation }) => ({ key: diagramId, source, notation }));
 }
 
 export type DiagramFile = { readonly file: string; readonly report: Report };
 
 function staleDiagramFiles(listing: readonly string[], documents: ReadonlyArray<DiagramFile>): string[] {
   const expected = new Set(documents.flatMap(({ file, report }) =>
-    reportDiagrams(report).map(({ key, source }) => diagramFileName(file, key, source))));
+    reportDiagrams(report).map(({ key, source, notation }) => diagramFileName(file, key, source, notation))));
   const owners = documents.map(({ file }) => reportStem(file) + ".diagram.");
   const reportOwners = listing.filter((name) => reportStem(name) !== name).map((name) => reportStem(name) + ".diagram.");
   return listing.filter((name) => diagramFilePattern.test(name) && !expected.has(name) &&
@@ -141,6 +148,10 @@ export type EnsuredDiagrams = {
   readonly rendered: number;
   readonly skipped: number;
 };
+
+export function sceneFileName(report: Pick<Report, "reportId" | "version">, key: string): string {
+  return `${report.reportId}-v${report.version}-${key}.excalidraw`;
+}
 
 export const diagramReportKey = (report: Pick<Report, "reportId" | "version">): string =>
   report.reportId + "@" + report.version;
@@ -165,36 +176,39 @@ export const ensureDiagrams = Effect.fnUntraced(function*(
     fs.remove(path.join(directory, name)).pipe(
       Effect.catch((cause) => Console.error("Cannot remove " + name + ": " + String(cause))),
     );
-  const drawOne = (diagramId: string, source: string) =>
-    renderDiagram(diagramId, source).pipe(
-      Effect.map((svg) => ({ ok: true as const, svg })),
-      Effect.catchTag("DiagramRenderError", (error) => Effect.succeed({ ok: false as const, message: error.message })),
-    );
+  const draw = ({ key, source, notation }: ReportDiagram) => notation === "mermaid"
+    ? renderDiagram(key, source)
+    : renderExcalidraw(source);
   const present = new Set(listing);
   const reports = new Map<string, ReportDiagrams>();
   const failures: DiagramFailure[] = [];
   let rendered = 0;
   let skipped = 0;
-  const ensureOne = Effect.fnUntraced(function*(file: string, key: string, source: string, into: ReportDiagrams) {
-    const name = diagramFileName(file, key, source);
-    if (present.has(name)) {
-      skipped += 1;
-      into.images.set(key, { file: name, svg: sanitizeSvg(yield* readSvg(name)) });
+  const ensureOne = Effect.fnUntraced(function*(file: string, diagram: ReportDiagram, into: ReportDiagrams) {
+    const { key, source, notation } = diagram;
+    const name = diagramFileName(file, key, source, notation);
+    const fromCache = present.has(name);
+    const cached = fromCache ? yield* readSvg(name) : undefined;
+    const picture: Effect.Effect<string, DiagramRenderError | ExcalidrawRenderError> = cached === undefined ? draw(diagram) : notation === "excalidraw"
+      ? cleanExcalidrawSvg(cached)
+      : Effect.succeed(sanitizeSvg(cached));
+    const outcome = yield* Effect.result(picture);
+    if (Result.isFailure(outcome)) {
+      const { message } = outcome.failure;
+      failures.push({ file, diagramId: key, message });
+      into.errors.set(key, message);
       return;
     }
-    const outcome = yield* drawOne(key, source);
-    if (!outcome.ok) {
-      failures.push({ file, diagramId: key, message: outcome.message });
-      into.errors.set(key, outcome.message);
-      return;
+    if (fromCache) skipped += 1;
+    else {
+      yield* writeSvg(name, outcome.success);
+      rendered += 1;
     }
-    yield* writeSvg(name, outcome.svg);
-    rendered += 1;
-    into.images.set(key, { file: name, svg: outcome.svg });
+    into.images.set(key, { file: name, svg: outcome.success });
   });
   for (const { file, report } of documents) {
     const drawn: ReportDiagrams = { images: new Map(), errors: new Map() };
-    for (const { key, source } of reportDiagrams(report)) yield* ensureOne(file, key, source, drawn);
+    for (const diagram of reportDiagrams(report)) yield* ensureOne(file, diagram, drawn);
     reports.set(diagramReportKey(report), drawn);
   }
   yield* Effect.forEach(staleDiagramFiles(listing, documents), dropSvg, { discard: true });

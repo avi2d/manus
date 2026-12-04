@@ -1,4 +1,5 @@
-import { Result } from "effect";
+import { Result, Schema } from "effect";
+import { DiagramNotation } from "./schema.ts";
 import { acceptsText, elementTag, isBodyLink, maxBodyDepth, type BodyNode, type BodyTag } from "./body-parts.ts";
 
 type Body = { readonly nodes: readonly BodyNode[]; readonly offsets: ReadonlyMap<BodyNode, number> };
@@ -97,8 +98,14 @@ function readDiagramAttrs(builder: Builder, attrs: string, offset: number): {
   };
 }
 
+const isDiagramNotation = Schema.is(DiagramNotation);
+
 function closeFrame(builder: Builder, frame: Frame): void {
   if (frame.tag === "diagram") {
+    if (!isDiagramNotation(frame.notation)) {
+      builder.problems.push({ offset: frame.offset, fix: "Use mermaid or excalidraw as the diagram notation." });
+      return;
+    }
     const evidenceIds = frame.evidence.trim().split(/\s+/u).filter((id) => id.length > 0);
     builder.append({
       tag: frame.tag,

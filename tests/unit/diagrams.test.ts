@@ -110,20 +110,20 @@ test("gives the cleaned picture its viewBox width instead of a full width", () =
 });
 
 test("hashes diagram sources to sixteen hex characters", () => {
-  const first = diagramHash(flow);
+  const first = diagramHash(flow, "mermaid");
   expect(first).toMatch(/^[0-9a-f]{16}$/);
-  expect(diagramHash(flow)).toBe(first);
-  expect(diagramHash(flow + " ")).not.toBe(first);
+  expect(diagramHash(flow, "mermaid")).toBe(first);
+  expect(diagramHash(flow + " ", "mermaid")).not.toBe(first);
 });
 
 test("names diagram files by report stem and diagram instead of keeping the json extension", () => {
-  expect(diagramFileName("timer.json", "flow", flow)).toBe("timer.diagram.flow." + diagramHash(flow) + ".svg");
-  expect(diagramFileName("lamp.report.json", "body-0", flow)).toBe("lamp.report.diagram.body-0." + diagramHash(flow) + ".svg");
+  expect(diagramFileName("timer.json", "flow", flow, "mermaid")).toBe("timer.diagram.flow." + diagramHash(flow, "mermaid") + ".svg");
+  expect(diagramFileName("lamp.report.json", "body-0", flow, "mermaid")).toBe("lamp.report.diagram.body-0." + diagramHash(flow, "mermaid") + ".svg");
 });
 
 test("does not name a picture by its source alone, so a new converter redraws it", () => {
   const sourceOnly = new Bun.CryptoHasher("sha256").update(flow).digest("hex").slice(0, 16);
-  expect(diagramHash(flow)).not.toBe(sourceOnly);
+  expect(diagramHash(flow, "mermaid")).not.toBe(sourceOnly);
 });
 
 function visibleText(svg: string): string[] {
@@ -255,7 +255,7 @@ test("renders missing diagrams once and reuses the file on the next save", async
     expect(first.rendered).toBe(1);
     expect(first.skipped).toBe(0);
     expect(first.failures).toEqual([]);
-    const name = diagramFileName("timer.json", "flow", flow);
+    const name = diagramFileName("timer.json", "flow", flow, "mermaid");
     expect(first.reports.get(diagramReportKey(report))?.images.get("flow")?.file).toBe(name);
     const second = await ensured(directory, "timer.json", report);
     expect(second.rendered).toBe(0);

@@ -44,8 +44,12 @@ export function page(title: string, content: ReactNode): string {
   </html>);
 }
 
-export function Link({ href, children }: { readonly href: string; readonly children: ReactNode }): ReactElement {
-  return <a className="text-link" href={href}>{children}</a>;
+export function Link({ href, download, children }: {
+  readonly href: string;
+  readonly download?: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return <a className="text-link" href={href} download={download}>{children}</a>;
 }
 
 export function Field({ label, children }: { readonly label: ReactNode; readonly children: ReactNode }): ReactElement {

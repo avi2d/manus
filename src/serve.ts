@@ -19,7 +19,7 @@ import type { DraftFormValues } from "./notes-view.tsx";
 import { noteKinds, parseTargetInput, type NoteKind } from "./note-targets.ts";
 import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
 import { briefFormat, decodeBrief } from "./brief.ts";
-import { diagramReportKey, ensureDiagrams, type EnsuredDiagrams } from "./diagrams.ts";
+import { diagramReportKey, ensureDiagrams, reportDiagrams, sceneFileName, type EnsuredDiagrams } from "./diagrams.ts";
 import type { DiagramAssets } from "./diagram-view.tsx";
 import { decodeDocumentJson } from "./schema.ts";
 import { buildStyles } from "./styles.ts";
@@ -64,7 +64,7 @@ const headers = {
 
 const svgHeaders = {
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src \u0027none\u0027; img-src data:; style-src \u0027unsafe-inline\u0027",
+  "Content-Security-Policy": "default-src \u0027none\u0027; img-src data:; font-src data:; style-src \u0027unsafe-inline\u0027",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 };
@@ -189,11 +189,38 @@ const handleNotePost = Effect.fnUntraced(function* (
     path === "/notes/recommendations" ? outcome.failure.message : undefined);
 });
 
+type SceneDownload = { readonly file: string; readonly source: string };
+type BoardDiagrams = {
+  readonly pictures: ReadonlyMap<string, string>;
+  readonly scenes: ReadonlyMap<string, SceneDownload>;
+  readonly assets: ReadonlyMap<string, DiagramAssets>;
+};
+
+function diagramResponse(
+  pictures: BoardDiagrams["pictures"], scenes: BoardDiagrams["scenes"], path: string, head: boolean,
+): Response | undefined {
+  const svg = pictures.get(path);
+  if (svg !== undefined) {
+    return new Response(head ? null : svg, {
+      headers: { ...svgHeaders, "Content-Type": "image/svg+xml; charset=utf-8" },
+    });
+  }
+  const scene = scenes.get(path);
+  if (scene !== undefined) {
+    return new Response(head ? null : scene.source, {
+      headers: {
+        ...headers,
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${scene.file}"`,
+      },
+    });
+  }
+}
+
 const handleRequest = Effect.fnUntraced(function* (
   board: ReadonlyMap<string, BoardEntry>,
   css: string,
-  pictures: ReadonlyMap<string, string>,
-  assets: ReadonlyMap<string, DiagramAssets>,
+  { pictures, scenes, assets }: BoardDiagrams,
   directory: string,
   request: Request,
 ) {
@@ -218,13 +245,8 @@ const handleRequest = Effect.fnUntraced(function* (
     const store = yield* loadNotes(directory);
     return respond("<!doctype html>" + boardPage(board.values(), store), 200, "text/html");
   }
-  const svg = pictures.get(path);
-  if (svg !== undefined) {
-    return new Response(request.method === "HEAD" ? null : svg, {
-      status: 200,
-      headers: { ...svgHeaders, "Content-Type": "image/svg+xml; charset=utf-8" },
-    });
-  }
+  const diagram = diagramResponse(pictures, scenes, path, request.method === "HEAD");
+  if (diagram) return diagram;
   const entry = board.get(path);
   if (!entry) return respond("<!doctype html>" + missingPage(), 404, "text/html");
   const store = yield* loadNotes(directory);
@@ -239,12 +261,11 @@ const handleRequest = Effect.fnUntraced(function* (
 function handler(
   board: ReadonlyMap<string, BoardEntry>,
   css: string,
-  pictures: ReadonlyMap<string, string>,
-  assets: ReadonlyMap<string, DiagramAssets>,
+  diagrams: BoardDiagrams,
   directory: string,
 ) {
   return (request: Request): Promise<Response> =>
-    Effect.runPromise(handleRequest(board, css, pictures, assets, directory, request).pipe(
+    Effect.runPromise(handleRequest(board, css, diagrams, directory, request).pipe(
       Effect.provide([BunFileSystem.layer, BunPath.layer]),
       Effect.catch((error) =>
         Effect.succeed(new Response("Cannot serve board: " + error.message, { status: 500, headers }))),
@@ -281,18 +302,26 @@ export const serve = Effect.fnUntraced(function*(args: readonly string[]) {
   const program = Effect.gen(function*() {
     const { board, files } = yield* loadBoard(options.directory);
     const pictures = new Map<string, string>();
-    const drawn = new Map<string, DiagramAssets>();
+    const scenes = new Map<string, SceneDownload>();
+    const assets = new Map<string, DiagramAssets>();
     const keep = (ensured: EnsuredDiagrams) => {
       for (const [url, entry] of board) {
         const cached = ensured.reports.get(diagramReportKey(entry.report));
-        if (!cached) continue;
         const images = new Map<string, string>();
-        for (const [key, { file, svg }] of cached.images) {
+        for (const [key, { file, svg }] of cached?.images ?? []) {
           const route = "/diagrams/" + encodeURIComponent(file);
           pictures.set(route, svg);
           images.set(key, route);
         }
-        drawn.set(url, { images, errors: cached.errors });
+        const downloads = new Map<string, { href: string; file: string }>();
+        for (const { key, notation, source } of reportDiagrams(entry.report)) {
+          if (notation !== "excalidraw") continue;
+          const file = sceneFileName(entry.report, key);
+          const route = url + "/scenes/" + encodeURIComponent(file);
+          scenes.set(route, { file, source });
+          downloads.set(key, { href: route, file });
+        }
+        assets.set(url, { images, downloads, errors: cached?.errors ?? new Map<string, string>() });
       }
     };
     const documents = [...board].flatMap(([url, entry]) => {
@@ -308,7 +337,7 @@ export const serve = Effect.fnUntraced(function*(args: readonly string[]) {
     const css = yield* buildStyles;
     const server = yield* Effect.acquireRelease(
       Effect.try({
-        try: () => Bun.serve({ hostname: "127.0.0.1", port: options.port, fetch: handler(board, css, pictures, drawn, options.directory) }),
+        try: () => Bun.serve({ hostname: "127.0.0.1", port: options.port, fetch: handler(board, css, { pictures, scenes, assets }, options.directory) }),
         catch: (error) => new BoardError({ message: String(error) }),
       }),
       (running) => Effect.promise(() => running.stop(true)),

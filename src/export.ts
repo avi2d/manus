@@ -1,7 +1,7 @@
 import { BunFileSystem, BunPath } from "@effect/platform-bun";
 import { Console, Effect, FileSystem, Path, Schema } from "effect";
 import type { BoardEntry } from "./board.ts";
-import { diagramReportKey, ensureDiagrams, type EnsuredDiagrams } from "./diagrams.ts";
+import { diagramReportKey, ensureDiagrams, reportDiagrams, sceneFileName, type EnsuredDiagrams } from "./diagrams.ts";
 import type { DiagramAssets } from "./diagram-view.tsx";
 import { checkExportHtml, renderExportHtml, svgDataUrl } from "./export-page.tsx";
 import { loadNotes, notesFor } from "./notes.ts";
@@ -25,7 +25,13 @@ function diagramAssets(ensured: EnsuredDiagrams | undefined, entry: BoardEntry):
   const cached = ensured?.reports.get(diagramReportKey(entry.report));
   const images = new Map<string, string>();
   for (const [key, { svg }] of cached?.images ?? []) images.set(key, svgDataUrl(svg));
-  return { images, errors: cached?.errors ?? new Map<string, string>() };
+  const downloads = new Map(reportDiagrams(entry.report)
+    .filter(({ notation }) => notation === "excalidraw")
+    .map(({ key, source }) => [key, {
+      href: "data:application/json;base64," + Buffer.from(source).toString("base64"),
+      file: sceneFileName(entry.report, key),
+    }] as const));
+  return { images, downloads, errors: cached?.errors ?? new Map<string, string>() };
 }
 
 function exportOptions(args: readonly string[]) {
