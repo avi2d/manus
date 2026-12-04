@@ -57,12 +57,12 @@ function part(
 }
 
 function bodyElement(tag: Exclude<BodyTag, "a" | "br" | "diagram" | "table">, key: number | undefined, children: ReactNode): ReactElement {
-  if (tag === "caption") return <TableCaption key={key}>{children}</TableCaption>;
+  if (tag === "caption") return <TableCaption key={key} className="mt-0 px-3 py-2 text-left font-semibold text-foreground">{children}</TableCaption>;
   if (tag === "thead") return <TableHeader key={key}>{children}</TableHeader>;
   if (tag === "tbody") return <TableBody key={key}>{children}</TableBody>;
   if (tag === "tr") return <TableRow key={key} className="hover:bg-transparent">{children}</TableRow>;
-  if (tag === "th") return <TableHead key={key} scope="col">{children}</TableHead>;
-  if (tag === "td") return <TableCell key={key}>{children}</TableCell>;
+  if (tag === "th") return <TableHead key={key} scope="col" className="h-auto min-w-24 max-w-72 px-3 py-2 align-top whitespace-normal">{children}</TableHead>;
+  if (tag === "td") return <TableCell key={key} className="h-auto min-w-24 max-w-72 px-3 py-2 align-top whitespace-normal">{children}</TableCell>;
   return createElement(shiftedHeading(tag), { key }, children);
 }
 

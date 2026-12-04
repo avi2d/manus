@@ -113,7 +113,5 @@
   .diagram-picture > img { @apply mx-auto h-auto max-w-none; }
   .report-table { @apply overscroll-x-contain rounded-md border; }
   .report-table:focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
-  .report-table caption { @apply mt-0 px-3 py-2 text-left font-semibold text-foreground; }
-  .report-table :is(th, td) { @apply h-auto min-w-24 max-w-72 px-3 py-2 align-top whitespace-normal; }
   .report-table thead { @apply bg-muted; }
 }
