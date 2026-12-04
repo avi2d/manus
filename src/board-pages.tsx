@@ -127,8 +127,8 @@ function BoardRowStatus({ entry, reviews, complete }: BoardRow) {
     <div className="flex flex-wrap gap-2">
       <CompletedBadge />
       {superseded ? <StatusBadge entry={entry} /> : null}
+      <QuestionProgress entry={entry} reviews={reviews} />
     </div>
-    <QuestionProgress entry={entry} reviews={reviews} />
     {superseded ? <RowSummary entry={entry} /> : null}
     <CompletedChoices reviews={reviews} />
   </div>;
@@ -139,8 +139,10 @@ function BoardRowStatus({ entry, reviews, complete }: BoardRow) {
   </div>;
   const waiting = waitsForPerson(entry);
   return <div className="min-w-0 space-y-1.5">
-    {entry.state.kind !== "active" || waiting ? <StatusBadge entry={entry} /> : null}
-    <QuestionProgress entry={entry} reviews={reviews} />
+    <div className="flex flex-wrap items-center gap-2 empty:hidden">
+      {entry.state.kind !== "active" || waiting ? <StatusBadge entry={entry} /> : null}
+      <QuestionProgress entry={entry} reviews={reviews} />
+    </div>
     <div className={waiting ? "font-medium" : "text-sm text-muted-foreground"}><RowSummary entry={entry} /></div>
   </div>;
 }
