@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { withBoard } from "./support/board.ts";
 
-test("shows bold decision theses and a loaded picture in the first screen instead of leading with detail", async () => {
+test("opens with bold decision theses and a loaded picture instead of the goal card or detail", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-brief-page-"));
   try {
     const example = fileURLToPath(new URL("../../examples/briefs/export-retry.html", import.meta.url));
@@ -32,9 +32,11 @@ test("shows bold decision theses and a loaded picture in the first screen instea
           expect(await picture.evaluate((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0)).toBe(true);
           const contextBox = await context.boundingBox();
           const pictureBox = await picture.boundingBox();
+          const goalBox = await page.getByRole("heading", { name: "Goal and expected result" }).boundingBox();
           const detailBox = await page.getByRole("heading", { name: "What to check" }).boundingBox();
-          if (!contextBox || !pictureBox || !detailBox) throw new Error("The report opening or detail did not appear.");
+          if (!contextBox || !pictureBox || !goalBox || !detailBox) throw new Error("The report opening, goal, or detail did not appear.");
           expect(contextBox.y + contextBox.height).toBeLessThan(pictureBox.y);
+          expect(pictureBox.y + pictureBox.height).toBeLessThan(goalBox.y);
           expect(pictureBox.y + pictureBox.height).toBeLessThan(viewport.height);
           expect(pictureBox.y + pictureBox.height).toBeLessThan(detailBox.y);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);

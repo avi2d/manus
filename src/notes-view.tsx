@@ -1,9 +1,14 @@
-import type { ReactElement } from "react";
+import { useId, type ReactElement } from "react";
+import { Button } from "./components/ui/button.tsx";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "./components/ui/field.tsx";
+import { Input } from "./components/ui/input.tsx";
+import { NativeSelect, NativeSelectOption } from "./components/ui/native-select.tsx";
+import { Textarea } from "./components/ui/textarea.tsx";
 import type { Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
 import { noteKinds, targetLabel } from "./note-targets.ts";
 import { isChoiceLocked, type NoteDraft, type NotesForRevision, type SentNote } from "./notes.ts";
-import { RecordCard, Section } from "./page-ui.tsx";
+import { FormError, RecordCard, Section } from "./page-ui.tsx";
 
 function SelectedOption({ note }: { readonly note: NoteDraft | SentNote }) {
   if (!note.selectedOptionId) return null;
@@ -54,13 +59,13 @@ function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonl
         <input type="hidden" name="version" value={version} />
         <input type="hidden" name="draft" value={note.draftId} />
         <input type="hidden" name="key" value={note.idempotencyKey} />
-        <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Send</button>
+        <Button type="submit">Send</Button>
       </form> : null}
       <form method="post" action="/notes/discards">
         <input type="hidden" name="report" value={reportId} />
         <input type="hidden" name="version" value={version} />
         <input type="hidden" name="draft" value={note.draftId} />
-        <button type="submit" className="rounded-md border px-3 py-1.5 text-sm">Discard</button>
+        <Button type="submit" variant="outline">Discard</Button>
       </form>
     </div>
     <p className="text-sm text-muted-foreground">{locked
@@ -80,29 +85,39 @@ export type DraftFormValues = {
 function NewDraftForm({ reportId, version, values }: {
   readonly reportId: string; readonly version: number; readonly values?: DraftFormValues | undefined;
 }) {
+  const id = useId();
   return <RecordCard>
     <h3 className="font-semibold">New note</h3>
-    <form method="post" action="/notes/drafts" className="space-y-3">
+    <form method="post" action="/notes/drafts#notes" className="space-y-4">
       <input type="hidden" name="report" value={reportId} />
       <input type="hidden" name="version" value={version} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm">Target kind
-          <select name="kind" defaultValue={values?.kind} className="mt-1 block w-full rounded-md border px-2 py-1.5">
-            {noteKinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
-          </select>
-        </label>
-        <label className="block text-sm">Target
-          <input name="target" defaultValue={values?.target} placeholder="evidence, options:1, timer-flow, question" className="mt-1 block w-full rounded-md border px-2 py-1.5" />
-        </label>
-      </div>
-      <p className="text-sm text-muted-foreground">Name a section ID, a table target as table:row, a diagram ID, or a question ID.</p>
-      <label className="block text-sm">Note
-        <textarea name="text" defaultValue={values?.text} rows={3} className="mt-1 block w-full rounded-md border px-2 py-1.5" />
-      </label>
-      <label className="block text-sm">Proposed selection, for a decision target only
-        <input name="selected" defaultValue={values?.selected} placeholder="retry" className="mt-1 block w-full rounded-md border px-2 py-1.5" />
-      </label>
-      <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Save draft</button>
+      <FieldGroup className="gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field className="gap-2">
+            <FieldLabel htmlFor={id + "-kind"}>Target kind</FieldLabel>
+            <NativeSelect id={id + "-kind"} name="kind" defaultValue={values?.kind} className="text-base md:text-sm">
+              {noteKinds.map((kind) => <NativeSelectOption key={kind} value={kind}>{kind}</NativeSelectOption>)}
+            </NativeSelect>
+          </Field>
+          <Field className="gap-2">
+            <FieldLabel htmlFor={id + "-target"}>Target</FieldLabel>
+            <Input id={id + "-target"} name="target" defaultValue={values?.target}
+              placeholder="evidence, options:1, timer-flow, question" aria-describedby={id + "-target-help"} />
+          </Field>
+        </div>
+        <FieldDescription id={id + "-target-help"}>
+          Name a section ID, a table target as table:row, a diagram ID, or a question ID.
+        </FieldDescription>
+        <Field className="gap-2">
+          <FieldLabel htmlFor={id + "-text"}>Note</FieldLabel>
+          <Textarea id={id + "-text"} name="text" defaultValue={values?.text} rows={3} />
+        </Field>
+        <Field className="gap-2">
+          <FieldLabel htmlFor={id + "-selected"}>Proposed selection, for a decision target only</FieldLabel>
+          <Input id={id + "-selected"} name="selected" defaultValue={values?.selected} placeholder="retry" />
+        </Field>
+      </FieldGroup>
+      <Button type="submit">Save draft</Button>
     </form>
   </RecordCard>;
 }
@@ -113,7 +128,7 @@ export function NotesSection({ report, notes, controls, message, draftForm }: {
   readonly draftForm?: DraftFormValues | undefined;
 }): ReactElement {
   return <Section id="notes" title="Review notes">
-    {message ? <p role="status" className="text-sm font-medium">{message}</p> : null}
+    {message ? <FormError>{message}</FormError> : null}
     {notes.sent.length ? notes.sent.map((note) => <SentCard key={note.noteId} note={note} report={report} live={controls} />)
       : <p className="text-sm text-muted-foreground">No sent notes on this revision.</p>}
     {controls ? <>

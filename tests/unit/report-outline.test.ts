@@ -109,8 +109,7 @@ test.each([research, choice, review, status, visualReview])(
     const document = new JSDOM(reportPage(entry)).window.document;
     for (const title of titles) {
       const section = document.querySelector(`section[aria-label="${title}"]`);
-      expect(section?.querySelectorAll("h2")).toHaveLength(1);
-      expect(section?.querySelector(":scope > h2")?.textContent).toBe(title);
+      expect(Array.from(section?.querySelectorAll("h2") ?? [], (heading) => heading.textContent)).toEqual([title]);
     }
     expect(document.querySelector("#diagrams")?.tagName).toBe("H3");
     expect(document.querySelector("#details")?.tagName).toBe("H3");
@@ -151,7 +150,7 @@ test.each(["html", "json"] as const)(
     const entry = [...board.values()][0];
     if (!entry) throw new Error("Missing brief.");
     const document = new JSDOM(reportPage(entry)).window.document;
-    expect(document.querySelector("#decision-context")?.tagName).toBe("H3");
+    expect(document.querySelector("#decision-context")?.tagName).toBe("H2");
     expect(document.querySelector("#questions")?.tagName).toBe("H3");
     expect(document.querySelector('[id="question-prompt:lamp"]')?.tagName).toBe("H4");
     expect(document.querySelector("#next-step-label")?.tagName).toBe("H3");

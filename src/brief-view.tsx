@@ -1,12 +1,17 @@
-import { createElement, type ReactElement, type ReactNode } from "react";
-import { bodyDiagramKey, bodyDiagrams, bodyText, type BodyNode } from "./body-parts.ts";
+import { createElement, useId, type ReactElement, type ReactNode } from "react";
+import { Badge } from "./components/ui/badge.tsx";
+import { Button } from "./components/ui/button.tsx";
+import { Field, FieldLabel, FieldSet } from "./components/ui/field.tsx";
+import { Input } from "./components/ui/input.tsx";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "./components/ui/table.tsx";
+import { Textarea } from "./components/ui/textarea.tsx";
+import { bodyDiagramKey, bodyDiagrams, bodyText, type BodyNode, type BodyTag } from "./body-parts.ts";
 import type { Brief } from "./brief.ts";
 import type { DraftFormValues } from "./notes-view.tsx";
 import { pendingDecisionChoice, type SentNote } from "./notes.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
-import { RecordCard, Section } from "./page-ui.tsx";
-import { Badge } from "./ui.tsx";
+import { FormError, RecordCard, Section } from "./page-ui.tsx";
 
 type BodyDiagram = ReturnType<typeof bodyDiagrams>[number];
 
@@ -44,11 +49,21 @@ function part(
   if (node.tag === "table") {
     const [caption] = node.children;
     const label = caption ? bodyText(caption).trim() || "Report table" : "Report table";
-    return <div key={key} role="region" aria-label={label} tabIndex={0} className="report-table">
-      <table>{children}</table>
-    </div>;
+    return <Table key={key} className="caption-top" containerProps={{
+      role: "region", "aria-label": label, tabIndex: 0, className: "report-table",
+    }}>{children}</Table>;
   }
-  return createElement(shiftedHeading(node.tag), { key }, children);
+  return bodyElement(node.tag, key, children);
+}
+
+function bodyElement(tag: Exclude<BodyTag, "a" | "br" | "diagram" | "table">, key: number | undefined, children: ReactNode): ReactElement {
+  if (tag === "caption") return <TableCaption key={key}>{children}</TableCaption>;
+  if (tag === "thead") return <TableHeader key={key}>{children}</TableHeader>;
+  if (tag === "tbody") return <TableBody key={key}>{children}</TableBody>;
+  if (tag === "tr") return <TableRow key={key} className="hover:bg-transparent">{children}</TableRow>;
+  if (tag === "th") return <TableHead key={key} scope="col">{children}</TableHead>;
+  if (tag === "td") return <TableCell key={key}>{children}</TableCell>;
+  return createElement(shiftedHeading(tag), { key }, children);
 }
 
 type BriefParts = {
@@ -61,7 +76,7 @@ export function BriefOpening({ report, assets, openingDiagram }: BriefParts): Re
   const [context] = report.body;
   return <div className="space-y-4">
     <section aria-labelledby="decision-context" className="min-w-0">
-      <h3 id="decision-context" className="sr-only">Decision context</h3>
+      <h2 id="decision-context" className="sr-only">Decision context</h2>
       <div className="brief-theses markdown">{context ? part(context, [0], assets) : null}</div>
     </section>
     {openingDiagram ? <BodyDiagramFigure diagram={openingDiagram} assets={assets} /> : null}
@@ -83,10 +98,11 @@ function QuestionOptions({ question, selectable, selected }: {
   return <ul role="list" className="divide-y">
     {question.options.map(({ optionId, label, result }) => <li key={optionId} className="space-y-1 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        {selectable ? <label className="flex min-h-8 min-w-0 items-start gap-2 py-1 font-semibold">
-          <input type="radio" name="selected" value={optionId} required defaultChecked={optionId === selected} className="mt-1" />
+        {selectable ? <FieldLabel className="min-h-8 min-w-0 items-start py-1 text-base font-semibold">
+          <Input type="radio" name="selected" value={optionId} required defaultChecked={optionId === selected}
+            className="mt-0.5 size-4 shrink-0 rounded-full border-0 p-0 accent-primary shadow-none" />
           <span className="min-w-0 wrap-break-word"><Markdown text={label} inline /></span>
-        </label> : <strong><Markdown text={label} inline /></strong>}
+        </FieldLabel> : <strong><Markdown text={label} inline /></strong>}
         {optionId === question.recommendation.optionId ? <Badge variant="outline">Recommended</Badge> : null}
       </div>
       <Markdown text={result} />
@@ -104,6 +120,7 @@ function BriefQuestion({ question, revision, failure, pending }: {
 }) {
   const anchor = `question-${question.questionId}`;
   const heading = `question-prompt:${question.questionId}`;
+  const noteField = useId();
   const sentLabel = pending?.options?.find((option) => option.optionId === pending.selectedOptionId)?.label ?? pending?.selectedOptionId;
   return <RecordCard id={anchor}>
     <h4 id={heading} className="font-semibold"><Markdown text={question.question} inline /></h4>
@@ -112,20 +129,21 @@ function BriefQuestion({ question, revision, failure, pending }: {
       <p className="text-muted-foreground">Waiting for the agent reply.</p>
       {revision ? <p className="text-muted-foreground">To change your mind, send a text note without a selection in Review notes.</p> : null}
     </div> : null}
-    {failure?.message ? <p role="alert" className="text-sm font-medium">{failure.message}</p> : null}
+    {failure?.message ? <FormError>{failure.message}</FormError> : null}
     {revision && !pending ? <form method="post" action={`/notes/drafts#${anchor}`} className="space-y-3">
       <input type="hidden" name="report" value={revision.reportId} />
       <input type="hidden" name="version" value={revision.version} />
       <input type="hidden" name="kind" value="decision" />
       <input type="hidden" name="target" value={question.questionId} />
       <input type="hidden" name="from-question" value="yes" />
-      <fieldset aria-labelledby={heading}>
+      <FieldSet aria-labelledby={heading}>
         <QuestionOptions question={question} selectable selected={failure?.values.selected} />
-      </fieldset>
-      <label className="block text-sm">Note (optional)
-        <textarea name="text" defaultValue={failure?.values.text} rows={2} className="mt-1 block w-full rounded-md border px-2 py-1.5 text-base" />
-      </label>
-      <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Save decision draft</button>
+      </FieldSet>
+      <Field className="gap-2">
+        <FieldLabel htmlFor={noteField}>Note (optional)</FieldLabel>
+        <Textarea id={noteField} name="text" defaultValue={failure?.values.text} rows={2} />
+      </Field>
+      <Button type="submit">Save decision draft</Button>
       <p className="text-sm text-muted-foreground">The agent receives your choice only when you press Send in Review notes.</p>
     </form> : <QuestionOptions question={question} selectable={false} />}
   </RecordCard>;

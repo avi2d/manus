@@ -1,33 +1,58 @@
 @import "tailwindcss" source(none);
 @source "./";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   color-scheme: light;
   --radius: 0.625rem;
-  --background: #fbf4e6;
-  --foreground: #342a20;
-  --card: #fffaf1;
+  --background: oklch(0.9828 0.0086 84.57);
+  --foreground: oklch(0.2931 0.0228 66.74);
+  --card: oklch(0.9947 0.0045 78.30);
   --card-foreground: var(--foreground);
-  --primary: #964018;
-  --primary-foreground: var(--card);
-  --secondary: #f4e2c5;
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.4802 0.1266 42.63);
+  --primary-foreground: oklch(0.9865 0.013 82.40);
+  --secondary: oklch(0.9198 0.0431 79.79);
   --secondary-foreground: var(--foreground);
-  --muted: var(--secondary);
-  --muted-foreground: #6e5c49;
+  --muted: oklch(0.9439 0.0267 80.25);
+  --muted-foreground: oklch(0.4872 0.0373 68.29);
   --accent: var(--secondary);
   --accent-foreground: var(--primary);
-  --border: #e8d6b6;
-  --input: #e3cfab;
-  --ring: var(--primary);
+  --destructive: oklch(0.5003 0.1821 29.51);
+  --border: oklch(0.8826 0.0469 82.01);
+  --input: oklch(0.6014 0.0586 66.32);
+  --ring: oklch(0.335 0.0814 43.32);
+  --chart-1: oklch(0.6617 0.1334 69.89);
+  --chart-2: var(--primary);
+  --chart-3: oklch(0.5179 0.0667 318.85);
+  --chart-4: oklch(0.5142 0.0525 149.31);
+  --chart-5: oklch(0.5575 0.0573 242.95);
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 @theme inline {
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -36,19 +61,29 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
   --color-border: var(--border);
+  --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 }
 
 @layer base {
-  * { @apply border-border; }
-  body { @apply bg-background text-foreground antialiased; overflow-wrap: anywhere; }
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background font-sans text-foreground antialiased; overflow-wrap: anywhere; }
   :is(a, summary):focus-visible { @apply rounded-sm outline-2 outline-offset-4 outline-ring; }
-  h1, h2, h3, h4 { font-family: Georgia, serif; }
-  h1 { border-top: 5px solid var(--primary); padding-top: 14px; }
-  strong { color: var(--primary); }
-  :is(select, textarea, input) { border-color: var(--input); accent-color: var(--primary); }
-  :is(select, textarea, input):focus-visible { outline: 2px solid var(--ring); }
   :target { scroll-margin-block: 1.25rem; }
   [data-slot="card"]:target { @apply outline-2 outline-offset-2 outline-ring; }
 }
@@ -76,10 +111,9 @@
   .diagram-picture { @apply overflow-x-auto overscroll-x-contain rounded-sm bg-background; }
   .diagram-picture:focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
   .diagram-picture > img { @apply mx-auto h-auto max-w-none; }
-  .report-table { @apply overflow-x-auto overscroll-x-contain rounded-md border; }
+  .report-table { @apply overscroll-x-contain rounded-md border; }
   .report-table:focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
-  .report-table table { @apply w-full border-collapse text-left text-sm; }
-  .report-table caption { @apply px-3 py-2 text-left font-semibold; }
-  .report-table :is(th, td) { @apply min-w-24 max-w-72 border-t px-3 py-2 align-top; }
+  .report-table caption { @apply mt-0 px-3 py-2 text-left font-semibold text-foreground; }
+  .report-table :is(th, td) { @apply h-auto min-w-24 max-w-72 px-3 py-2 align-top whitespace-normal; }
   .report-table thead { @apply bg-muted; }
 }
