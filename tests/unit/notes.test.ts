@@ -464,7 +464,7 @@ test("puts the agent answer and the waiting line inside the receipt values inste
   }
 });
 
-test("names a superseded revision instead of a sent choice as the reason a draft cannot be sent", async () => {
+test("keeps a draft sendable on a superseded revision instead of claiming a choice was sent", async () => {
   const report = await lampBrief();
   const draft = (draftId: string) => ({
     draftId, idempotencyKey: draftId + "-key", reportId: report.reportId, version: report.version,
@@ -480,10 +480,9 @@ test("names a superseded revision instead of a sent choice as the reason a draft
   };
   const superseded = (await Effect.runPromise(makeBoard([report, { ...report, version: 2 }]))).get("/reports/desk-light/1");
   if (superseded?.state.kind !== "superseded") throw new Error("Expected a superseded revision.");
-  const closed = draftText(reportPage(superseded, undefined, { notes: notesFor(saved.store, report.reportId, 1), controls: true }));
-  expect(closed.text).toContain("This revision is no longer open for choices.");
-  expect(closed.text).not.toContain("A choice is already sent");
-  expect(closed.sendable).toBe(false);
+  const open = draftText(reportPage(superseded, undefined, { notes: notesFor(saved.store, report.reportId, 1), controls: true }));
+  expect(open.text).not.toContain("A choice is already sent");
+  expect(open.sendable).toBe(true);
 
   const other = createDraft(saved.store, report, draft("other"));
   if ("error" in other) throw new Error(other.error);

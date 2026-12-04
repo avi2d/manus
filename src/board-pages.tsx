@@ -307,6 +307,7 @@ function ReportHeader({ entry, reviews, complete }: BoardRow) {
   return <header className="space-y-2">
     <div className="flex flex-wrap items-center gap-2">
       <ReportLabel entry={entry} />
+      <QuestionProgress entry={entry} reviews={reviews} />
       {complete ? <CompletedBadge /> : null}
       {state.kind === "superseded" || (!complete && (state.kind === "complete" ||
         (report.type === "option-choice" && waitsForPerson(entry) && reviews.some(({ choice }) => !choice))))
@@ -317,7 +318,6 @@ function ReportHeader({ entry, reviews, complete }: BoardRow) {
       </Badge> : null}
     </div>
     <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl"><Markdown text={report.subject} inline /></h1>
-    <QuestionProgress entry={entry} reviews={reviews} />
     {state.kind === "superseded" ? <RowSummary entry={entry} /> : null}
   </header>;
 }

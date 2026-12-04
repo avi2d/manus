@@ -16,7 +16,7 @@ const decodePublication = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.
 })));
 const decodePilotPending = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.Struct({
   noteId: Schema.String, reportId: Schema.String, version: Schema.Int, questionId: Schema.String,
-  selectedOptionId: Schema.String, text: Schema.String, sentAt: Schema.String,
+  selectedOptionId: Schema.optionalKey(Schema.String), text: Schema.String, sentAt: Schema.String,
 }))));
 const decodeReply = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({
   noteId: Schema.String, acceptedAt: Schema.String, answeredAt: Schema.String,
@@ -303,7 +303,7 @@ test("sends only open recommendations once, keeps an unsent draft, and does not 
         }
 
         async function checkCompleted() {
-          await page.reload();
+          await page.goto(route);
           expect(await page.getByText("Completed", { exact: true }).count()).toBe(1);
           expect(await page.getByText("3 of 3 answered", { exact: true }).count()).toBe(1);
           expect(await page.getByRole("radio").count()).toBe(0);
