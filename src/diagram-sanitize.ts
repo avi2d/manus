@@ -172,7 +172,9 @@ const keepAttributes = new Set([
   "xmlns", "xmlns:xlink", "version", "baseProfile", "contentScriptType", "contentStyleType",
 ]);
 
-const transformName = /^(?:matrix|translate|scale|rotate|skewX|skewY)$/;
+const transformArities = new Map<string, readonly number[]>([
+  ["matrix", [6]], ["translate", [1, 2]], ["scale", [1, 2]], ["rotate", [1, 3]], ["skewX", [1]], ["skewY", [1]],
+]);
 const transformNumber = /^[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?$/;
 const transformPart = /^([a-zA-Z]+)\(([^)]*)\)$/;
 
@@ -268,11 +270,9 @@ function squashSpaces(text: string): string {
 function validTransformPart(part: string): boolean {
   const parsed = transformPart.exec(part);
   if (!parsed) return false;
-  const args = (parsed[2] ?? "").split(",").map((arg) => arg.trim()).filter((arg) => arg !== "");
-  if (args.length === 0) return false;
-  if (parsed[1] === "matrix" && args.length !== 6) return false;
-  if (!transformName.test(parsed[1] ?? "")) return false;
-  return args.every((arg) => transformNumber.test(arg));
+  const args = (parsed[2] ?? "").trim().split(/\s*,\s*|\s+/);
+  return (transformArities.get(parsed[1] ?? "")?.includes(args.length) ?? false) &&
+    args.every((arg) => transformNumber.test(arg) && Number.isFinite(Number(arg)));
 }
 
 function isSafeTransform(value: string): boolean {

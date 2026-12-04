@@ -191,9 +191,7 @@ export function Diagrams({ report, assets }: { readonly report: Report; readonly
   const { diagrams } = report;
   return <Section id="diagrams" title={diagrams.length === 1 ? "Diagram" : "Diagrams"} level={3}>
     {diagrams.map((diagram) => <div key={diagram.diagramId}>
-      <DiagramFigure id={`diagram-${diagram.diagramId}`} name={diagram.diagramId}
-        title={diagram.title} source={diagram.source} description={diagram.description}
-        image={assets?.images.get(diagram.diagramId)} error={assets?.errors.get(diagram.diagramId)} />
+      <DiagramFigure id={`diagram-${diagram.diagramId}`} name={diagram.diagramId} diagram={diagram} assets={assets} />
       {diagram.evidenceIds?.length ? <ul role="list" className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
         {diagram.evidenceIds.map((id) => <li key={id}><EvidenceLink report={report} id={id} /></li>)}
       </ul> : null}

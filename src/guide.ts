@@ -5,7 +5,7 @@ Use these exact keys in the report records. Put one decision in each question, w
 Lead with the answer or the decision the reader faces. Give the next action and its owner, or say none remains.
 Put the evidence beside the claim it supports. Separate what you saw, what you inferred, and what you did not check.
 Use prose for why, a comparison or table for differences, and a figure for a relationship. Keep only the detail that changes the answer or lets the reader check it.
-For a brief, open with a list of decision theses: one short sentence and one bold key phrase per item. Show the main point in a Mermaid diagram before the detail.`;
+For a brief, open with a list of decision theses: one short sentence and one bold key phrase per item. Show the main point in an Excalidraw or Mermaid diagram before the detail.`;
 
 const playbooks = {
   explanation: `State the result before the mechanism. Show the observation behind it and name the limit.
@@ -20,12 +20,12 @@ Bad: Columns: Name | Number | Color. Row: Window | 510 | Green.`,
   input: `Ask one question at a time. Name what each answer causes, and say what you recommend and why. Use the typed question and decision records. Review notes stay drafts on the board until the reviewer presses Send, and the receipt shows the send and the agent answer.
 Good: “Which lamp should we keep? Desk: leave the wiring alone. Wall: schedule an electrician. I recommend Desk because no wiring changes are needed. Waiting for the room owner.”
 Bad: “Desk is preselected. We counted your choice as sent.”`,
-  diagram: `Visualization over text: show the main point instead of explaining it in a long paragraph. Every report requires at least one Mermaid diagram.
+  diagram: `Visualization over text: show the main point instead of explaining it in a long paragraph. Every report requires at least one Excalidraw or Mermaid diagram.
 Put it in a report's diagrams field or as a <diagram> part in a brief body. Give the source, a title, and a text description that carries the same point.
 Good: Title “What happens when the timer ends?” Source: flowchart LR; Timer -->|turns off| Lamp. Description: “The timer turns off the lamp.”
 Bad: “Room architecture.” Four unlabeled arrows and no text description.
 The manus render command draws the picture, and so does the board at startup. Restart the board to show a report saved while it runs.
-A source that does not parse shows the title, description, and a named error instead.
+An unsupported Excalidraw scene fails validation. If a diagram fails to draw, the board shows its title, description, and a named error instead.
 The manus export command carries the drawn picture into the offline copy.`,
   plan: `Name the starting state and the result you want. Give each step a check and name the owner of any next action. Label proposed screens and results as proposals.
 Good: “The timer loses its schedule on restart. Save the schedule in settings, then restart and check that the next switch-off time is unchanged. The maintainer owns the change.”

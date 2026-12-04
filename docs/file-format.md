@@ -96,13 +96,16 @@ Each version 1 report requires a nonempty `diagrams` array beside its claims and
 [Briefs](report-body.md#body-parts) require a diagram in the body and do not accept a records-level `diagrams` array.
 Diagram records version with the report format, so they carry no separate version.
 Each diagram names its ID, notation, source text, title, text description, and optional evidence links.
-The notation is `mermaid` and the source holds the diagram text under 4000 characters.
+Set `notation` to `mermaid` for diagram text under 4000 characters.
+Set `notation` to `excalidraw` for the JSON text of a [supported Excalidraw scene](report-body.md#excalidraw-scenes).
 The title names the diagram and the description carries the same point as the picture.
 Both hold [text](#text), so a heading or image in either is refused.
 Each evidence link names an evidence record in the same report.
 Inline text fields such as subjects, option labels, and criteria hold only text and never diagrams.
 The board shows report-level diagrams after the conclusion and before detailed records.
-Each diagram is a titled figure with its description, its source as code, and links to its evidence.
+Each diagram is a titled figure with its description and links to its evidence.
+Mermaid diagrams show the source as code.
+Excalidraw diagrams offer a scene download and a link to the full-size SVG.
 A diagram inside a report body shows the figure without evidence links.
 Each diagram, at report level or inside a brief body, is drawn to a sanitized SVG file beside the report.
 Drawing happens when `manus render [dir]` runs and when `manus serve` starts.
@@ -118,14 +121,16 @@ Sequence, C4, gantt, journey, pie, and git graph diagrams keep the standard Merm
 Mindmap and architecture-beta diagrams are not drawn and show a named render error.
 Active content, remote references, and embedded markup leave the file during cleaning.
 Cleaning keeps the shape geometry, arrowheads, label offsets, and inline PNG images such as the C4 person icon.
-A diagram whose source does not parse keeps its title, description, and source on the page with a named error.
-The failed picture never invalidates the report.
+A Mermaid diagram whose source does not parse keeps its title, description, and source on the page with a named render error.
+An Excalidraw scene outside the supported subset fails validation.
+If a valid scene fails to draw, the report stays readable and names the render error.
 
 ## Offline copies
 
 The export command writes the current revision of one report as a single HTML file.
 The file inlines the board styles and each drawn picture, and carries the recorded answers.
 It holds no scripts, forms, handlers, or external references.
+Excalidraw pictures and their source downloads are included in the HTML file.
 Links to other reports become plain text, and a diagram with no picture keeps its title, description, and source.
 
 ## What validation checks

@@ -1,6 +1,6 @@
 import { Predicate, Schema, SchemaParser } from "effect";
 import { isWebLink, Markdown } from "./markdown.ts";
-import { DiagramNotation, DiagramSource, maxDiagramSource, recordIdPattern } from "./schema.ts";
+import { DiagramNotation, diagramSourceIssue, recordIdPattern } from "./schema.ts";
 
 const prose = ["p", "ul", "ol", "pre", "figure", "table", "blockquote"] as const;
 const inline = ["strong", "em", "code", "br"] as const;
@@ -37,7 +37,7 @@ const ElementNode = Schema.Struct({ ...Element.fields, children: childrenSchema 
 const DiagramNode = Schema.Struct({
   tag: Schema.Literal("diagram"),
   notation: DiagramNotation,
-  source: DiagramSource,
+  source: Schema.String,
   title: Markdown,
   description: Markdown,
   evidenceIds: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isPattern(recordIdPattern, {
@@ -152,13 +152,12 @@ function linkIssue(href: string, records: RecordLinks, insideLink: boolean): str
 type Location = { readonly parent: Tag | "body"; readonly path: readonly number[]; readonly insideLink: boolean };
 
 function diagramIssue(node: DiagramShape, records: RecordLinks): string | undefined {
-  if (node.notation !== "mermaid") return "Use mermaid as the diagram notation.";
   if (!/\S/u.test(node.title)) return "Add a title to the diagram.";
   if (!/\S/u.test(node.description)) return "Add a text description to the diagram.";
   if (!Schema.is(Markdown)(node.title)) return "Use supported Markdown for the diagram title.";
   if (!Schema.is(Markdown)(node.description)) return "Use supported Markdown for the diagram description.";
-  if (!/\S/u.test(node.source)) return "Add diagram source text to the diagram.";
-  if (node.source.length >= maxDiagramSource) return `Keep diagram source under ${maxDiagramSource} characters.`;
+  const sourceIssue = diagramSourceIssue(node.notation, node.source);
+  if (sourceIssue) return sourceIssue;
   for (const id of node.evidenceIds ?? []) {
     if (!recordIdPattern.test(id)) return `Fix the diagram evidence ID: ${id}.`;
     if (!records.evidence.has(id)) return `Add the evidence record for ${id} or fix the diagram evidence.`;

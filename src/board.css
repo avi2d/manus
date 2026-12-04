@@ -76,6 +76,8 @@
   .diagram-picture { @apply overflow-x-auto overscroll-x-contain rounded-sm bg-background; }
   .diagram-picture:focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
   .diagram-picture > img { @apply mx-auto h-auto max-w-none; }
+  .diagram-preview { @apply rounded-sm bg-background; }
+  .diagram-preview > img { @apply mx-auto h-auto max-w-full; }
   .report-table { @apply overflow-x-auto overscroll-x-contain rounded-md border; }
   .report-table:focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
   .report-table table { @apply w-full border-collapse text-left text-sm; }

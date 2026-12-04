@@ -23,11 +23,19 @@ function spanFor(open: string, inner: string, escapedHref: string): string {
   return "<span" + withoutHref(open) + ">" + inner + suffix + "</span>";
 }
 
+const sceneDataUrl = /^data:application\/json;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+function isSceneDownload(name: string, attributes: Attributes): boolean {
+  const links = attributes.filter(([key]) => key === "href");
+  return name === "a" && links.length === 1 && sceneDataUrl.test(links[0]?.[1] ?? "") &&
+    attributes.some(([key, value]) => key === "download" && /^[a-z0-9_.-]+\.excalidraw$/i.test(value));
+}
+
 function neutralizeAnchors(page: string): string {
   const pattern = /<a(\s[^<>]*)>((?:(?!<\/?a[\s>])[\s\S])*)<\/a>/g;
   return page.replace(pattern, (match, open: string, inner: string) => {
     const escapedHref = /href="([^"]*)"/.exec(open)?.[1];
-    if (escapedHref === undefined || escapedHref.startsWith("#")) return match;
+    if (escapedHref === undefined || escapedHref.startsWith("#") || isSceneDownload("a", attributesOf("<a" + open))) return match;
     return spanFor(open, inner, escapedHref);
   });
 }
@@ -82,7 +90,9 @@ function tagViolations(tag: string): string[] {
   const name = /^<\/?([a-z][^\s/>]*)/i.exec(tag)?.[1]?.toLowerCase();
   if (name === undefined) return [];
   const attributes = attributesOf(tag);
-  const attributeFound = attributes.map(attributeViolation).filter((message) => message !== undefined);
+  const scene = isSceneDownload(name, attributes);
+  const attributeFound = attributes.filter(([key]) => !scene || key !== "href")
+    .map(attributeViolation).filter((message) => message !== undefined);
   return [...elementViolations(name, attributes), ...attributeFound];
 }
 

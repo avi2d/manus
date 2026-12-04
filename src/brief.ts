@@ -131,7 +131,7 @@ const checkBrief = Effect.fnUntraced(function*(
   const rules = [...contextIssues(body)];
   if (!bodyDiagrams(body).length) {
     rules.push({
-      path: [0], fix: "Visualization over text: Add at least one Mermaid diagram to the brief body.",
+      path: [0], fix: "Visualization over text: Add at least one diagram to the brief body.",
     });
   }
   if (rules.length) return yield* briefError(rules.map(({ path, fix }) => ({ line: lineFor(path), fix })));

@@ -1,5 +1,6 @@
 import { reportOutline } from "./report-outline.ts";
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
+import { decodeExcalidraw } from "./excalidraw-scene.ts";
 import { Markdown } from "./markdown.ts";
 
 const SchemaVersion = Schema.Finite.pipe(
@@ -75,23 +76,30 @@ const Claim = Schema.Union([
   Schema.Struct({ ...claimFields, checkStatus: Schema.Literal("not-checked"), evidenceIds: Schema.Array(Id) }),
 ]);
 
-export const maxDiagramSource = 4000;
-export const DiagramNotation = Schema.String.check(Schema.makeFilter((notation) => {
-  if (notation === "mermaid") return;
-  return "Use mermaid as the diagram notation.";
-}));
-export const DiagramSource = Schema.String.check(Schema.makeFilter((source) => {
-  if (!/\S/u.test(source)) return "Expected diagram source text";
-  if (source.length >= maxDiagramSource) return `Keep diagram source under ${maxDiagramSource} characters.`;
-}));
+const maxMermaidSource = 4000;
+export const DiagramNotation = Schema.Literals(["mermaid", "excalidraw"]);
+export type DiagramNotation = typeof DiagramNotation.Type;
+
+export function diagramSourceIssue(notation: DiagramNotation, source: string): string | undefined {
+  if (notation === "excalidraw") {
+    const scene = decodeExcalidraw(source);
+    return Result.isFailure(scene) ? scene.failure : undefined;
+  }
+  if (!/\S/u.test(source)) return "Add diagram source text to the diagram.";
+  if (source.length >= maxMermaidSource) return `Keep diagram source under ${maxMermaidSource} characters.`;
+}
+
 const Diagram = Schema.Struct({
   diagramId: Id,
   notation: DiagramNotation,
-  source: DiagramSource,
+  source: Schema.String,
   title: Markdown,
   description: Markdown,
   evidenceIds: Schema.optionalKey(Schema.Array(Id)),
-});
+}).check(Schema.makeFilter(({ notation, source }) => {
+  const issue = diagramSourceIssue(notation, source);
+  if (issue) return { path: ["source"], issue };
+}));
 type Diagram = typeof Diagram.Type;
 
 const commonReportFields = {

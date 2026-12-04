@@ -3,9 +3,12 @@
   "compilerOptions": {
     "target": "ESNext",
     "jsx": "react-jsx",
-    "lib": ["ESNext"],
+    "lib": ["ESNext", "DOM"],
     "module": "Preserve",
     "moduleResolution": "Bundler",
+    "paths": {
+      "@excalidraw/excalidraw/scene/export": ["./node_modules/@excalidraw/utils/dist/types/excalidraw/scene/export.d.ts"]
+    },
     "allowImportingTsExtensions": true,
     "types": ["bun"],
     "strict": true,
