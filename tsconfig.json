@@ -10,6 +10,9 @@
       "@excalidraw/excalidraw/scene/export": ["./node_modules/@excalidraw/utils/dist/types/excalidraw/scene/export.d.ts"]
     },
     "allowImportingTsExtensions": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    },
     "types": ["bun"],
     "strict": true,
     "noUncheckedIndexedAccess": true,

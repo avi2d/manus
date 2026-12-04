@@ -1,9 +1,9 @@
 import type { ReactElement } from "react";
+import { Badge } from "./components/ui/badge.tsx";
 import type { Decision, Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
 import { Actor, Disclosure, Field, Link, RecordCard, Section, TextField } from "./page-ui.tsx";
 import { optionAnchor } from "./report-links.tsx";
-import { Badge } from "./ui.tsx";
 
 type Choice = Extract<Report, { type: "option-choice" }>;
 
@@ -24,7 +24,7 @@ function DecisionOptions({ decision }: { readonly decision: Decision }) {
     {decision.options.map((option) => <li key={option.optionId} className="space-y-1 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <strong><Markdown text={option.label} inline /></strong>
-        {option.optionId === decision.selectedOptionId ? <Badge variant="outline">Selected</Badge> : null}
+        {option.optionId === decision.selectedOptionId ? <Badge>Selected</Badge> : null}
         {option.optionId === decision.recommendation.optionId ? <Badge variant="outline">Recommended</Badge> : null}
       </div>
       <Markdown text={option.result} />

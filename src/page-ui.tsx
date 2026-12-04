@@ -1,8 +1,11 @@
+import { CircleAlertIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
-import { Card, CardContent } from "./ui.tsx";
+import { Alert, AlertDescription } from "./components/ui/alert.tsx";
+import { Card, CardContent } from "./components/ui/card.tsx";
+import { Separator } from "./components/ui/separator.tsx";
 
 const frame = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8";
 
@@ -28,13 +31,14 @@ export function page(title: string, content: ReactNode): string {
       <a href="#main" className="sr-only z-10 rounded-md bg-card px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2">
         Skip to content
       </a>
-      <header className="border-b">
+      <header>
         <div className={frame + " flex min-h-12 items-center py-2 sm:min-h-14"}>
           <a href="/" aria-label="Manus home" className="inline-flex items-center gap-2 text-sm font-semibold">
             <ManusMark />manus
           </a>
         </div>
       </header>
+      <Separator />
       <main id="main" className={frame + " py-5 sm:py-10"} tabIndex={-1}>{content}</main>
     </body>
   </html>);
@@ -91,6 +95,13 @@ export function Disclosure({ label, children, id }: {
 
 export function Empty({ children }: { readonly children: string }): ReactElement {
   return <p className="text-sm text-muted-foreground">{children}</p>;
+}
+
+export function FormError({ children }: { readonly children: string }): ReactElement {
+  return <Alert variant="destructive">
+    <CircleAlertIcon aria-hidden="true" />
+    <AlertDescription>{children}</AlertDescription>
+  </Alert>;
 }
 
 export function RecordCard({ children, id }: { readonly children: ReactNode; readonly id?: string }): ReactElement {

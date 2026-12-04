@@ -1,12 +1,16 @@
-import type { ReactElement } from "react";
+import { useId, type ReactElement } from "react";
+import { Badge } from "./components/ui/badge.tsx";
+import { Button } from "./components/ui/button.tsx";
+import { Field, FieldLabel, FieldSet } from "./components/ui/field.tsx";
+import { Input } from "./components/ui/input.tsx";
+import { Textarea } from "./components/ui/textarea.tsx";
 import type { Report } from "./board.ts";
 import { recommendationKey, type QuestionReview } from "./decision-review.ts";
 import { Markdown } from "./markdown-view.tsx";
 import type { ReportQuestion } from "./note-targets.ts";
 import type { SentChoice } from "./notes.ts";
 import type { DraftFormValues } from "./notes-view.tsx";
-import { Disclosure, Link, RecordCard, Section } from "./page-ui.tsx";
-import { Badge } from "./ui.tsx";
+import { Disclosure, FormError, Link, RecordCard, Section } from "./page-ui.tsx";
 
 export type RecommendationReceipt = { readonly skippedSent: readonly string[] };
 
@@ -19,10 +23,11 @@ function QuestionOptions({ question, selectable, details, selected }: {
   return <ul role="list" className="divide-y">
     {question.options.map(({ optionId, label, result }) => <li key={optionId} className="space-y-1 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        {selectable ? <label className="flex min-h-8 min-w-0 items-start gap-2 py-1 font-semibold">
-          <input type="radio" name="selected" value={optionId} required defaultChecked={optionId === selected} className="mt-1" />
+        {selectable ? <FieldLabel className="min-h-8 min-w-0 items-start py-1 text-base font-semibold">
+          <Input type="radio" name="selected" value={optionId} required defaultChecked={optionId === selected}
+            className="mt-0.5 size-4 shrink-0 rounded-full border-0 p-0 accent-primary shadow-none" />
           <span className="min-w-0 wrap-break-word"><Markdown text={label} inline /></span>
-        </label> : <strong><Markdown text={label} inline /></strong>}
+        </FieldLabel> : <strong><Markdown text={label} inline /></strong>}
         {optionId === recommendation.optionId ? <Badge variant="outline">Recommended</Badge> : null}
       </div>
       {details ? <>
@@ -55,23 +60,25 @@ function QuestionCard({ review, report, canChoose, failure }: {
   const anchor = `question-${question.questionId}`;
   const heading = `question-prompt:${question.questionId}`;
   const details = report.type === "brief";
+  const noteField = useId();
   return <RecordCard id={anchor}>
     <h4 id={heading} className="font-semibold"><Markdown text={question.question} inline /></h4>
     {choice ? <ChoiceReceipt choice={choice} /> : null}
-    {failure?.message ? <p role="alert" className="text-sm font-medium">{failure.message}</p> : null}
+    {failure?.message ? <FormError>{failure.message}</FormError> : null}
     {canChoose && !choice ? <form method="post" action={`/notes/drafts#${anchor}`} className="space-y-3">
       <input type="hidden" name="report" value={report.reportId} />
       <input type="hidden" name="version" value={report.version} />
       <input type="hidden" name="kind" value="decision" />
       <input type="hidden" name="target" value={question.questionId} />
       <input type="hidden" name="from-question" value="yes" />
-      <fieldset aria-labelledby={heading}>
+      <FieldSet aria-labelledby={heading}>
         <QuestionOptions question={question} selectable details={details} selected={failure?.values.selected} />
-      </fieldset>
-      <label className="block text-sm">Note (optional)
-        <textarea name="text" defaultValue={failure?.values.text} rows={2} className="mt-1 block w-full rounded-md border px-2 py-1.5 text-base" />
-      </label>
-      <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Save decision draft</button>
+      </FieldSet>
+      <Field className="gap-2">
+        <FieldLabel htmlFor={noteField}>Note (optional)</FieldLabel>
+        <Textarea id={noteField} name="text" defaultValue={failure?.values.text} rows={2} />
+      </Field>
+      <Button type="submit">Save decision draft</Button>
       <p className="text-sm text-muted-foreground">The agent receives your choice only when you press Send in Review notes.</p>
     </form> : details ? choice
       ? <Disclosure label="Options considered"><QuestionOptions question={question} selectable={false} details selected={undefined} /></Disclosure>
@@ -84,9 +91,7 @@ function RecommendationForm({ report }: { readonly report: Report }) {
     <input type="hidden" name="report" value={report.reportId} />
     <input type="hidden" name="version" value={report.version} />
     <input type="hidden" name="key" value={recommendationKey(report)} />
-    <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">
-      Do all as recommended
-    </button>
+    <Button type="submit">Do all as recommended</Button>
     <p className="text-sm text-muted-foreground">Sends the recommended choices now, without saving drafts.</p>
   </form>;
 }
@@ -102,14 +107,14 @@ function SkippedQuestions({ reviews, receipt }: {
     return [];
   });
   if (!skipped.length) return null;
-  return <div className="space-y-1 text-sm text-muted-foreground">
-    <p className="font-medium">{receipt ? "Skipped" : "Won’t send"}</p>
-    <ul className="list-disc space-y-1 ps-5">
+  return <RecordCard>
+    <p className="text-sm font-medium">{receipt ? "Skipped" : "Won’t send"}</p>
+    <ul className="list-disc space-y-1 ps-5 text-sm text-muted-foreground">
       {skipped.map(({ question, reason, href }) => <li key={question.questionId}>
         {reason}: <Link href={href}><Markdown text={question.question} inline /></Link>
       </li>)}
     </ul>
-  </div>;
+  </RecordCard>;
 }
 
 export function Questions({ report, reviews, canChoose, failure, receipt, recommendationError }: {
@@ -120,7 +125,7 @@ export function Questions({ report, reviews, canChoose, failure, receipt, recomm
   if (!reviews.length || (report.type === "option-choice" && !canChoose && !reviews.some(({ choice }) => choice))) return null;
   const canSendRecommendations = canChoose && reviews.some(({ choice, draft }) => !choice && !draft);
   return <Section id="questions" title={reviews.length === 1 ? "Question" : "Questions"} level={3}>
-    {recommendationError ? <p role="alert" className="text-sm font-medium">{recommendationError}</p> : null}
+    {recommendationError ? <FormError>{recommendationError}</FormError> : null}
     {canSendRecommendations ? <RecommendationForm report={report} /> : null}
     {canChoose || receipt ? <SkippedQuestions reviews={reviews} receipt={receipt} /> : null}
     {reviews.map((review) => <QuestionCard key={review.question.questionId} review={review} report={report}

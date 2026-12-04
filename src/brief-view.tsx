@@ -1,5 +1,6 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
-import { bodyDiagramKey, bodyDiagrams, bodyText, type BodyNode } from "./body-parts.ts";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "./components/ui/table.tsx";
+import { bodyDiagramKey, bodyDiagrams, bodyText, type BodyNode, type BodyTag } from "./body-parts.ts";
 import type { Brief } from "./brief.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 
@@ -38,11 +39,21 @@ function part(
   if (node.tag === "table") {
     const [caption] = node.children;
     const label = caption ? bodyText(caption).trim() || "Report table" : "Report table";
-    return <div key={key} role="region" aria-label={label} tabIndex={0} className="report-table">
-      <table>{children}</table>
-    </div>;
+    return <Table key={key} className="caption-top" containerProps={{
+      role: "region", "aria-label": label, tabIndex: 0, className: "report-table",
+    }}>{children}</Table>;
   }
-  return createElement(shiftedHeading(node.tag), { key }, children);
+  return bodyElement(node.tag, key, children);
+}
+
+function bodyElement(tag: Exclude<BodyTag, "a" | "br" | "diagram" | "table">, key: number | undefined, children: ReactNode): ReactElement {
+  if (tag === "caption") return <TableCaption key={key} className="mt-0 px-3 py-2 text-left font-semibold text-foreground">{children}</TableCaption>;
+  if (tag === "thead") return <TableHeader key={key}>{children}</TableHeader>;
+  if (tag === "tbody") return <TableBody key={key}>{children}</TableBody>;
+  if (tag === "tr") return <TableRow key={key} className="hover:bg-transparent">{children}</TableRow>;
+  if (tag === "th") return <TableHead key={key} scope="col" className="h-auto min-w-24 max-w-72 px-3 py-2 align-top whitespace-normal">{children}</TableHead>;
+  if (tag === "td") return <TableCell key={key} className="h-auto min-w-24 max-w-72 px-3 py-2 align-top whitespace-normal">{children}</TableCell>;
+  return createElement(shiftedHeading(tag), { key }, children);
 }
 
 type BriefParts = {
@@ -55,7 +66,7 @@ export function BriefOpening({ report, assets, openingDiagram }: BriefParts): Re
   const [context] = report.body;
   return <div className="space-y-4">
     <section aria-labelledby="decision-context" className="min-w-0">
-      <h3 id="decision-context" className="sr-only">Decision context</h3>
+      <h2 id="decision-context" className="sr-only">Decision context</h2>
       <div className="brief-theses markdown">{context ? part(context, [0], assets) : null}</div>
     </section>
     {openingDiagram ? <BodyDiagramFigure diagram={openingDiagram} assets={assets} /> : null}

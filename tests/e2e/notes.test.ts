@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -347,7 +347,8 @@ test("submits browser note forms instead of rejecting the board's own origin", a
         await page.getByLabel("Target", { exact: true }).fill("missing-section");
         await page.getByLabel("Note", { exact: true }).fill("Keep the browser draft.");
         await submit("/notes/drafts", "Save draft", 400);
-        expect(await page.locator('form[action="/notes/drafts"] textarea[name=text]').inputValue()).toBe("Keep the browser draft.");
+        expect(await page.getByRole("alert").textContent()).toContain("missing-section");
+        expect(await page.locator('section[aria-labelledby=notes] textarea[name=text]').inputValue()).toBe("Keep the browser draft.");
         await page.getByLabel("Target", { exact: true }).fill("details");
         await submit("/notes/drafts", "Save draft");
         expect(await page.getByRole("button", { name: "Send", exact: true }).count()).toBe(1);
@@ -361,6 +362,48 @@ test("submits browser note forms instead of rejecting the board's own origin", a
         await submit("/notes/discards", "Discard");
         expect(await page.getByText("Discard the browser draft.", { exact: true }).count()).toBe(0);
         expect(await page.getByText("Keep the browser draft.", { exact: true }).count()).toBe(1);
+      } finally {
+        await browser.close();
+      }
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("sends the keyboard-selected option instead of the first option on a script-free brief", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-keyboard-notes-"));
+  try {
+    copyFileSync(new URL("../../examples/briefs/export-retry.html", import.meta.url), join(directory, "export-retry.html"));
+    await withBoard(directory, async (base) => {
+      const browser = await chromium.launch({ channel: "chrome" });
+      try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        await page.goto(new URL("/reports/export-retry/1", base).href);
+        expect(await page.locator("script").count()).toBe(0);
+        const first = page.getByRole("radio", { name: "Keep filters" });
+        await first.focus();
+        await page.keyboard.press("Space");
+        await page.keyboard.press("ArrowDown");
+        const second = page.getByRole("radio", { name: "Reset filters" });
+        expect(await second.isChecked()).toBe(true);
+        await page.waitForFunction(() => document.activeElement?.matches(":focus-visible") === true &&
+          getComputedStyle(document.activeElement).boxShadow.includes("0px 0px 3px"));
+        expect(await second.evaluate((radio) => radio === document.activeElement)).toBe(true);
+        await page.keyboard.press("Tab");
+        const note = page.getByRole("textbox", { name: "Note (optional)", exact: true });
+        expect(await note.evaluate((field) => field === document.activeElement)).toBe(true);
+        await page.keyboard.type("Keep this decision note.");
+        await page.keyboard.press("Tab");
+        expect(await page.getByRole("button", { name: "Save decision draft" })
+          .evaluate((button) => button === document.activeElement)).toBe(true);
+        await Promise.all([page.waitForURL("**#notes"), page.keyboard.press("Enter")]);
+        await page.reload();
+        await page.getByRole("button", { name: "Send", exact: true }).press("Enter");
+        await page.getByText("Receipt", { exact: true }).waitFor();
+        expect(await page.getByText("Proposed selection: Reset filters", { exact: true }).isVisible()).toBe(true);
+        expect(await page.getByText("Keep this decision note.", { exact: true }).isVisible()).toBe(true);
+        expect(await page.getByRole("radio").count()).toBe(0);
       } finally {
         await browser.close();
       }
