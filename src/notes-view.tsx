@@ -64,7 +64,7 @@ function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonl
       </form>
     </div>
     <p className="text-sm text-muted-foreground">{locked
-      ? "A choice is already sent for this question. Wait for the agent reply, or discard this draft."
+      ? "A choice is already sent for this question. You can discard this draft."
       : "The agent can read this only after you press Send."}</p>
   </RecordCard>;
 }
@@ -77,8 +77,8 @@ export type DraftFormValues = {
   readonly selected: string;
 };
 
-function NewDraftForm({ reportId, version, values }: {
-  readonly reportId: string; readonly version: number; readonly values?: DraftFormValues | undefined;
+function NewDraftForm({ reportId, version, canSelect, values }: {
+  readonly reportId: string; readonly version: number; readonly canSelect: boolean; readonly values?: DraftFormValues | undefined;
 }) {
   return <RecordCard>
     <h3 className="font-semibold">New note</h3>
@@ -87,28 +87,28 @@ function NewDraftForm({ reportId, version, values }: {
       <input type="hidden" name="version" value={version} />
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">Target kind
-          <select name="kind" defaultValue={values?.kind} className="mt-1 block w-full rounded-md border px-2 py-1.5">
+          <select name="kind" defaultValue={values?.kind} className="mt-1 block w-full rounded-md border px-2 py-1.5 text-base">
             {noteKinds.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
           </select>
         </label>
         <label className="block text-sm">Target
-          <input name="target" defaultValue={values?.target} placeholder="evidence, options:1, timer-flow, question" className="mt-1 block w-full rounded-md border px-2 py-1.5" />
+          <input name="target" defaultValue={values?.target} placeholder="evidence, options:1, timer-flow, question" className="mt-1 block w-full rounded-md border px-2 py-1.5 text-base" />
         </label>
       </div>
       <p className="text-sm text-muted-foreground">Name a section ID, a table target as table:row, a diagram ID, or a question ID.</p>
       <label className="block text-sm">Note
-        <textarea name="text" defaultValue={values?.text} rows={3} className="mt-1 block w-full rounded-md border px-2 py-1.5" />
+        <textarea name="text" defaultValue={values?.text} rows={3} className="mt-1 block w-full rounded-md border px-2 py-1.5 text-base" />
       </label>
-      <label className="block text-sm">Proposed selection, for a decision target only
-        <input name="selected" defaultValue={values?.selected} placeholder="retry" className="mt-1 block w-full rounded-md border px-2 py-1.5" />
-      </label>
+      {canSelect ? <label className="block text-sm">Proposed selection, for a decision target only
+        <input name="selected" defaultValue={values?.selected} placeholder="retry" className="mt-1 block w-full rounded-md border px-2 py-1.5 text-base" />
+      </label> : null}
       <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Save draft</button>
     </form>
   </RecordCard>;
 }
 
-export function NotesSection({ report, notes, controls, message, draftForm }: {
-  readonly report: Report; readonly notes: NotesForRevision;
+export function NotesSection({ report, notes, controls, canSelect, message, draftForm }: {
+  readonly report: Report; readonly notes: NotesForRevision; readonly canSelect: boolean;
   readonly controls: boolean; readonly message?: string | undefined;
   readonly draftForm?: DraftFormValues | undefined;
 }): ReactElement {
@@ -119,7 +119,7 @@ export function NotesSection({ report, notes, controls, message, draftForm }: {
     {controls ? <>
       {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} report={report}
         locked={isChoiceLocked(notes.sent, note.target, note.selectedOptionId)} />)}
-      <NewDraftForm reportId={report.reportId} version={report.version} values={draftForm} />
+      <NewDraftForm reportId={report.reportId} version={report.version} canSelect={canSelect} values={draftForm} />
     </> : null}
   </Section>;
 }

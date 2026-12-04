@@ -464,6 +464,37 @@ test("puts the agent answer and the waiting line inside the receipt values inste
   }
 });
 
+test("keeps a draft sendable on a superseded revision instead of claiming a choice was sent", async () => {
+  const report = await lampBrief();
+  const draft = (draftId: string) => ({
+    draftId, idempotencyKey: draftId + "-key", reportId: report.reportId, version: report.version,
+    target: { kind: "decision", questionId: "bulb" } as const, text: "", selectedOptionId: "cool",
+    createdAt: "2026-01-01T09:00:00Z",
+  });
+  const saved = createDraft(emptyNotes(), report, draft("saved"));
+  if ("error" in saved) throw new Error(saved.error);
+  const draftText = (page: string) => {
+    const card = new JSDOM(page).window.document.querySelector("#draft-saved");
+    if (!card) throw new Error("Expected the draft card.");
+    return { text: card.textContent, sendable: [...card.querySelectorAll("button")].some((button) => button.textContent === "Send") };
+  };
+  const superseded = (await Effect.runPromise(makeBoard([report, { ...report, version: 2 }]))).get("/reports/desk-light/1");
+  if (superseded?.state.kind !== "superseded") throw new Error("Expected a superseded revision.");
+  const open = draftText(reportPage(superseded, undefined, { notes: notesFor(saved.store, report.reportId, 1), controls: true }));
+  expect(open.text).not.toContain("A choice is already sent");
+  expect(open.sendable).toBe(true);
+
+  const other = createDraft(saved.store, report, draft("other"));
+  if ("error" in other) throw new Error(other.error);
+  const sent = deliverDraft(other.store, report, "other", "other-key", "2026-01-01T09:01:00Z", false);
+  if ("error" in sent) throw new Error(sent.error);
+  const active = (await Effect.runPromise(makeBoard([report]))).get("/reports/desk-light/1");
+  if (active?.state.kind !== "active") throw new Error("Expected an active revision.");
+  const locked = draftText(reportPage(active, undefined, { notes: notesFor(sent.store, report.reportId, 1), controls: true }));
+  expect(locked.text).toContain("A choice is already sent for this question.");
+  expect(locked.sendable).toBe(false);
+});
+
 function sentChoice(noteId: string): SentNote {
   return {
     state: "sent",
@@ -494,12 +525,12 @@ test("keeps a text note sendable during the lock instead of blocking the change 
   expect(isChoiceLocked(sent, { kind: "decision", questionId: "question" }, undefined)).toBe(false);
 });
 
-test("frees the question after the agent reply instead of locking it past the answer", () => {
+test("keeps the sent choice locked after the reply instead of reopening a completed question", () => {
   const answered = {
     ...sentChoice("n-1"),
     answer: { text: "Retry keeps the filter.", answeredAt: "2026-01-01T09:02:00Z" },
   };
-  expect(isChoiceLocked([answered], { kind: "decision", questionId: "question" }, "manual")).toBe(false);
+  expect(isChoiceLocked([answered], { kind: "decision", questionId: "question" }, "manual")).toBe(true);
 });
 
 test("leaves the next question open instead of locking the whole revision", () => {

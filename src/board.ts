@@ -45,7 +45,8 @@ function stateOf(report: Report, latest: number, decisions: readonly Decision[])
   const owner = report.type === "brief" ? report.nextStep?.owner ?? null : report.nextStepOwner;
   const waitsForDecision = report.type === "option-choice" || owner?.kind === "person";
   if (waitsForDecision && decisions.length > 0) return { kind: "complete" };
-  const active = owner !== null ||
+  const active = owner !== null || report.type === "option-choice" ||
+    (report.type === "brief" && report.questions.length > 0) ||
     (report.type === "status" && (report.remainingSteps.length > 0 || report.waitingOn.length > 0));
   return { kind: active ? "active" : "complete" };
 }
