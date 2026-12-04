@@ -66,17 +66,18 @@ for (const { name, render } of renderers) {
     expect(document.querySelector('section[aria-label="Already done"]')?.textContent).toContain("The lamp lights the desk.");
   });
 
-  test(`labels an unchecked inference instead of presenting it as a verified result in the ${name}`, async () => {
+  test(`shows the unchecked inference in the comparison instead of hiding its basis behind a claim link in the ${name}`, async () => {
     const report = await Effect.runPromise(decodeDocument(choice));
     const board = await Effect.runPromise(makeBoard([report]));
     const entry = [...board.values()][0];
     if (!entry) throw new Error("Missing report.");
     const document = new JSDOM(render(entry)).window.document;
-    const items = [...document.querySelectorAll('section[aria-label="Already done"] li')];
-    const [claim] = choice.claims;
-    if (!claim) throw new Error("Missing inference fixture.");
-    const inference = items.find((item) => item.textContent.includes(claim.text));
-    expect(inference?.querySelector("p")?.textContent).toBe("Unchecked");
+    const comparison = document.getElementById("details")?.closest("section");
+    const basis = [...(comparison?.querySelectorAll("dt") ?? [])].find((term) => term.textContent === "Why this option")?.nextElementSibling;
+    expect(basis?.textContent).toContain(choice.recommendation.basis);
+    expect(basis?.querySelector("p")?.textContent).toBe("Inference · Unchecked");
+    expect(basis?.querySelector("a")).toBeNull();
+    expect(document.querySelector('section[aria-label="Already done"]')?.textContent).not.toContain(choice.recommendation.basis);
   });
 
   test(`labels each listed partial claim and counts only the conclusion instead of an unattributed total in the ${name}`, async () => {

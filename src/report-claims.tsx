@@ -44,18 +44,20 @@ function ClaimCard({ report, claim }: { readonly report: Report; readonly claim:
 
 const plurals = new Intl.PluralRules("en");
 
+export function ResultClaimLabel({ claim }: { readonly claim: Claim }): ReactElement | null {
+  const label = [claim.kind === "observation" ? undefined : kindLabel[claim.kind], claimCheckLabel(claim)].filter(Boolean).join(" · ");
+  return label ? <p className="text-sm text-muted-foreground">{label}</p> : null;
+}
+
 function ResultClaim({ claim }: { readonly claim: Claim }) {
-  const label = [claim.kind === "unknown" ? "Unknown" : undefined, claimCheckLabel(claim)].filter(Boolean).join(" · ");
   return <li className="space-y-1">
-    {label ? <p className="text-sm text-muted-foreground">{label}</p> : null}
+    <ResultClaimLabel claim={claim} />
     <Markdown text={claim.text} />
   </li>;
 }
 
-function claimAlreadyShown(report: Report, claim: Claim): boolean {
-  if (claim.text === report.conclusion) return true;
-  return report.type === "option-choice" && claim.text === report.recommendation.basis &&
-    claimStatement(report, claim)?.place === "evidence";
+export function recommendationClaim(report: Extract<Report, { type: "option-choice" }>): Claim | undefined {
+  return report.claims.find((claim) => claim.text === report.recommendation.basis);
 }
 
 function FailedChecks({ checks }: {
@@ -66,8 +68,9 @@ function FailedChecks({ checks }: {
 }
 
 export function ReportResults({ report }: { readonly report: Report }): ReactElement | null {
-  const claims = report.claims.filter((claim) => !claimAlreadyShown(report, claim));
-  const shown = report.claims.filter((claim) => claimAlreadyShown(report, claim));
+  const basis = report.type === "option-choice" ? recommendationClaim(report) : undefined;
+  const claims = report.claims.filter((claim) => claim !== basis && claim.text !== report.conclusion);
+  const shown = report.claims.filter((claim) => claim !== basis && claim.text === report.conclusion);
   const unchecked = shown.filter((claim) => claim.checkStatus === "not-checked").length;
   const failed = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "failed") : [];
   const partial = shown.filter((claim) => claim.checkStatus === "partially-checked").length;

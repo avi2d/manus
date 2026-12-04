@@ -4,8 +4,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import type { LegacyReport as Report } from "./board.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
-import { Actor, Disclosure, Field, Link, RecordCard, Section, Subsection, TextField } from "./page-ui.tsx";
-import { claimId, claimStatement, EvidenceLink, EvidenceMarker, optionAnchor, StatementLink } from "./report-links.tsx";
+import { Actor, Disclosure, Field, RecordCard, Section, Subsection, TextField } from "./page-ui.tsx";
+import { recommendationClaim, ResultClaimLabel } from "./report-claims.tsx";
+import { claimStatement, EvidenceLink, EvidenceMarker, optionAnchor, StatementLink } from "./report-links.tsx";
 
 type OfType<T extends Report["type"]> = Extract<Report, { type: T }>;
 
@@ -31,12 +32,22 @@ function ComparisonRow({ label, count, children }: {
   </TableBody>;
 }
 
+function RecommendationBasis({ report }: { readonly report: OfType<"option-choice"> }) {
+  const claim = recommendationClaim(report);
+  const statement = claim ? claimStatement(report, claim) : undefined;
+  return <Field label="Why this option">
+    {claim ? <ResultClaimLabel claim={claim} /> : null}
+    {statement?.place === "conclusion" ? <StatementLink report={report} statement={statement} /> : <p>
+      <Markdown text={report.recommendation.basis} inline />
+      {statement ? <EvidenceMarker report={report} id={statement.evidenceId} /> : null}
+    </p>}
+  </Field>;
+}
+
 function Choice({ report, showQuestion }: { readonly report: OfType<"option-choice">; readonly showQuestion: boolean }) {
   const { options, recommendation } = report;
   const [firstOption] = options;
   const sameReversibility = options.every((option) => option.reversibility === firstOption.reversibility);
-  const basisClaim = report.claims.find((claim) => claim.text === recommendation.basis);
-  const basisStatement = basisClaim ? claimStatement(report, basisClaim) : undefined;
   const cell = "px-2 py-3 align-top whitespace-normal";
   const scroll = options.length > 2;
   return <>
@@ -69,12 +80,7 @@ function Choice({ report, showQuestion }: { readonly report: OfType<"option-choi
           })}
         </ComparisonRow>)}
       </Table>
-      <dl><Field label="Why this option">
-        {basisStatement?.place === "evidence" ? <>
-          <Markdown text={recommendation.basis} inline /><EvidenceMarker report={report} id={basisStatement.evidenceId} />
-        </> : basisStatement ? <StatementLink report={report} statement={basisStatement} />
-          : basisClaim ? <Link href={`#${claimId(basisClaim.claimId)}`}>See supporting claim</Link> : <Markdown text={recommendation.basis} />}
-      </Field></dl>
+      <dl><RecommendationBasis report={report} /></dl>
     </RecordCard>
   </>;
 }
