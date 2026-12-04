@@ -58,11 +58,10 @@ function claimAlreadyShown(report: Report, claim: Claim): boolean {
     claimStatement(report, claim)?.place === "evidence";
 }
 
-function CheckNames({ checks, outcome }: {
+function FailedChecks({ checks }: {
   readonly checks: readonly { readonly name: string }[];
-  readonly outcome: "failed" | "not run";
 }): ReactElement | null {
-  return checks.length ? <p>{checks.length} {plurals.select(checks.length) === "one" ? "check" : "checks"} {outcome}: {checks.map((check, index) =>
+  return checks.length ? <p>{checks.length} {plurals.select(checks.length) === "one" ? "check failed" : "checks failed"}: {checks.map((check, index) =>
     <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null;
 }
 
@@ -71,15 +70,13 @@ export function ReportResults({ report }: { readonly report: Report }): ReactEle
   const shown = report.claims.filter((claim) => claimAlreadyShown(report, claim));
   const unchecked = shown.filter((claim) => claim.checkStatus === "not-checked").length;
   const failed = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "failed") : [];
-  const notRun = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "not-run") : [];
   const partial = shown.filter((claim) => claim.checkStatus === "partially-checked").length;
-  if (!claims.length && !failed.length && !notRun.length && !partial && !unchecked) return null;
+  if (!claims.length && !failed.length && !partial && !unchecked) return null;
   return <div className="space-y-3">
     {claims.length ? <ul className="list-disc space-y-2 ps-5">
       {claims.map((claim) => <ResultClaim key={claim.claimId} claim={claim} />)}
     </ul> : null}
-    <CheckNames checks={failed} outcome="failed" />
-    <CheckNames checks={notRun} outcome="not run" />
+    <FailedChecks checks={failed} />
     {partial ? <p>{partial} {plurals.select(partial) === "one" ? "claim partially checked" : "claims partially checked"}.</p> : null}
     {unchecked ? <p>{unchecked} {plurals.select(unchecked) === "one" ? "claim not checked" : "claims not checked"}.</p> : null}
   </div>;

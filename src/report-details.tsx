@@ -147,9 +147,14 @@ export function ReportFacts({ report }: { readonly report: Report }): ReactEleme
       </Section> : null;
     case "status": return report.remainingSteps.length
       ? <Section id="details" title="Open work" level={3}><StatusSteps report={report} /></Section> : null;
+    case "review": {
+      const open = report.requiredChecks.filter((check) => check.status === "not-run").map((check) => check.name);
+      return open.length ? <Section id="open-checks" title="Checks still open" level={3}>
+        <TextList texts={open} />
+      </Section> : null;
+    }
     case "option-choice":
-    case "visual-review":
-    case "review": return null;
+    case "visual-review": return null;
   }
 }
 

@@ -83,7 +83,7 @@ for (const { name, render } of renderers) {
   });
 
   test.each(["active", "complete", "superseded"] as const)(
-    `shows unsuccessful review checks without opening proof for %s reviews in the ${name}`,
+    `keeps unrun checks out of Already done without hiding failed checks for %s reviews in the ${name}`,
     async (kind) => {
       const entry = await entryFor({
         ...review, ...lampOutline, limits,
@@ -97,7 +97,8 @@ for (const { name, render } of renderers) {
       placement(document, "Already done", "Keyboard check failed");
       expect(document.querySelector('section[aria-label="Already done"]')?.textContent).toContain("1 check failed");
       technicalDetail(document, "Текст в пустом списке");
-      placement(document, "Already done", "Чтение с экрана");
+      placement(document, "Current situation and facts", "Чтение с экрана");
+      expect(document.querySelector('section[aria-label="Current situation and facts"] #open-checks')?.textContent).toBe("Checks still open");
       technicalDetail(document, "Проверку проведёт агент перед запросом согласования.");
       placement(document, "Constraints and inputs", review.risk);
       placement(document, "Constraints and inputs", review.rollback);
