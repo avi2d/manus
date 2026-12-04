@@ -53,7 +53,7 @@ test("separates row badges and revision links instead of joining their edges", a
   const notes: Record<string, SentNote> = {};
   try {
     for (const { id, superseded, receipt } of cases) {
-      const report = { ...choice, reportId: id, diagrams: [] };
+      const report = { ...choice, reportId: id };
       writeFileSync(join(directory, id + ".json"), JSON.stringify(report));
       if (superseded) {
         writeFileSync(join(directory, id + "-2.json"), JSON.stringify({ ...report, version: 2 }));
