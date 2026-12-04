@@ -3,6 +3,7 @@ import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { JSDOM } from "jsdom";
 import choice from "../../examples/option-choice.json";
 
 import { cli, withBoard } from "./support/board.ts";
@@ -19,10 +20,17 @@ function draftForm(base: URL, note: string, kind = "decision", target = "questio
   return { body: form.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: base.origin } };
 }
 
-function hidden(page: string, name: string): string {
-  const value = page.match(new RegExp('name="' + name + '" value="([^"]+)"'))?.[1];
-  if (value === undefined) throw new Error("Missing posted field: " + name);
-  return value;
+function sendFields(page: string): { draft: string; key: string } {
+  const dom = new JSDOM(page);
+  try {
+    const form = dom.window.document.querySelector('form[action="/notes/sends#notes"]');
+    const draft = form?.querySelector<HTMLInputElement>('input[name="draft"]')?.value;
+    const key = form?.querySelector<HTMLInputElement>('input[name="key"]')?.value;
+    if (!draft || !key) throw new Error("The page has no Send form with a draft and a key.");
+    return { draft, key };
+  } finally {
+    dom.window.close();
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -71,8 +79,7 @@ test("drafts a note and sends it once instead of duplicating a retried send", as
       expect(created.status).toBe(303);
       const withDraft = await html(base, route);
       expect(withDraft).toContain("Which option ships?");
-      const draft = hidden(withDraft, "draft");
-      const key = hidden(withDraft, "key");
+      const { draft, key } = sendFields(withDraft);
       const sent = await fetch(new URL("/notes/sends", base), {
         method: "POST",
         redirect: "manual",
@@ -111,8 +118,7 @@ test("keeps the draft on a failed send instead of losing the note", async () => 
         ...draftForm(base, "Check the reversibility line.", "section", "details", ""),
       });
       const withDraft = await html(base, route);
-      const draft = hidden(withDraft, "draft");
-      const key = hidden(withDraft, "key");
+      const { draft, key } = sendFields(withDraft);
       mkdirSync(join(directory, ".manus-notes", "write.lock"));
       try {
         const failed = await fetch(new URL("/notes/sends", base), {
@@ -159,8 +165,7 @@ test("shows the receipt and the agent answer instead of leaving the send unanswe
         ...draftForm(base, "Which option ships?", "decision", "question", ""),
       });
       const withDraft = await html(base, route);
-      const draft = hidden(withDraft, "draft");
-      const key = hidden(withDraft, "key");
+      const { draft, key } = sendFields(withDraft);
       await fetch(new URL("/notes/sends", base), {
         method: "POST",
         redirect: "manual",
@@ -226,8 +231,7 @@ test("refuses an answer for stale options instead of recording against the shown
     });
     const route = "/reports/csv-retry/1";
     const withDraft = await html(base, route);
-    const draft = hidden(withDraft, "draft");
-    const key = hidden(withDraft, "key");
+    const { draft, key } = sendFields(withDraft);
     const sent = await fetch(new URL("/notes/sends", base), {
       method: "POST",
       redirect: "manual",
@@ -281,8 +285,7 @@ test("refuses Send after the options moved instead of delivering a stale draft",
         ...draftForm(base, "Which option ships?", "decision", "question", ""),
       });
       const withDraft = await html(base, route);
-      draft = hidden(withDraft, "draft");
-      key = hidden(withDraft, "key");
+      ({ draft, key } = sendFields(withDraft));
     });
     const changed = {
       ...choice,
@@ -345,7 +348,7 @@ test("submits browser note forms instead of rejecting the board's own origin", a
         await page.getByLabel("Note", { exact: true }).fill("Keep the browser draft.");
         await submit("/notes/drafts", "Save draft", 400);
         expect(await page.getByRole("alert").textContent()).toContain("missing-section");
-        expect(await page.locator("textarea[name=text]").inputValue()).toBe("Keep the browser draft.");
+        expect(await page.locator('section[aria-labelledby=notes] textarea[name=text]').inputValue()).toBe("Keep the browser draft.");
         await page.getByLabel("Target", { exact: true }).fill("details");
         await submit("/notes/drafts", "Save draft");
         expect(await page.getByRole("button", { name: "Send", exact: true }).count()).toBe(1);
@@ -439,7 +442,7 @@ test("keeps typed fields on failed saves and names discard failures instead of l
     await withBoard(directory, async (base) => {
       const route = "/reports/csv-retry/1";
       await fetch(new URL("/notes/drafts", base), { method: "POST", ...draftForm(base, "Existing draft") });
-      const draft = hidden(await html(base, route), "draft");
+      const { draft } = sendFields(await html(base, route));
       mkdirSync(join(directory, ".manus-notes", "write.lock"));
       try {
         const failed = await fetch(new URL("/notes/drafts", base), {

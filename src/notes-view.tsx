@@ -69,7 +69,7 @@ function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonl
       </form>
     </div>
     <p className="text-sm text-muted-foreground">{locked
-      ? "A choice is already sent for this question. Wait for the agent reply, or discard this draft."
+      ? "A choice is already sent for this question. You can discard this draft."
       : "The agent can read this only after you press Send."}</p>
   </RecordCard>;
 }
@@ -82,8 +82,8 @@ export type DraftFormValues = {
   readonly selected: string;
 };
 
-function NewDraftForm({ reportId, version, values }: {
-  readonly reportId: string; readonly version: number; readonly values?: DraftFormValues | undefined;
+function NewDraftForm({ reportId, version, canSelect, values }: {
+  readonly reportId: string; readonly version: number; readonly canSelect: boolean; readonly values?: DraftFormValues | undefined;
 }) {
   const id = useId();
   return <RecordCard>
@@ -112,18 +112,18 @@ function NewDraftForm({ reportId, version, values }: {
           <FieldLabel htmlFor={id + "-text"}>Note</FieldLabel>
           <Textarea id={id + "-text"} name="text" defaultValue={values?.text} rows={3} />
         </Field>
-        <Field className="gap-2">
+        {canSelect ? <Field className="gap-2">
           <FieldLabel htmlFor={id + "-selected"}>Proposed selection, for a decision target only</FieldLabel>
           <Input id={id + "-selected"} name="selected" defaultValue={values?.selected} placeholder="retry" />
-        </Field>
+        </Field> : null}
       </FieldGroup>
       <Button type="submit">Save draft</Button>
     </form>
   </RecordCard>;
 }
 
-export function NotesSection({ report, notes, controls, message, draftForm }: {
-  readonly report: Report; readonly notes: NotesForRevision;
+export function NotesSection({ report, notes, controls, canSelect, message, draftForm }: {
+  readonly report: Report; readonly notes: NotesForRevision; readonly canSelect: boolean;
   readonly controls: boolean; readonly message?: string | undefined;
   readonly draftForm?: DraftFormValues | undefined;
 }): ReactElement {
@@ -134,7 +134,7 @@ export function NotesSection({ report, notes, controls, message, draftForm }: {
     {controls ? <>
       {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} report={report}
         locked={isChoiceLocked(notes.sent, note.target, note.selectedOptionId)} />)}
-      <NewDraftForm reportId={report.reportId} version={report.version} values={draftForm} />
+      <NewDraftForm reportId={report.reportId} version={report.version} canSelect={canSelect} values={draftForm} />
     </> : null}
   </Section>;
 }

@@ -57,6 +57,7 @@ Run these commands from the repository root against your reports directory:
 
 ```sh
 bun src/cli.ts notes pending ./reports
+bun src/cli.ts notes wait ./reports [--report <reportId>] [--timeout <seconds>]
 bun src/cli.ts notes answer ./reports --note <id> --text <answer> [--select <optionId>]
 ```
 

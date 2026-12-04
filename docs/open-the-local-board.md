@@ -30,7 +30,7 @@ Run the commands from the repository root.
 
 ## What the board shows
 
-A report is inactive when it is superseded by a later revision or has no next step.
+A report is inactive when it is superseded by a later revision, has no next step, or is [complete](review-a-decision.md#read-the-choice-and-write-the-reply).
 A recorded decision also makes a revision inactive when the report is an option choice or names a person as its next owner.
 Other reports stay active while they have a next step or remaining work.
 Recorded decisions appear on the revision they refer to and cannot be changed from the board.
