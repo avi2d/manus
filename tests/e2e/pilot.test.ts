@@ -40,7 +40,7 @@ test("rejects duplicate revisions without accepting invalid reports or overwriti
     const first = decodePublication(runPilotCommand("publish", pilotFixture, directory));
     const other = join(scratch, "other.html");
     const original = readFileSync(pilotFixture, "utf8");
-    writeFileSync(other, original.replace("Malformed absolute quota resets", "Changed after review"));
+    writeFileSync(other, original.replace("Keep quota measurements when the reset is unknown", "Changed after review"));
     const replacement = pilotCommand("publish", other, directory);
     expect(replacement.code).toBe(1);
     expect(replacement.stderr).toContain("Report revision already exists:");

@@ -5,7 +5,7 @@ import type { LegacyReport as Report } from "./board.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
 import { Markdown } from "./markdown-view.tsx";
 import { Actor, Disclosure, Field, Link, RecordCard, Section, Subsection, TextField } from "./page-ui.tsx";
-import { claimId, claimStatement, EvidenceLink, optionAnchor, StatementLink } from "./report-links.tsx";
+import { claimId, claimStatement, EvidenceLink, EvidenceMarker, optionAnchor, StatementLink } from "./report-links.tsx";
 
 type OfType<T extends Report["type"]> = Extract<Report, { type: T }>;
 
@@ -70,7 +70,9 @@ function Choice({ report, showQuestion }: { readonly report: OfType<"option-choi
         </ComparisonRow>)}
       </Table>
       <dl><Field label="Why this option">
-        {basisStatement ? <StatementLink report={report} statement={basisStatement} />
+        {basisStatement?.place === "evidence" ? <>
+          <Markdown text={recommendation.basis} inline /><EvidenceMarker report={report} id={basisStatement.evidenceId} />
+        </> : basisStatement ? <StatementLink report={report} statement={basisStatement} />
           : basisClaim ? <Link href={`#${claimId(basisClaim.claimId)}`}>See supporting claim</Link> : <Markdown text={recommendation.basis} />}
       </Field></dl>
     </RecordCard>
@@ -79,9 +81,8 @@ function Choice({ report, showQuestion }: { readonly report: OfType<"option-choi
 
 const checkLabel = { passed: "Passed", failed: "Failed", "not-run": "Not run" } as const;
 
-function ReviewChecks({ report, checks }: {
-  readonly report: OfType<"review">; readonly checks: OfType<"review">["requiredChecks"];
-}) {
+function ReviewChecks({ report }: { readonly report: OfType<"review"> }) {
+  const checks = report.requiredChecks;
   return checks.length ? <Subsection title="Checks">
     <ul role="list" className="divide-y">
       {checks.map((check, index) => <li key={index} className="space-y-1 py-2">
@@ -100,7 +101,7 @@ function ReviewChecks({ report, checks }: {
 function Review({ report }: { readonly report: OfType<"review"> }) {
   const shaInEvidence = report.evidence.some((record) => record.artifactVersion === report.sha);
   return <RecordCard>
-    <ReviewChecks report={report} checks={report.requiredChecks.filter((check) => check.status !== "not-run")} />
+    <ReviewChecks report={report} />
     <Disclosure label="Change details"><dl className="space-y-3">
       {!shaInEvidence ? <Field label="Commit SHA"><code>{report.sha}</code></Field> : null}
       <TextField label="Change" text={report.change} />
@@ -108,12 +109,12 @@ function Review({ report }: { readonly report: OfType<"review"> }) {
   </RecordCard>;
 }
 
-function StatusSteps({ report }: { readonly report: OfType<"status"> }) {
+function StatusSteps({ report, showChecks = false }: { readonly report: OfType<"status">; readonly showChecks?: boolean }) {
   return report.remainingSteps.length ? <RecordCard>
-    <Subsection title="Steps">
+    <Subsection title={showChecks ? "Checks for remaining steps" : "Steps"}>
       <ol className="list-decimal space-y-3 ps-5">
         {report.remainingSteps.map(({ step, check }, index) => <li key={index} className="space-y-1">
-          <Markdown text={step} /><dl><TextField label="Check" text={check} /></dl>
+          <Markdown text={step} />{showChecks ? <Markdown text={check} /> : null}
         </li>)}
       </ol>
     </Subsection>
@@ -144,15 +145,11 @@ export function ReportFacts({ report }: { readonly report: Report }): ReactEleme
           {report.notChecked.length ? <Subsection title="Not tested"><TextList texts={report.notChecked} /></Subsection> : null}
         </RecordCard>
       </Section> : null;
-    case "review": {
-      const checks = report.requiredChecks.filter((check) => check.status === "not-run");
-      return checks.length ? <Section id="open-checks" title="Checks still open" level={3}>
-        <RecordCard><ReviewChecks report={report} checks={checks} /></RecordCard>
-      </Section> : null;
-    }
-    case "status": return <Section id="details" title="Open work" level={3}><StatusSteps report={report} /></Section>;
+    case "status": return report.remainingSteps.length
+      ? <Section id="details" title="Open work" level={3}><StatusSteps report={report} /></Section> : null;
     case "option-choice":
-    case "visual-review": return null;
+    case "visual-review":
+    case "review": return null;
   }
 }
 
@@ -169,12 +166,10 @@ export function ReportConstraints({ report }: { readonly report: Report }): Reac
     </Section>;
     case "status": return report.uncertainties.length ? <Section id="unknowns" title="Unknowns" level={3}>
       <RecordCard><ul className="list-disc space-y-3 ps-5">
-        {report.uncertainties.map(({ unknown, firstCheck }, index) => <li key={index} className="space-y-1">
-          <Markdown text={unknown} /><dl><TextField label="First check" text={firstCheck} /></dl>
-        </li>)}
+        {report.uncertainties.map(({ unknown }, index) => <li key={index}><Markdown text={unknown} /></li>)}
       </ul></RecordCard>
     </Section> : null;
-    case "visual-review": return <Section id="details" title="Comparison details" level={3}><VisualReview report={report} /></Section>;
+    case "visual-review":
     case "option-choice": return null;
   }
 }
@@ -192,21 +187,32 @@ function VisualReview({ report }: { readonly report: OfType<"visual-review"> }) 
 export function Diagrams({ report, assets }: { readonly report: Report; readonly assets?: DiagramAssets | undefined }): ReactElement {
   const { diagrams } = report;
   return <Section id="diagrams" title={diagrams.length === 1 ? "Diagram" : "Diagrams"} level={3}>
-    {diagrams.map((diagram) => <div key={diagram.diagramId}>
-      <DiagramFigure id={`diagram-${diagram.diagramId}`} name={diagram.diagramId} diagram={diagram} assets={assets} />
-      {diagram.evidenceIds?.length ? <ul role="list" className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-        {diagram.evidenceIds.map((id) => <li key={id}><EvidenceLink report={report} id={id} /></li>)}
-      </ul> : null}
-    </div>)}
+    {diagrams.map((diagram) => <DiagramFigure key={diagram.diagramId} id={`diagram-${diagram.diagramId}`}
+      name={diagram.diagramId} diagram={diagram} assets={assets}
+      markers={diagram.evidenceIds?.map((id) => <EvidenceMarker key={id} report={report} id={id} />)} />)}
   </Section>;
 }
 
-export function ReportDetails({ report, showChoiceQuestion }: {
-  readonly report: OfType<"research" | "option-choice" | "review">; readonly showChoiceQuestion: boolean;
+export function ReportComparison({ report, showQuestion }: {
+  readonly report: OfType<"option-choice">; readonly showQuestion: boolean;
 }): ReactElement {
+  return <Section id="details" title="Compare options" level={3}><Choice report={report} showQuestion={showQuestion} /></Section>;
+}
+
+export function TypedChecks({ report }: { readonly report: Report }): ReactElement | null {
   switch (report.type) {
     case "research": return <Section id="details" title="Research notes" level={3}><Research report={report} /></Section>;
-    case "option-choice": return <Section id="details" title="Compare options" level={3}><Choice report={report} showQuestion={showChoiceQuestion} /></Section>;
     case "review": return <Section id="details" title="Review" level={3}><Review report={report} /></Section>;
+    case "visual-review": return <Section id="details" title="Comparison details" level={3}><VisualReview report={report} /></Section>;
+    case "status": return <>
+      <StatusSteps report={report} showChecks />
+      {report.uncertainties.length ? <RecordCard><Subsection title="First check for each unknown">
+        <dl className="space-y-3">
+          {report.uncertainties.map(({ unknown, firstCheck }, index) =>
+            <Field key={index} label={<Markdown text={unknown} inline />}><Markdown text={firstCheck} /></Field>)}
+        </dl>
+      </Subsection></RecordCard> : null}
+    </>;
+    case "option-choice": return null;
   }
 }

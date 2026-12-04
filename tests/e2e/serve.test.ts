@@ -286,7 +286,7 @@ test("shows each evidence source once on the page instead of copying it into lin
 test("shows matching evidence results once without opening the technical details", async () => {
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/empty-list-review/1");
-    const evidence = boardList(page, "evidence");
+    const evidence = page.slice(page.indexOf('id="evidence"'));
     expect(evidence.split("Счетов пока нет.")).toHaveLength(2);
     expect(evidence).toContain(">Expected and observed</dt>");
     const details = evidence.match(/<details([^>]*)>([\s\S]*?)<\/details>/);
@@ -301,8 +301,8 @@ test("shows the option comparison and recommendation before the evidence instead
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/retry-release/1");
     expect(boardList(page, "details")).toContain("Why this option");
-    expect(boardList(page, "evidence")).toContain("Evidence");
-    expect(page.indexOf('aria-labelledby="details"')).toBeLessThan(page.indexOf('aria-labelledby="evidence"'));
+    expect(page).toContain(">Evidence and checks</summary>");
+    expect(page.indexOf('aria-labelledby="details"')).toBeLessThan(page.indexOf('id="evidence"'));
   });
 });
 
@@ -385,10 +385,12 @@ test("links the option basis to the evidence that states it instead of to a clai
     await withBoard(directory, async (base) => {
       const page = await html(base, "/reports/csv-retry/1");
       const basis = page.match(/>Why this option<\/dt><dd>([\s\S]*?)<\/dd>/)?.[1];
-      expect(basis).toBe('<a class="text-link" href="#evidence-filter-run">See Evidence 1</a>');
+      expect(basis).toContain(choice.recommendation.basis);
+      expect(basis).toContain('href="#evidence-filter-run" aria-label="Evidence 1"');
+      expect(basis).toContain(">[1]</a>");
       expect(page).not.toContain("See supporting claim");
       expect(claimCard(page, "retry-preserves-filter")).toContain('href="#evidence-filter-run">See Evidence 1</a>');
-      expect(page.split(choice.recommendation.basis)).toHaveLength(2);
+      expect(page.split(choice.recommendation.basis)).toHaveLength(3);
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });

@@ -12,10 +12,9 @@ import { Actor, Disclosure, Empty, Field, Link, RecordCard, Section, TextField, 
 import { NotesSection, type DraftFormValues } from "./notes-view.tsx";
 import { notesFor, type NotesFile, type NotesForRevision } from "./notes.ts";
 import { ChoiceReceipt, Questions, type RecommendationReceipt } from "./question-view.tsx";
-import { Diagrams, ReportConstraints, ReportDetails, ReportFacts, StatusReplies } from "./report-details.tsx";
-import { ClaimSection } from "./report-claims.tsx";
+import { Diagrams, ReportComparison, ReportConstraints, ReportFacts, StatusReplies } from "./report-details.tsx";
 import { Decisions } from "./report-decisions.tsx";
-import { EvidenceSection } from "./report-evidence.tsx";
+import { EvidenceSection, evidenceSectionTitle } from "./report-evidence.tsx";
 
 function stepOwner({ report }: BoardEntry): Report["author"] | null {
   if (report.type === "brief") return report.nextStep?.owner ?? null;
@@ -200,7 +199,7 @@ function BriefJumps({ entry }: { readonly entry: BoardEntry }) {
   const { report, decisions } = entry;
   if (report.type !== "brief") return null;
   const links = [
-    ...(report.evidence.length ? [{ href: "#evidence", label: "Evidence" }] : []),
+    { href: "#evidence", label: evidenceSectionTitle },
     ...(report.questions.length ? [{ href: "#questions", label: "Questions" }] : []),
     ...(decisions.length ? [{ href: "#decisions", label: "Recorded decisions" }] : []),
   ];
@@ -249,19 +248,15 @@ function ReportSidebar({ entry }: { readonly entry: BoardEntry }) {
   </aside>;
 }
 
-function DecisionRequest({ entry, view, showQuestion, reviews }: {
-  readonly entry: BoardEntry; readonly view: ReportView | undefined; readonly showQuestion: boolean;
+function DecisionRequest({ entry, view, reviews }: {
+  readonly entry: BoardEntry; readonly view: ReportView | undefined;
   readonly reviews: readonly QuestionReview[];
 }) {
   const { report, state } = entry;
   const canChoose = Boolean(view?.controls && state.kind === "active");
-  const questionInComparison = showQuestion && !canChoose && !reviews.some(({ choice }) => choice);
-  return <>
-    {report.type === "option-choice" ? <ReportDetails report={report} showChoiceQuestion={questionInComparison} /> : null}
-    <Questions report={report} reviews={reviews} canChoose={canChoose}
-      failure={view?.draftForm?.fromQuestion ? { values: view.draftForm, message: view.message } : undefined}
-      recommendationError={view?.recommendationError} receipt={view?.recommendationReceipt} />
-  </>;
+  return <Questions report={report} reviews={reviews} canChoose={canChoose}
+    failure={view?.draftForm?.fromQuestion ? { values: view.draftForm, message: view.message } : undefined}
+    recommendationError={view?.recommendationError} receipt={view?.recommendationReceipt} />;
 }
 
 function hasSidebar(entry: BoardEntry): boolean {
@@ -326,12 +321,7 @@ function ReportHeader({ entry, reviews, complete }: BoardRow) {
   </header>;
 }
 
-function alreadyDone(
-  report: Report, assets: DiagramAssets | undefined, openingDiagram: ReturnType<typeof openingBodyDiagram>,
-): ReactNode {
-  if (report.type === "brief") return <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} />;
-  return report.type === "research" || report.type === "review" ? <ReportDetails report={report} showChoiceQuestion={false} /> : null;
-}
+
 
 function ReportAbout({ entry, showSidebar }: { readonly entry: BoardEntry; readonly showSidebar: boolean }) {
   const { report } = entry;
@@ -356,16 +346,19 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
   const openingDiagram = report.type === "brief" ? openingBodyDiagram(report) : undefined;
   return page(markdownTitle(report.subject), <article className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
     <ReportHeader entry={entry} reviews={reviews} complete={isRevisionComplete(reviews, notes.sent)} />
-    {report.type === "brief" ? <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} /> : null}
+    {report.type === "brief" ? <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} /> : <>
+      <Diagrams report={report} assets={assets} />
+      {report.type === "option-choice" ? <ReportComparison report={report}
+        showQuestion={!(view?.controls && active) && !reviews.some(({ choice }) => choice)} /> : null}
+    </>}
     <div className="space-y-4">
       <OutlineSection report={report} title="Goal and expected result" />
       <OutlineSection report={report} title="Current situation and facts">
-        {report.type !== "brief" ? <Diagrams report={report} assets={assets} /> : null}
         <Summary entry={entry} />
         {report.type !== "brief" ? <ReportFacts report={report} /> : null}
       </OutlineSection>
       <OutlineSection report={report} title="Already done">
-        {alreadyDone(report, assets, openingDiagram)}
+        {report.type === "brief" ? <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} /> : null}
       </OutlineSection>
       <OutlineSection report={report} title="Constraints and inputs">
         {report.limits.length ? <Section id="limits" title="Limits" level={3}><ReportLimits limits={report.limits} /></Section> : null}
@@ -374,14 +367,13 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
       <OutlineSection report={report} title="Clear ask">
         {report.type === "status" ? <StatusReplies report={report} active={active} /> : null}
         {showSidebar ? <ReportSidebar entry={entry} /> : null}
-        <DecisionRequest entry={entry} showQuestion={!showSidebar || report.type === "option-choice"} view={view} reviews={reviews} />
+        <DecisionRequest entry={entry} view={view} reviews={reviews} />
         <Decisions decisions={entry.decisions} report={report} />
       </OutlineSection>
       <div className="space-y-4">
-        <EvidenceSection report={report} />
-        <ClaimSection report={report} />
         <RevisionNotes report={report} view={view} canSelect={active && hasOpenQuestions} />
         <ReportAbout entry={entry} showSidebar={showSidebar} />
+        <EvidenceSection report={report} />
       </div>
     </div>
   </article>);

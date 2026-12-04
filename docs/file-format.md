@@ -21,6 +21,8 @@ Use these exact keys in the report object or in the records of a brief:
 
 If there is no decision, write “For information, nothing to decide.”
 The board and offline copy show the sections in this order regardless of JSON key order.
+Keep each paragraph or bullet to 35 words.
+Put source links and verification steps in **Evidence and checks**, not in the five sections.
 Decision records refer to a report and do not repeat its sections.
 
 Each report names its subject, author, scope, conclusion, limits, and next-step owner.
@@ -52,6 +54,8 @@ The same ID can identify different kinds of records, such as a claim and an evid
 Evidence records name the source, exact excerpt, artifact version or SHA, environment, and observation time.
 A run also records its input, command, the source and value of an independent expectation, the observed result, and the path to the output.
 Use a UTC timestamp such as `2026-01-01T09:00:00Z`.
+Add an optional `checks` array of Markdown strings for verification steps that do not belong to a single evidence record.
+The board and offline copy show evidence records and checks at the bottom in a section that starts collapsed.
 
 ## Decisions
 
@@ -102,12 +106,11 @@ The title names the diagram and the description carries the same point as the pi
 Both hold [text](#text), so a heading or image in either is refused.
 Each evidence link names an evidence record in the same report.
 Inline text fields such as subjects, option labels, and criteria hold only text and never diagrams.
-The board shows report-level diagrams after the conclusion and before detailed records.
-Each diagram is a titled figure with its description and links to its evidence.
+The board shows report-level diagrams before the five main sections.
+Each diagram is a titled figure with a description and numbered markers for any evidence records.
 Mermaid diagrams show the source as code.
 Pictures keep their natural width and scroll horizontally when they do not fit.
 Excalidraw diagrams offer a scene download, and the board links to the full-size SVG.
-A diagram inside a report body shows the figure without evidence links.
 Each diagram, at report level or inside a brief body, is drawn to a sanitized SVG file beside the report.
 Drawing happens when `manus render [dir]` runs and when `manus serve` starts.
 The board reads report files and pictures at startup, so a report saved while it runs appears, with its pictures, after a restart.

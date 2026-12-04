@@ -1,7 +1,9 @@
 import type { ReactElement } from "react";
 import type { Report } from "./board.ts";
 import { Markdown } from "./markdown-view.tsx";
-import { Disclosure, Field, RecordCard, Section, TextField } from "./page-ui.tsx";
+import { Disclosure, Empty, Field, RecordCard, Subsection, TextField } from "./page-ui.tsx";
+import { ClaimSection } from "./report-claims.tsx";
+import { TypedChecks } from "./report-details.tsx";
 import { evidenceId, evidenceLabel } from "./report-links.tsx";
 
 type Evidence = Report["evidence"][number];
@@ -44,17 +46,28 @@ function EvidenceCard({ record, report }: { readonly record: Evidence; readonly 
   </RecordCard>;
 }
 
-export function EvidenceSection({ report }: { readonly report: Report }): ReactElement | null {
+export const evidenceSectionTitle = "Evidence and checks";
+
+export function EvidenceSection({ report }: { readonly report: Report }): ReactElement {
   const ordered = report.type === "visual-review"
     ? [report.beforeEvidenceId, report.afterEvidenceId, ...report.evidence
       .map(({ evidenceId: id }) => id)
       .filter((id) => id !== report.beforeEvidenceId && id !== report.afterEvidenceId)]
     : report.evidence.map(({ evidenceId: id }) => id);
-  if (!ordered.length) return null;
-  return <Section id="evidence" title="Evidence">
+  const { checks = [] } = report;
+  return <Disclosure label={evidenceSectionTitle} contentId="evidence">
     {ordered.map((id) => {
       const record = report.evidence.find((item) => item.evidenceId === id);
       return record ? <EvidenceCard key={id} record={record} report={report} /> : null;
     })}
-  </Section>;
+    {checks.length ? <RecordCard><Subsection title="Verification steps">
+      <ol className="list-decimal space-y-3 ps-5">
+        {checks.map((check, index) => <li key={index}><Markdown text={check} /></li>)}
+      </ol>
+    </Subsection></RecordCard> : null}
+    {report.type === "brief" ? null : <TypedChecks report={report} />}
+    <ClaimSection report={report} />
+    {report.type === "brief" && !ordered.length && !checks.length && !report.claims.length
+      ? <Empty>No evidence or checks recorded.</Empty> : null}
+  </Disclosure>;
 }

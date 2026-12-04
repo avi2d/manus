@@ -39,6 +39,15 @@ export function StatementLink({ report, statement }: { readonly report: Report; 
     : <Link href={`#${evidenceId(statement.evidenceId)}`}>{`See ${evidenceLabel(report, statement.evidenceId)}`}</Link>;
 }
 
+export function EvidenceMarker({ report, id }: { readonly report: Report; readonly id: string }): ReactElement {
+  const number = report.evidence.findIndex((record) => record.evidenceId === id) + 1;
+  const label = evidenceLabel(report, id);
+  return <sup className="ms-1">
+    <a href={`#${evidenceId(id)}`} aria-label={label}
+      className="text-link px-1 tabular-nums">[{number}]</a>
+  </sup>;
+}
+
 export function EvidenceLink({ report, id }: { readonly report: Report; readonly id: string }): ReactElement {
   return <Link href={`#${evidenceId(id)}`}>{evidenceLabel(report, id)}</Link>;
 }

@@ -1,19 +1,22 @@
 import { Console, Effect } from "effect";
+import { maxParagraphWords } from "./report-prose.ts";
 
 const opening = `Every report needs five text fields: Goal and expected result; Current situation and facts; Already done; Constraints and inputs; Clear ask.
 Use these exact keys in the report records. Put one decision in each question, with options, outcomes, and a recommendation. When nothing needs a decision, write "For information, nothing to decide."
-Lead with the answer or the decision the reader faces. Give the next action and its owner, or say none remains.
-Put the evidence beside the claim it supports. Separate what you saw, what you inferred, and what you did not check.
-Use prose for why, a comparison or table for differences, and a figure for a relationship. Keep only the detail that changes the answer or lets the reader check it.
-For a brief, open with a list of decision theses: one short sentence and one bold key phrase per item. Show the main point in an Excalidraw or Mermaid diagram before the detail.`;
+Write the title as a plain statement of the answer. Give the next action and its owner, or say none remains.
+Open a brief with short theses: one sentence and one bold key phrase per item. Put an Excalidraw or Mermaid diagram next.
+If you compare options, parts, or states, put a small table right after the diagram. Use a few rows and short cells. Use a top-level table in a brief, or the option records in a version 1 option choice.
+Write the main sections as short bullets or one- or two-sentence paragraphs, at most ${maxParagraphWords} words each. Separate what you saw, what you inferred, and what you did not check.
+Put source links, file paths, commit SHAs, commands, and verification steps in the evidence or checks records at the bottom. Do not write “Check.” paragraphs in the main sections.
+The board and offline copy put these records in the collapsed Evidence and checks section. Refer to an evidence record in a brief with a #evidence-ID link; it displays as a numbered marker, not source link text.`;
 
 const playbooks = {
   explanation: `State the result before the mechanism. Show the observation behind it and name the limit.
 Good: “The lamp stayed on after restart. The three restart logs show power restored. We did not test a power cut.”
 Bad: “We investigated the lamp. Here is everything we tried.”`,
-  comparison: `Use the same criteria on both sides. Show what changes, what it costs, and whether you can undo it. Keep advice separate from approval.
-Good: “Keep the desk lamp: no rewiring, one outlet used. Fit a wall lamp: free the outlet, drill two holes. I recommend keeping the desk lamp.”
-Bad: “The desk lamp is cheaper. The wall lamp looks nicer. The choice is settled.”`,
+  comparison: `Give the answer in the title and use a small table to compare each option against the same criteria. Keep advice separate from approval.
+Good: “Keep the desk lamp.” Columns: Option | Outlet | Wiring. Rows: Desk lamp | Uses one | No change; Wall lamp | Frees one | Drill two holes.
+Bad: “Lamp investigation.” Separate paragraphs describe each lamp, with the recommendation buried in the last one.`,
   table: `Use a table when each row answers the same questions. Give the takeaway above it, label the columns, and put units and statuses in words.
 Good: “Only the window desk met the threshold.” Columns: Desk | Light (lux) | Result. Row: Window | 510 | Pass.
 Bad: Columns: Name | Number | Color. Row: Window | 510 | Green.`,
@@ -30,8 +33,8 @@ The manus export command carries the drawn picture into the offline copy.`,
   plan: `Name the starting state and the result you want. Give each step a check and name the owner of any next action. Label proposed screens and results as proposals.
 Good: “The timer loses its schedule on restart. Save the schedule in settings, then restart and check that the next switch-off time is unchanged. The maintainer owns the change.”
 Bad: “Improve timer reliability, then test.”`,
-  code: `Show just the code needed to explain the behavior. Say where it belongs and how to check the result. Label an example as an example, not as a deployed change.
-Good: “Example in timer.ts: store(nextOffAt). Restart once and compare the next switch-off time with the saved value.”
+  code: `Explain what changes in the main text. Put verification commands and paths in Evidence and checks. Label an example as an example, not as a deployed change.
+Good: “The timer saves its switch-off time.” In checks: Restart once and compare the next switch-off time with the value saved by timer.ts.
 Bad: A full file dump with no path, no expected result, and no indication of what changed.`,
 };
 

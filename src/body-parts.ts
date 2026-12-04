@@ -1,5 +1,6 @@
 import { Predicate, Schema, SchemaParser } from "effect";
-import { isWebLink, Markdown } from "./markdown.ts";
+import { isWebLink, MainText, Markdown } from "./markdown.ts";
+import { paragraphIssue, sourceLinkFix } from "./report-prose.ts";
 import { DiagramNotation, diagramSourceIssue, recordIdPattern } from "./schema.ts";
 
 const prose = ["p", "ul", "ol", "pre", "figure", "table", "blockquote"] as const;
@@ -12,10 +13,12 @@ const tags = [...elementTags, "diagram"] as const;
 const ElementTag = Schema.Literals(tags);
 const ElementName = Schema.Literals(elementTags);
 export const elementTag = Schema.is(ElementTag);
-const isEvidenceLink = (href: string) => /^#evidence-[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(href);
+export function linkedEvidenceId(href: string): string | undefined {
+  return /^#evidence-([A-Za-z0-9][A-Za-z0-9._-]*)$/u.exec(href)?.[1];
+}
 const isQuestionLink = (href: string) => /^#question-[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(href);
 export const isBodyLink = (href: string): boolean =>
-  isEvidenceLink(href) || isQuestionLink(href) ||
+  linkedEvidenceId(href) !== undefined || isQuestionLink(href) ||
   (isWebLink(href) && new URL(href).username === "" && new URL(href).password === "");
 
 const Text = Schema.Struct({ text: Schema.String });
@@ -62,6 +65,7 @@ export type BodyTag = Tag;
 export function bodyText(node: BodyNode): string {
   if ("text" in node) return node.text;
   if (node.tag === "diagram") return node.title;
+  if (node.tag === "br") return " ";
   return node.children.map(bodyText).join("");
 }
 
@@ -141,7 +145,9 @@ function tableIssue(children: readonly BodyNode[]): string | undefined {
 
 function linkIssue(href: string, records: RecordLinks, insideLink: boolean): string | undefined {
   if (insideLink) return "Move the inner link outside the outer link.";
-  if (isEvidenceLink(href) && !records.evidence.has(href.slice("#evidence-".length))) {
+  if (isWebLink(href)) return sourceLinkFix;
+  const evidence = linkedEvidenceId(href);
+  if (evidence !== undefined && !records.evidence.has(evidence)) {
     return `Add the evidence record for ${href} or fix the link.`;
   }
   if (isQuestionLink(href) && !records.questions.has(href.slice("#question-".length))) {
@@ -156,6 +162,9 @@ function diagramIssue(node: DiagramShape, records: RecordLinks): string | undefi
   if (!/\S/u.test(node.description)) return "Add a text description to the diagram.";
   if (!Schema.is(Markdown)(node.title)) return "Use supported Markdown for the diagram title.";
   if (!Schema.is(Markdown)(node.description)) return "Use supported Markdown for the diagram description.";
+  if (!Schema.is(MainText)(node.title) || !Schema.is(MainText)(node.description)) {
+    return "Keep the diagram title and description short. " + sourceLinkFix;
+  }
   const sourceIssue = diagramSourceIssue(node.notation, node.source);
   if (sourceIssue) return sourceIssue;
   for (const id of node.evidenceIds ?? []) {
@@ -171,7 +180,13 @@ function partIssue(node: BodyNode, location: Location, records: RecordLinks): st
     const part = tag === "text" ? "text" : `<${tag}>`;
     return `Move ${part} out of <${location.parent}> or use an allowed part there.`;
   }
-  if ("tag" in node && node.tag === "a") return linkIssue(node.href, records, location.insideLink);
+  if ("text" in node) return;
+  if (node.tag === "a") return linkIssue(node.href, records, location.insideLink);
+  if (node.tag === "p") return paragraphIssue(bodyText(node));
+  if (node.tag === "li") {
+    return paragraphIssue(node.children.filter((child) => "text" in child ||
+      (child.tag !== "p" && child.tag !== "ul" && child.tag !== "ol")).map(bodyText).join(""));
+  }
 }
 
 export function checkBody(body: readonly BodyNode[], records: RecordLinks): readonly BodyIssue[] {

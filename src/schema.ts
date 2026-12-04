@@ -1,7 +1,7 @@
 import { reportOutline } from "./report-outline.ts";
 import { Result, Schema } from "effect";
 import { decodeExcalidraw } from "./excalidraw-scene.ts";
-import { Markdown } from "./markdown.ts";
+import { MainText, Markdown } from "./markdown.ts";
 
 const SchemaVersion = Schema.Finite.pipe(
   Schema.refine((version): version is 1 => version === 1, { message: "Unsupported schema version; expected 1" }),
@@ -27,16 +27,16 @@ const Actor = Schema.Struct({
 });
 const Recommendation = Schema.Struct({
   optionId: Id,
-  basis: Markdown,
+  basis: MainText,
 });
 const optionFields = {
   optionId: Id,
-  label: Markdown,
-  result: Markdown,
+  label: MainText,
+  result: MainText,
 };
 const Option = Schema.Struct(optionFields);
 const questionFields = {
-  question: Markdown,
+  question: MainText,
   options: Schema.TupleWithRest(Schema.Tuple([Option, Option]), [Option]),
   recommendation: Recommendation,
 };
@@ -93,8 +93,8 @@ const Diagram = Schema.Struct({
   diagramId: Id,
   notation: DiagramNotation,
   source: Schema.String,
-  title: Markdown,
-  description: Markdown,
+  title: MainText,
+  description: MainText,
   evidenceIds: Schema.optionalKey(Schema.Array(Id)),
 }).check(Schema.makeFilter(({ notation, source }) => {
   const issue = diagramSourceIssue(notation, source);
@@ -108,13 +108,14 @@ const commonReportFields = {
   reportId: Id,
   version: PositiveInteger,
   reportedAt: Schema.optionalKey(UtcTimestamp),
-  subject: Markdown,
+  subject: MainText,
   author: Actor,
-  scope: Markdown,
-  conclusion: Markdown,
+  scope: MainText,
+  conclusion: MainText,
   claims: Schema.Array(Claim),
   evidence: Schema.Array(Evidence),
-  limits: Schema.Array(Markdown),
+  checks: Schema.optionalKey(Schema.Array(Markdown)),
+  limits: Schema.Array(MainText),
 };
 
 const reportFields = {
@@ -126,31 +127,31 @@ const reportFields = {
 const Brief = Schema.Struct({
   ...commonReportFields,
   type: Schema.Literal("brief"),
-  nextStep: Schema.NullOr(Schema.Struct({ action: Markdown, owner: Actor })),
+  nextStep: Schema.NullOr(Schema.Struct({ action: MainText, owner: Actor })),
   questions: Schema.Array(Schema.Struct({ questionId: Id, ...questionFields })),
 });
 
 const Research = Schema.Struct({
   ...reportFields,
   type: Schema.Literal("research"),
-  question: Markdown,
+  question: MainText,
   method: Markdown,
   findingClaimIds: Schema.NonEmptyArray(Id),
   negativeResultClaimIds: Schema.Array(Id),
-  assumptions: Schema.Array(Markdown),
-  notChecked: Schema.Array(Markdown),
+  assumptions: Schema.Array(MainText),
+  notChecked: Schema.Array(MainText),
 });
 
 const AssessedOption = Schema.Struct({
   ...optionFields,
-  reversibility: Markdown,
-  assessments: Schema.NonEmptyArray(Schema.Struct({ criterionId: Id, result: Markdown })),
+  reversibility: MainText,
+  assessments: Schema.NonEmptyArray(Schema.Struct({ criterionId: Id, result: MainText })),
 });
 const Choice = Schema.Struct({
   ...reportFields,
   type: Schema.Literal("option-choice"),
-  question: Markdown,
-  criteria: Schema.NonEmptyArray(Schema.Struct({ criterionId: Id, label: Markdown })),
+  question: MainText,
+  criteria: Schema.NonEmptyArray(Schema.Struct({ criterionId: Id, label: MainText })),
   options: Schema.TupleWithRest(Schema.Tuple([AssessedOption, AssessedOption]), [AssessedOption]),
   recommendation: Recommendation,
 });
@@ -170,17 +171,17 @@ const Review = Schema.Struct({
   sha: GitSha,
   change: Markdown,
   requiredChecks: Schema.Array(Check),
-  risk: Markdown,
-  rollback: Markdown,
+  risk: MainText,
+  rollback: MainText,
 });
 
 const Status = Schema.Struct({
   ...reportFields,
   type: Schema.Literal("status"),
   changeClaimIds: Schema.Array(Id),
-  remainingSteps: Schema.Array(Schema.Struct({ step: Markdown, check: Markdown })),
-  waitingOn: Schema.Array(Schema.Struct({ owner: Actor, response: Markdown })),
-  uncertainties: Schema.Array(Schema.Struct({ unknown: Markdown, firstCheck: Markdown })),
+  remainingSteps: Schema.Array(Schema.Struct({ step: MainText, check: Markdown })),
+  waitingOn: Schema.Array(Schema.Struct({ owner: Actor, response: MainText })),
+  uncertainties: Schema.Array(Schema.Struct({ unknown: MainText, firstCheck: Markdown })),
 });
 
 const VisualReview = Schema.Struct({

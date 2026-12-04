@@ -1,9 +1,9 @@
-import { Markdown } from "./markdown.ts";
+import { MainText } from "./markdown.ts";
 
 export const reportOutline = {
-  "Goal and expected result": Markdown,
-  "Current situation and facts": Markdown,
-  "Already done": Markdown,
-  "Constraints and inputs": Markdown,
-  "Clear ask": Markdown,
+  "Goal and expected result": MainText,
+  "Current situation and facts": MainText,
+  "Already done": MainText,
+  "Constraints and inputs": MainText,
+  "Clear ask": MainText,
 };

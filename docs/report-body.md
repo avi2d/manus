@@ -22,6 +22,7 @@ Both formats require the [five section fields](file-format.md#reports) in additi
 | `nextStep` | `null` if no step remains, or an object with `action` and an actor as `owner`. |
 | `limits` | Array of limits on the conclusion. |
 | `claims`, `evidence` | Arrays of the [version 1 records](file-format.md#claims-and-evidence). |
+| `checks` | Optional array of Markdown strings with verification steps. |
 | `questions` | Array of records with `questionId`, `question`, at least two `options`, and `recommendation`. |
 
 A claim has `claimId`, `kind`, `text`, `checkStatus`, and an array of `evidenceIds`.
@@ -47,7 +48,9 @@ Every brief needs at least one Excalidraw or Mermaid diagram in the body.
 The validator names a missing diagram **Visualization over text**.
 On the board, the decision theses come first, followed by the first diagram in the body.
 Moving that diagram leaves no heading-only section or caption-only figure behind.
-Other body parts appear in source order after the conclusion.
+Put a comparison table at the top level immediately after the opening diagram to show it before the five main sections.
+Other body parts appear in source order under **Already done**.
+Keep each paragraph or bullet to 35 words.
 
 | Part | Allowed content |
 | --- | --- |
@@ -64,7 +67,10 @@ Other body parts appear in source order after the conclusion.
 | Inline parts | `strong`, `em`, `code`, `br`, and `a`. |
 
 Use one `href` on a link.
-It accepts an absolute HTTP or HTTPS URL without credentials, `#evidence-ID`, or `#question-ID`.
+Use `#evidence-ID` to add a numbered marker for an evidence record, such as `<a href="#evidence-timer-run">Timer run</a>`.
+The marker replaces the link text and opens the record in **Evidence and checks**.
+Put the source URL in the evidence record or a verification step, not in the body.
+Use `#question-ID` to link to a question.
 Do not nest links.
 No other attributes are allowed.
 Scripts, styles, form controls, and images are outside the pilot vocabulary.
