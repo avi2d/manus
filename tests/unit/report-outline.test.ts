@@ -122,7 +122,7 @@ for (const { name, render } of renderers) {
 }
 
 test.each([research, choice, review, status, visualReview])(
-  "nests $type detail headings below the five outline headings instead of flattening them",
+  "puts the $type opening diagram beside the five outline headings and nests other detail headings below them instead of flattening them",
   async (sample) => {
     const entry = await entryFor(sample);
     const document = new JSDOM(reportPage(entry)).window.document;
@@ -130,8 +130,8 @@ test.each([research, choice, review, status, visualReview])(
       const section = document.querySelector(`section[aria-label="${title}"]`);
       expect(Array.from(section?.querySelectorAll("h2") ?? [], (heading) => heading.textContent)).toEqual([title]);
     }
-    expect(document.querySelector("#diagrams")?.tagName).toBe("H3");
-    expect(document.querySelector("#details")?.tagName).toBe("H3");
+    expect(document.querySelector("#diagrams")?.tagName).toBe("H2");
+    expect(document.querySelector("#details")?.tagName).toBe(sample.type === "option-choice" ? "H2" : "H3");
     expect(document.querySelector("#conclusion")?.tagName).toBe("H3");
     expect(document.querySelector("#evidence")?.closest("details")?.querySelector("summary")?.textContent).toBe("Evidence and checks");
   },
