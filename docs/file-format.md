@@ -105,8 +105,8 @@ Each version 1 report requires a nonempty `diagrams` array beside its claims and
 [Briefs](report-body.md#body-parts) require a diagram in the body and do not accept a records-level `diagrams` array.
 Diagram records version with the report format, so they carry no separate version.
 Each diagram names its ID, notation, source text, title, text description, and optional evidence links.
-Set `notation` to `mermaid` for diagram text under 4000 characters.
 Set `notation` to `excalidraw` for the JSON text of a [supported Excalidraw scene](report-body.md#excalidraw-scenes).
+Validation and publishing refuse Mermaid diagrams and ask for an Excalidraw scene.
 The title names the diagram and the description carries the same point as the picture.
 Both hold [text](#text), so a heading or image in either is refused.
 Each evidence link names an evidence record in the same report.
@@ -114,7 +114,6 @@ Inline text fields such as subjects, option labels, and criteria hold only text 
 The board shows report-level diagrams before the five main sections.
 Each diagram is a titled figure with a description and markers for any evidence records.
 Markers are numbered except for the Before and After records in a visual review.
-Mermaid diagrams show the source as code.
 Pictures keep their natural width and scroll horizontally when they do not fit.
 Excalidraw diagrams offer a scene download, and the board links to the full-size SVG.
 Each diagram, at report level or inside a brief body, is drawn to a sanitized SVG file beside the report.
@@ -126,14 +125,19 @@ A new converter version gives each picture a new name, so the next drawing step 
 Each drawing step removes pictures that the report no longer names and pictures whose report file is gone.
 A picture that cannot be removed is named in an error, and the drawn pictures stay.
 The board draws with a pinned converter on the local machine and uses no network.
-The picture uses the Mermaid hand-drawn look for flowchart, class, state, entity relationship, requirement, and kanban diagrams.
-Sequence, C4, gantt, journey, pie, and git graph diagrams keep the standard Mermaid look with strict diagram meaning.
-Mindmap and architecture-beta diagrams are not drawn and show a named render error.
-Active content, remote references, and embedded markup leave the file during cleaning.
-Cleaning keeps the shape geometry, arrowheads, label offsets, and inline PNG images such as the C4 person icon.
-A Mermaid diagram whose source does not parse keeps its title, description, and source on the page with a named render error.
+Active content and remote references leave the file during cleaning.
 An Excalidraw scene outside the supported subset fails validation.
 If a valid scene fails to draw, the report stays readable and names the render error.
+
+### Stored Mermaid diagrams
+
+The board, render command, and offline export still draw Mermaid diagrams in stored reports and briefs.
+The board shows the source behind **Source**.
+Flowchart, class, state, entity relationship, requirement, and kanban diagrams use the Mermaid hand-drawn look.
+Sequence, C4, gantt, journey, pie, and git graph diagrams use the standard Mermaid look.
+Mindmap and architecture-beta diagrams do not draw and show a named render error.
+Cleaning keeps the shape geometry, arrowheads, label offsets, and inline PNG images such as the C4 person icon.
+If Mermaid source does not parse, the report keeps its title, description, and source and names the render error.
 
 ## Offline copies
 

@@ -1,5 +1,5 @@
 import { Result, Schema } from "effect";
-import { DiagramNotation } from "./schema.ts";
+import { DiagramNotation, diagramNotationFix } from "./diagram-notation.ts";
 import { acceptsText, bodyLinkFix, elementTag, isBodyLink, maxBodyDepth, type BodyNode, type BodyTag } from "./body-parts.ts";
 
 type Body = { readonly nodes: readonly BodyNode[]; readonly offsets: ReadonlyMap<BodyNode, number> };
@@ -103,7 +103,7 @@ const isDiagramNotation = Schema.is(DiagramNotation);
 function closeFrame(builder: Builder, frame: Frame): void {
   if (frame.tag === "diagram") {
     if (!isDiagramNotation(frame.notation)) {
-      builder.problems.push({ offset: frame.offset, fix: "Use mermaid or excalidraw as the diagram notation." });
+      builder.problems.push({ offset: frame.offset, fix: diagramNotationFix });
       return;
     }
     const evidenceIds = frame.evidence.trim().split(/\s+/u).filter((id) => id.length > 0);

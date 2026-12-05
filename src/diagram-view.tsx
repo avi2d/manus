@@ -1,7 +1,7 @@
 import { useId, type ReactElement, type ReactNode } from "react";
 import { Markdown, markdownTitle } from "./markdown-view.tsx";
 import { Disclosure, Link } from "./page-ui.tsx";
-import type { DiagramNotation } from "./schema.ts";
+import type { DiagramNotation } from "./diagram-notation.ts";
 
 export type DiagramAssets = {
   readonly images: ReadonlyMap<string, string>;

@@ -4,7 +4,7 @@ import { maxParagraphWords } from "./report-prose.ts";
 const opening = `Every report needs five text fields: Goal and expected result; Current situation and facts; Already done; Constraints and inputs; Clear ask.
 Use these exact keys in the report records. Put one decision in each question, with options, outcomes, and a recommendation. When nothing needs a decision, write "For information, nothing to decide."
 Write the title as a plain statement of the answer. Give the next action and its owner, or say none remains.
-Open a brief with short theses: one sentence and one bold key phrase per item. Put an Excalidraw or Mermaid diagram next.
+Open a brief with short theses: one sentence and one bold key phrase per item. Put an Excalidraw diagram next.
 If you compare options, parts, or states, put a small table right after the diagram. Use a few rows and short cells. Use a top-level table in a brief, or the option records in a version 1 option choice.
 Write the main sections as short bullets or one- or two-sentence paragraphs, at most ${maxParagraphWords} words each. Separate what you saw, what you inferred, and what you did not check.
 Put source links, file paths, commit SHAs, commands, and verification steps in the evidence or checks records at the bottom. Do not write “Check.” paragraphs in the main sections.
@@ -23,12 +23,12 @@ Bad: Columns: Name | Number | Color. Row: Window | 510 | Green.`,
   input: `Ask one question at a time. Name what each answer causes, and say what you recommend and why. Use the typed question and decision records. Review notes stay drafts on the board until the reviewer presses Send, and the receipt shows the send and the agent answer.
 Good: “Which lamp should we keep? Desk: leave the wiring alone. Wall: schedule an electrician. I recommend Desk because no wiring changes are needed. Waiting for the room owner.”
 Bad: “Desk is preselected. We counted your choice as sent.”`,
-  diagram: `Visualization over text: show the main point instead of explaining it in a long paragraph. Every report requires at least one Excalidraw or Mermaid diagram.
-Put it in a report's diagrams field or as a <diagram> part in a brief body. Give the source, a title, and a text description that carries the same point.
-Good: Title “What happens when the timer ends?” Source: flowchart LR; Timer -->|turns off| Lamp. Description: “The timer turns off the lamp.”
+  diagram: `Visualization over text: show the main point instead of explaining it in a long paragraph. Every report requires at least one Excalidraw scene.
+Put it in a report's diagrams field or as a <diagram> part in a brief body. Set notation to excalidraw and supply the .excalidraw file as JSON text. Give the diagram a title and a description that carries the same point.
+Good: Title “What happens when the timer ends?” Draw two boxes, “Timer expires” and “Lamp turns off,” joined by an arrow. Description: “The timer turns off the lamp.”
 Bad: “Room architecture.” Four unlabeled arrows and no text description.
 The manus render command draws the picture, and so does the board at startup. Restart the board to show a report saved while it runs.
-An unsupported Excalidraw scene fails validation. If a diagram fails to draw, the board shows its title, description, and a named error instead.
+Mermaid and unsupported Excalidraw scenes fail validation. If a diagram fails to draw, the board shows its title, description, and a named error instead.
 The manus export command carries the drawn picture into the offline copy.`,
   plan: `Name the starting state and the result you want. Give each step a check and name the owner of any next action. Label proposed screens and results as proposals.
 Good: “The timer loses its schedule on restart. Save the schedule in settings, then restart and check that the next switch-off time is unchanged. The maintainer owns the change.”

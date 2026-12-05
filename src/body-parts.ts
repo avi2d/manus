@@ -1,7 +1,8 @@
 import { Predicate, Schema, SchemaParser } from "effect";
 import { isWebLink, MainText, Markdown } from "./markdown.ts";
 import { paragraphIssue, sourceLinkFix } from "./report-prose.ts";
-import { DiagramNotation, diagramSourceIssue, recordIdPattern } from "./schema.ts";
+import { DiagramNotation, diagramNotationFix, diagramSourceIssue, isAuthoringDiagramNotation } from "./diagram-notation.ts";
+import { recordIdPattern } from "./schema.ts";
 
 const prose = ["p", "ul", "ol", "pre", "figure", "table", "blockquote"] as const;
 const inline = ["strong", "em", "code", "br"] as const;
@@ -160,6 +161,7 @@ function linkIssue(href: string, records: RecordLinks, insideLink: boolean, auth
 type Location = { readonly parent: Tag | "body"; readonly path: readonly number[]; readonly insideLink: boolean };
 
 function diagramIssue(node: DiagramShape, records: RecordLinks, authoring: boolean): string | undefined {
+  if (authoring && !isAuthoringDiagramNotation(node.notation)) return diagramNotationFix;
   if (!/\S/u.test(node.title)) return "Add a title to the diagram.";
   if (!/\S/u.test(node.description)) return "Add a text description to the diagram.";
   if (!Schema.is(Markdown)(node.title)) return "Use supported Markdown for the diagram title.";

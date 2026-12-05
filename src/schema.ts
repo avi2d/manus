@@ -1,22 +1,9 @@
 import { outlineSchema } from "./report-outline.ts";
-import { Result, Schema } from "effect";
-import { decodeExcalidraw } from "./excalidraw-scene.ts";
+import { Schema } from "effect";
+import { AuthoringDiagramNotation, DiagramNotation, diagramSourceIssue } from "./diagram-notation.ts";
 import { MainText, Markdown } from "./markdown.ts";
 
 export const recordIdPattern = /^[a-z0-9][a-z0-9._-]*$/iu;
-
-const maxMermaidSource = 4000;
-export const DiagramNotation = Schema.Literals(["mermaid", "excalidraw"]);
-export type DiagramNotation = typeof DiagramNotation.Type;
-
-export function diagramSourceIssue(notation: DiagramNotation, source: string): string | undefined {
-  if (notation === "excalidraw") {
-    const scene = decodeExcalidraw(source);
-    return Result.isFailure(scene) ? scene.failure : undefined;
-  }
-  if (!/\S/u.test(source)) return "Add diagram source text to the diagram.";
-  if (source.length >= maxMermaidSource) return `Keep diagram source under ${maxMermaidSource} characters.`;
-}
 
 const SchemaVersion = Schema.Finite.pipe(
   Schema.refine((version): version is 1 => version === 1, { message: "Unsupported schema version; expected 1" }),
@@ -111,10 +98,10 @@ function commonReportFields(mainText: typeof Markdown) {
   };
 }
 
-function diagramSchema(mainText: typeof Markdown) {
+function diagramSchema(mainText: typeof Markdown, authoring: boolean) {
   return Schema.Struct({
     diagramId: Id,
-    notation: DiagramNotation,
+    notation: authoring ? AuthoringDiagramNotation : DiagramNotation,
     source: Schema.String,
     title: mainText,
     description: mainText,
@@ -131,10 +118,11 @@ function legacyReportShape(
   mainText: typeof Markdown,
   common: ReturnType<typeof commonReportFields>,
   questions: ReturnType<typeof questionFieldsFor>,
+  authoring: boolean,
 ) {
   const reportFields = {
     ...common,
-    diagrams: Schema.NonEmptyArray(diagramSchema(mainText)),
+    diagrams: Schema.NonEmptyArray(diagramSchema(mainText, authoring)),
     nextStepOwner: Schema.NullOr(Actor),
   };
   const Research = Schema.Struct({
@@ -208,7 +196,8 @@ function legacyReportShape(
   return Schema.Union([Research, Choice, Review, Status, VisualReview]);
 }
 
-function documentShapes(mainText: typeof Markdown) {
+function documentShapes(authoring: boolean) {
+  const mainText = authoring ? MainText : Markdown;
   const common = commonReportFields(mainText);
   const questions = questionFieldsFor(mainText);
   const Brief = Schema.Struct({
@@ -228,7 +217,7 @@ function documentShapes(mainText: typeof Markdown) {
     decidedAt: UtcTimestamp,
     reason: Schema.optionalKey(Markdown),
   });
-  return { Brief, Report: legacyReportShape(mainText, common, questions), Decision };
+  return { Brief, Report: legacyReportShape(mainText, common, questions, authoring), Decision };
 }
 
 type Shapes = ReturnType<typeof documentShapes>;
@@ -379,8 +368,8 @@ function decisionIssues(decision: Shapes["Decision"]["Type"]): Issue[] {
   return issues;
 }
 
-function documentSchemas(mainText: typeof Markdown) {
-  const { Brief, Report, Decision } = documentShapes(mainText);
+function documentSchemas(authoring: boolean) {
+  const { Brief, Report, Decision } = documentShapes(authoring);
   const BriefRecords = Brief.check(Schema.makeFilter(briefIssues));
   const DocumentSchema = Schema.Union([
     Report.check(Schema.makeFilter(reportIssues)),
@@ -390,8 +379,8 @@ function documentSchemas(mainText: typeof Markdown) {
 }
 
 export const parseOptions = { errors: "all", onExcessProperty: "error" } as const;
-const authoringSchemas = documentSchemas(MainText);
-const storedSchemas = documentSchemas(Markdown);
+const authoringSchemas = documentSchemas(true);
+const storedSchemas = documentSchemas(false);
 export const BriefRecords = authoringSchemas.BriefRecords;
 export const StoredBriefRecords = storedSchemas.BriefRecords;
 export const decodeDocument = Schema.decodeUnknownEffect(authoringSchemas.DocumentSchema, parseOptions);

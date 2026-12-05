@@ -1,4 +1,4 @@
-import { lampOutline } from "../fixtures/lamp-brief.ts";
+import { lampContext as context, lampContextHtml as contextHtml, lampDiagram, lampDiagramHtml as diagramHtml, lampDiagramPart as diagram, lampOutline } from "../fixtures/lamp-brief.ts";
 import { expect, test } from "bun:test";
 import { Effect, Result } from "effect";
 import { JSDOM } from "jsdom";
@@ -20,16 +20,7 @@ const records = {
   author: { kind: "agent", name: "Desk agent" }, nextStep: null,
   limits: [], claims: [], evidence: [], questions: [],
 };
-const contextHtml = "<ul><li>The <strong>timer</strong> turns off the lamp.</li></ul>";
-const context = { tag: "ul", children: [{ tag: "li", children: [
-  { text: "The " }, { tag: "strong", children: [{ text: "timer" }] }, { text: " turns off the lamp." },
-] }] };
-const diagram = {
-  tag: "diagram", notation: "mermaid", title: "Timer flow",
-  description: "The timer turns off the lamp.", source: "flowchart LR; Timer --> Lamp",
-};
-const diagramHtml = '<diagram notation="mermaid" title="Timer flow" description="The timer turns off the lamp.">flowchart LR; Timer --> Lamp</diagram>';
-const recordDiagram = { diagramId: "timer", notation: "mermaid", title: diagram.title, description: diagram.description, source: diagram.source };
+const recordDiagram = { diagramId: "timer", ...lampDiagram };
 
 function html(body: string, data: unknown = records): string {
   return `---\n${JSON.stringify(data)}\n---\n${body}\n`;

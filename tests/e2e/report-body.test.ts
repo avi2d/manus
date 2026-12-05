@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lampOutline, lampContext, lampContextHtml, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContext, lampContextHtml, lampDiagram, lampDiagramPart, lampDiagramHtml, lampSceneSource } from "../fixtures/lamp-brief.ts";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const records = {
@@ -23,12 +23,13 @@ const records = {
   questions: [],
 };
 
-function runBrief(extension: "html" | "report.json", source: string, command: "validate" | "serve" = "validate") {
+function runBrief(extension: "html" | "report.json", source: string, command: "validate" | "publish" | "serve" = "validate") {
   const dir = mkdtempSync(join(tmpdir(), "manus-body-"));
   try {
     const file = join(dir, `report.${extension}`);
     writeFileSync(file, source);
-    const args = command === "validate" ? [file] : [dir, "--port", "0"];
+    const args = command === "serve" ? [dir, "--port", "0"]
+      : command === "publish" ? [file, join(dir, "published")] : [file];
     const proc = Bun.spawnSync([process.execPath, cli, command, ...args], { timeout: 5000 });
     return { code: proc.exitCode, stdout: proc.stdout.toString(), stderr: proc.stderr.toString().replaceAll(file, `report.${extension}`) };
   } finally {
@@ -176,8 +177,8 @@ test.each(["html", "report.json"] as const)(
   },
 );
 
-const diagramAttrs = 'notation="mermaid" title="Timer flow" description="The timer turns off the lamp."';
-const diagramSource = "flowchart LR; Timer -->|turns off| Lamp";
+const diagramAttrs = 'notation="excalidraw" title="Timer flow" description="The timer turns off the lamp."';
+const diagramSource = lampDiagram.source;
 
 test("accepts a diagram in a section instead of refusing a titled figure", () => {
   const body = `<section><h2>Timer</h2><diagram ${diagramAttrs}>${diagramSource}</diagram></section>`;
@@ -189,13 +190,7 @@ test("accepts a JSON diagram part instead of refusing a titled figure", () => {
     tag: "section",
     children: [
       { tag: "h2", children: [{ text: "Timer" }] },
-      {
-        tag: "diagram",
-        notation: "mermaid",
-        source: diagramSource,
-        title: "Timer flow",
-        description: "The timer turns off the lamp.",
-      },
+      lampDiagramPart,
     ],
   }] }, null, 2);
   expect(validate("report.json", source).code).toBe(0);
@@ -208,7 +203,7 @@ test.each([
   ["description", "![Timer](https://example.test/timer.png)"],
 ] as const)("refuses diagram %s with unsupported Markdown %s instead of rendering empty text", (field, value) => {
   const attrs = {
-    notation: "mermaid",
+    notation: "excalidraw",
     title: "Timer flow",
     description: "The timer turns off the lamp.",
     [field]: value,
@@ -221,51 +216,53 @@ test.each([
 });
 
 test.each(["html", "report.json"] as const)(
-  "refuses diagram source at 4000 characters in %s instead of treating the limit as inclusive",
+  "refuses a Mermaid-only %s brief instead of accepting it at validation or publication",
   (extension) => {
-    function document(length: number) {
-      const source = "A".repeat(length);
-      return extension === "html" ? html(`${lampContextHtml}<diagram ${diagramAttrs}>${source}</diagram>`)
-        : JSON.stringify({ records, body: [lampContext, {
-          tag: "diagram", notation: "mermaid", title: "Timer flow",
-          description: "The timer turns off the lamp.", source,
-        }] });
+    const source = "flowchart LR; Timer --> Lamp";
+    const document = extension === "html"
+      ? html(`${lampContextHtml}<diagram ${diagramAttrs.replace("excalidraw", "mermaid")}>${source}</diagram>`)
+      : JSON.stringify({ records, body: [lampContext, { ...lampDiagramPart, notation: "mermaid", source }] });
+    for (const command of ["validate", "publish"] as const) {
+      const result = runBrief(extension, document, command);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain('Supply an Excalidraw scene with notation="excalidraw".');
     }
-    expect(validate(extension, document(3999)).code).toBe(0);
-    const result = validate(extension, document(4000));
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("Keep diagram source under 4000 characters.");
   },
 );
 
 test.each(["<<interface>> A", "<widget>", "</widget>", "<p>", "</p>", "<diagram>"])(
   "refuses diagram literal markup %s with escape advice instead of telling the author to delete it",
   (source) => {
-    const result = validate("html", html(`<diagram ${diagramAttrs}>classDiagram\n${source}</diagram>`));
+    const scene = lampSceneSource(source);
+    const result = validate("html", html(`<diagram ${diagramAttrs}>${scene}</diagram>`));
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("write &lt; for a literal <.");
     expect(result.stderr).not.toContain("Remove <");
     expect(result.stderr).not.toContain("Add a quoted");
     expect(result.stderr).not.toContain("no matching tag");
-    const escaped = source.replaceAll("<", "&lt;");
-    expect(validate("html", html(`${lampContextHtml}<diagram ${diagramAttrs}>classDiagram\n${escaped}</diagram>`)).code).toBe(0);
+    const escaped = scene.replaceAll("<", "&lt;");
+    expect(validate("html", html(`${lampContextHtml}<diagram ${diagramAttrs}>${escaped}</diagram>`)).code).toBe(0);
   },
 );
 
 test("refuses a diagram without a text description instead of showing a figure no one can check", () => {
-  const body = `<section><h2>Timer</h2><diagram notation="mermaid" title="Timer flow">${diagramSource}</diagram></section>`;
+  const body = `<section><h2>Timer</h2><diagram notation="excalidraw" title="Timer flow">${diagramSource}</diagram></section>`;
   expect(validate("html", html(body)).stderr).toBe("Line 4: Add a quoted description to <diagram>.\nFile: report.html\n");
 });
 
 test("refuses an unknown diagram notation instead of saving source the board cannot draw", () => {
   const body = `<section><h2>Timer</h2><diagram notation="plantuml" title="Timer flow" ` +
     `description="The timer turns off the lamp.">${diagramSource}</diagram></section>`;
-  expect(validate("html", html(body)).stderr).toBe("Line 4: Use mermaid or excalidraw as the diagram notation.\nFile: report.html\n");
+  expect(validate("html", html(body)).stderr).toBe('Line 4: Supply an Excalidraw scene with notation="excalidraw".\nFile: report.html\n');
 });
 
-test("refuses an oversized diagram source instead of saving text the page cannot show", () => {
-  const body = `<section><h2>Timer</h2><diagram ${diagramAttrs}>${"A-->B\n".repeat(700)}</diagram></section>`;
-  expect(validate("html", html(body)).stderr).toBe("Line 4: Keep diagram source under 4000 characters.\nFile: report.html\n");
+test("refuses a scene above 128 KiB instead of accepting any size of valid JSON", () => {
+  const padding = " ".repeat(128 * 1024 - diagramSource.length);
+  const document = (space: string) => html(`${lampContextHtml}<diagram ${diagramAttrs}>${diagramSource.slice(0, -1)}${space}}</diagram>`);
+  expect(validate("html", document(padding)).code).toBe(0);
+  const result = validate("html", document(padding + " "));
+  expect(result.code).toBe(1);
+  expect(result.stderr).toContain("Keep .excalidraw scenes at or below 128 KiB.");
 });
 
 test("refuses a diagram inside a paragraph instead of drawing a figure where only text belongs", () => {
@@ -277,13 +274,7 @@ test("refuses a diagram inside a paragraph instead of drawing a figure where onl
 test("refuses a JSON diagram inside a paragraph instead of drawing a figure where only text belongs", () => {
   const source = JSON.stringify({ records, body: [{
     tag: "p",
-    children: [{
-      tag: "diagram",
-      notation: "mermaid",
-      source: diagramSource,
-      title: "Timer flow",
-      description: "The timer turns off the lamp.",
-    }],
+    children: [lampDiagramPart],
   }] }, null, 2);
   const line = source.split("\n").findIndex((text) => text.includes('"tag": "diagram"'));
   expect(validate("report.json", source).stderr)
