@@ -33,6 +33,15 @@ async function entryFor(input: unknown): Promise<BoardEntry> {
   return entry;
 }
 
+function technicalDetail(document: Document, text: string) {
+  const evidence = document.querySelector("#evidence");
+  expect(evidence?.closest("details")?.hasAttribute("open")).toBe(false);
+  expect(evidence?.textContent).toContain(text);
+  for (const title of titles) {
+    expect(document.querySelector(`section[aria-label="${title}"]`)?.textContent).not.toContain(text);
+  }
+}
+
 function placement(document: Document, title: Title, text: string) {
   for (const candidate of titles) {
     const section = document.querySelector(`section[aria-label="${candidate}"]`);
@@ -58,9 +67,9 @@ for (const { name, render } of renderers) {
     });
     const document = new JSDOM(render(entry)).window.document;
     placement(document, "Current situation and facts", status.remainingSteps[0]?.step ?? "");
-    placement(document, "Current situation and facts", status.remainingSteps[0]?.check ?? "");
+    technicalDetail(document, status.remainingSteps[0]?.check ?? "");
     placement(document, "Constraints and inputs", status.uncertainties[0]?.unknown ?? "");
-    placement(document, "Constraints and inputs", status.uncertainties[0]?.firstCheck ?? "");
+    technicalDetail(document, status.uncertainties[0]?.firstCheck ?? "");
     placement(document, "Clear ask", "Choose the capture device.");
     placement(document, "Clear ask", "Reviewer");
   });
@@ -70,11 +79,11 @@ for (const { name, render } of renderers) {
     const document = new JSDOM(render(entry)).window.document;
     placement(document, "Current situation and facts", research.notChecked[0] ?? "");
     placement(document, "Constraints and inputs", research.assumptions[0] ?? "");
-    placement(document, "Already done", research.method);
+    technicalDetail(document, research.method);
   });
 
   test.each(["active", "complete", "superseded"] as const)(
-    `separates unrun checks from passed and failed checks for %s reviews in the ${name}`,
+    `keeps unrun checks out of Already done without hiding failed checks for %s reviews in the ${name}`,
     async (kind) => {
       const entry = await entryFor({
         ...review, ...lampOutline, limits,
@@ -86,24 +95,34 @@ for (const { name, render } of renderers) {
       const state = kind === "superseded" ? { kind, version: 2 } : { kind };
       const document = new JSDOM(render({ ...entry, state })).window.document;
       placement(document, "Already done", "Keyboard check failed");
-      placement(document, "Already done", "Текст в пустом списке");
+      expect(document.querySelector('section[aria-label="Already done"]')?.textContent).toContain("1 check failed");
+      technicalDetail(document, "Текст в пустом списке");
       placement(document, "Current situation and facts", "Чтение с экрана");
-      placement(document, "Current situation and facts", "Проверку проведёт агент перед запросом согласования.");
+      expect(document.querySelector('section[aria-label="Current situation and facts"] #open-checks')?.textContent).toBe("Checks still open");
+      technicalDetail(document, "Проверку проведёт агент перед запросом согласования.");
       placement(document, "Constraints and inputs", review.risk);
       placement(document, "Constraints and inputs", review.rollback);
     },
   );
 
-  test(`keeps visual-review inputs in constraints instead of finished work in the ${name}`, async () => {
+  test(`does not nest proof under Clear ask or skip a heading level before the diagram in the ${name}`, async () => {
+    const document = new JSDOM(render(await entryFor(choice))).window.document;
+    expect(document.querySelector("#diagrams")?.tagName).toBe("H2");
+    expect(document.querySelector("#details")?.tagName).toBe("H2");
+    expect(document.querySelector("#evidence")?.previousElementSibling?.querySelector("h2")?.textContent).toBe("Evidence and checks");
+    expect(document.querySelector("#evidence #claims")?.tagName).toBe("H3");
+  });
+
+  test(`keeps the visual-review setup in Evidence and checks instead of the main text in the ${name}`, async () => {
     const entry = await entryFor({ ...visualReview, ...lampOutline, limits });
     const document = new JSDOM(render(entry)).window.document;
-    placement(document, "Constraints and inputs", visualReview.browser);
-    placement(document, "Constraints and inputs", visualReview.input);
+    technicalDetail(document, visualReview.browser);
+    technicalDetail(document, visualReview.input);
   });
 }
 
 test.each([research, choice, review, status, visualReview])(
-  "nests $type detail headings below the five outline headings instead of flattening them",
+  "puts the $type opening diagram beside the five outline headings and nests other detail headings below them instead of flattening them",
   async (sample) => {
     const entry = await entryFor(sample);
     const document = new JSDOM(reportPage(entry)).window.document;
@@ -111,10 +130,10 @@ test.each([research, choice, review, status, visualReview])(
       const section = document.querySelector(`section[aria-label="${title}"]`);
       expect(Array.from(section?.querySelectorAll("h2") ?? [], (heading) => heading.textContent)).toEqual([title]);
     }
-    expect(document.querySelector("#diagrams")?.tagName).toBe("H3");
-    expect(document.querySelector("#details")?.tagName).toBe("H3");
+    expect(document.querySelector("#diagrams")?.tagName).toBe("H2");
+    expect(document.querySelector("#details")?.tagName).toBe(sample.type === "option-choice" ? "H2" : "H3");
     expect(document.querySelector("#conclusion")?.tagName).toBe("H3");
-    expect(document.querySelector("#evidence")?.tagName).toBe(entry.report.evidence.length ? "H2" : undefined);
+    expect(document.querySelector("#evidence")?.closest("details")?.querySelector("summary")?.textContent).toBe("Evidence and checks");
   },
 );
 

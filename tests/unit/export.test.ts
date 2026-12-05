@@ -70,7 +70,7 @@ test("shows a diagram without a picture instead of an empty figure", async () =>
 });
 
 test("keeps link text without a path to the network instead of an anchor to another file", async () => {
-  const linked = { ...research, conclusion: "Follow the [timer guide](https://example.com/timer) for the retry." };
+  const linked = { ...research, checks: ["Follow the [timer guide](https://example.com/timer) for the retry."] };
   const entry = await entryFor([linked]);
   const page = renderExportHtml(entry, css, { images: new Map(), errors: new Map() });
   expect(checkExportHtml(page)).toEqual([]);
@@ -85,7 +85,7 @@ test("keeps link text without a path to the network instead of an anchor to anot
 
 test("keeps markup in a link URL as text instead of writing it into the copy as tags", async () => {
   const url = "https://example.com/a<meta/http-equiv=refresh/content=0;url=https://example.net>";
-  const linked = { ...research, conclusion: "Follow the [timer guide](" + url + ") for the retry." };
+  const linked = { ...research, checks: ["Follow the [timer guide](" + url + ") for the retry."] };
   const entry = await entryFor([linked]);
   const page = renderExportHtml(entry, css, { images: new Map(), errors: new Map() });
   expect(checkExportHtml(page)).toEqual([]);
@@ -95,7 +95,7 @@ test("keeps markup in a link URL as text instead of writing it into the copy as 
 
 test("writes a bare link URL with a query once instead of repeating it after the text", async () => {
   const url = "https://example.com/timer?a=1&b=2";
-  const linked = { ...research, conclusion: "See [" + url + "](" + url + ")." };
+  const linked = { ...research, checks: ["See [" + url + "](" + url + ")."] };
   const entry = await entryFor([linked]);
   const page = renderExportHtml(entry, css, { images: new Map(), errors: new Map() });
   expect(page.split("https://example.com/timer?a=1&amp;b=2").length - 1).toBe(1);

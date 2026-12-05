@@ -1,5 +1,6 @@
 import { Predicate, Schema, SchemaParser } from "effect";
-import { isWebLink, Markdown } from "./markdown.ts";
+import { isWebLink, MainText, Markdown } from "./markdown.ts";
+import { paragraphIssue, sourceLinkFix } from "./report-prose.ts";
 import { DiagramNotation, diagramSourceIssue, recordIdPattern } from "./schema.ts";
 
 const prose = ["p", "ul", "ol", "pre", "figure", "table", "blockquote"] as const;
@@ -12,17 +13,21 @@ const tags = [...elementTags, "diagram"] as const;
 const ElementTag = Schema.Literals(tags);
 const ElementName = Schema.Literals(elementTags);
 export const elementTag = Schema.is(ElementTag);
-const isEvidenceLink = (href: string) => /^#evidence-[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(href);
+export function linkedEvidenceId(href: string): string | undefined {
+  return /^#evidence-([A-Za-z0-9][A-Za-z0-9._-]*)$/u.exec(href)?.[1];
+}
 const isQuestionLink = (href: string) => /^#question-[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(href);
 export const isBodyLink = (href: string): boolean =>
-  isEvidenceLink(href) || isQuestionLink(href) ||
+  linkedEvidenceId(href) !== undefined || isQuestionLink(href) ||
   (isWebLink(href) && new URL(href).username === "" && new URL(href).password === "");
+
+export const bodyLinkFix = "Use #evidence-ID or #question-ID for record links. Move source links to Evidence and checks.";
 
 const Text = Schema.Struct({ text: Schema.String });
 const Link = Schema.Struct({
   tag: Schema.Literal("a"),
   href: Schema.String.check(Schema.makeFilter((href) =>
-    isBodyLink(href) ? undefined : "Use an absolute HTTP or HTTPS URL without credentials, or link to a record")),
+    isBodyLink(href) ? undefined : bodyLinkFix)),
 });
 const Element = Schema.Struct({ tag: ElementName });
 type Tag = (typeof Element.Type | typeof Link.Type)["tag"] | "diagram";
@@ -62,6 +67,7 @@ export type BodyTag = Tag;
 export function bodyText(node: BodyNode): string {
   if ("text" in node) return node.text;
   if (node.tag === "diagram") return node.title;
+  if (node.tag === "br") return " ";
   return node.children.map(bodyText).join("");
 }
 
@@ -139,9 +145,11 @@ function tableIssue(children: readonly BodyNode[]): string | undefined {
   }
 }
 
-function linkIssue(href: string, records: RecordLinks, insideLink: boolean): string | undefined {
+function linkIssue(href: string, records: RecordLinks, insideLink: boolean, authoring: boolean): string | undefined {
   if (insideLink) return "Move the inner link outside the outer link.";
-  if (isEvidenceLink(href) && !records.evidence.has(href.slice("#evidence-".length))) {
+  if (authoring && isWebLink(href)) return sourceLinkFix;
+  const evidence = linkedEvidenceId(href);
+  if (evidence !== undefined && !records.evidence.has(evidence)) {
     return `Add the evidence record for ${href} or fix the link.`;
   }
   if (isQuestionLink(href) && !records.questions.has(href.slice("#question-".length))) {
@@ -151,11 +159,14 @@ function linkIssue(href: string, records: RecordLinks, insideLink: boolean): str
 
 type Location = { readonly parent: Tag | "body"; readonly path: readonly number[]; readonly insideLink: boolean };
 
-function diagramIssue(node: DiagramShape, records: RecordLinks): string | undefined {
+function diagramIssue(node: DiagramShape, records: RecordLinks, authoring: boolean): string | undefined {
   if (!/\S/u.test(node.title)) return "Add a title to the diagram.";
   if (!/\S/u.test(node.description)) return "Add a text description to the diagram.";
   if (!Schema.is(Markdown)(node.title)) return "Use supported Markdown for the diagram title.";
   if (!Schema.is(Markdown)(node.description)) return "Use supported Markdown for the diagram description.";
+  if (authoring && (!Schema.is(MainText)(node.title) || !Schema.is(MainText)(node.description))) {
+    return "Keep the diagram title and description short. " + sourceLinkFix;
+  }
   const sourceIssue = diagramSourceIssue(node.notation, node.source);
   if (sourceIssue) return sourceIssue;
   for (const id of node.evidenceIds ?? []) {
@@ -164,24 +175,30 @@ function diagramIssue(node: DiagramShape, records: RecordLinks): string | undefi
   }
 }
 
-function partIssue(node: BodyNode, location: Location, records: RecordLinks): string | undefined {
+function partIssue(node: BodyNode, location: Location, records: RecordLinks, authoring: boolean): string | undefined {
   if (location.path.length > maxBodyDepth) return `Limit nesting to ${maxBodyDepth} levels.`;
   const tag = "tag" in node ? node.tag : "text";
   if (!allowedChildren[location.parent].includes(tag)) {
     const part = tag === "text" ? "text" : `<${tag}>`;
     return `Move ${part} out of <${location.parent}> or use an allowed part there.`;
   }
-  if ("tag" in node && node.tag === "a") return linkIssue(node.href, records, location.insideLink);
+  if ("text" in node) return;
+  if (node.tag === "a") return linkIssue(node.href, records, location.insideLink, authoring);
+  if (authoring && node.tag === "p") return paragraphIssue(bodyText(node));
+  if (authoring && node.tag === "li") {
+    return paragraphIssue(node.children.filter((child) => "text" in child ||
+      (child.tag !== "p" && child.tag !== "ul" && child.tag !== "ol")).map(bodyText).join(""));
+  }
 }
 
-export function checkBody(body: readonly BodyNode[], records: RecordLinks): readonly BodyIssue[] {
+export function checkBody(body: readonly BodyNode[], records: RecordLinks, authoring = true): readonly BodyIssue[] {
   const issues: BodyIssue[] = [];
   function checkPart(node: BodyNode, path: readonly number[], location: Location): void {
-    const fix = partIssue(node, { ...location, path }, records);
+    const fix = partIssue(node, { ...location, path }, records, authoring);
     if (fix) issues.push({ path, fix });
     if (!("tag" in node) || path.length > maxBodyDepth) return;
     if (node.tag === "diagram") {
-      const diagramFix = diagramIssue(node, records);
+      const diagramFix = diagramIssue(node, records, authoring);
       if (diagramFix) issues.push({ path, fix: diagramFix });
       return;
     }

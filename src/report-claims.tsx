@@ -42,10 +42,53 @@ function ClaimCard({ report, claim }: { readonly report: Report; readonly claim:
   </RecordCard>;
 }
 
+const plurals = new Intl.PluralRules("en");
+
+export function ResultClaimLabel({ claim }: { readonly claim: Claim }): ReactElement | null {
+  const label = [claim.kind === "observation" ? undefined : kindLabel[claim.kind], claimCheckLabel(claim)].filter(Boolean).join(" · ");
+  return label ? <p className="text-sm text-muted-foreground">{label}</p> : null;
+}
+
+function ResultClaim({ claim }: { readonly claim: Claim }) {
+  return <li className="space-y-1">
+    <ResultClaimLabel claim={claim} />
+    <Markdown text={claim.text} />
+  </li>;
+}
+
+export function recommendationClaim(report: Extract<Report, { type: "option-choice" }>): Claim | undefined {
+  return report.claims.find((claim) => claim.text === report.recommendation.basis);
+}
+
+function FailedChecks({ checks }: {
+  readonly checks: readonly { readonly name: string }[];
+}): ReactElement | null {
+  return checks.length ? <p>{checks.length} {plurals.select(checks.length) === "one" ? "check failed" : "checks failed"}: {checks.map((check, index) =>
+    <span key={index}>{index ? ", " : ""}<Markdown text={check.name} inline /></span>)}</p> : null;
+}
+
+export function ReportResults({ report }: { readonly report: Report }): ReactElement | null {
+  const basis = report.type === "option-choice" ? recommendationClaim(report) : undefined;
+  const claims = report.claims.filter((claim) => claim !== basis && claim.text !== report.conclusion);
+  const shown = report.claims.filter((claim) => claim !== basis && claim.text === report.conclusion);
+  const unchecked = shown.filter((claim) => claim.checkStatus === "not-checked").length;
+  const failed = report.type === "review" ? report.requiredChecks.filter((check) => check.status === "failed") : [];
+  const partial = shown.filter((claim) => claim.checkStatus === "partially-checked").length;
+  if (!claims.length && !failed.length && !partial && !unchecked) return null;
+  return <div className="space-y-3">
+    {claims.length ? <ul className="list-disc space-y-2 ps-5">
+      {claims.map((claim) => <ResultClaim key={claim.claimId} claim={claim} />)}
+    </ul> : null}
+    <FailedChecks checks={failed} />
+    {partial ? <p>{partial} {plurals.select(partial) === "one" ? "claim partially checked" : "claims partially checked"}.</p> : null}
+    {unchecked ? <p>{unchecked} {plurals.select(unchecked) === "one" ? "claim not checked" : "claims not checked"}.</p> : null}
+  </div>;
+}
+
 export function ClaimSection({ report }: { readonly report: Report }): ReactElement | null {
   if (!report.claims.length) return null;
   const title = report.type === "research" || report.type === "visual-review" ? "Findings" : "Claims";
-  return <Section id="claims" title={title}>
+  return <Section id="claims" title={title} level={3}>
     {report.claims.map((claim) => <ClaimCard key={claim.claimId} report={report} claim={claim} />)}
   </Section>;
 }

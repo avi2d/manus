@@ -1,8 +1,9 @@
-import { createElement, type ReactElement, type ReactNode } from "react";
+import { createElement, Fragment, type ReactElement, type ReactNode } from "react";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "./components/ui/table.tsx";
-import { bodyDiagramKey, bodyDiagrams, bodyText, type BodyNode, type BodyTag } from "./body-parts.ts";
+import { bodyDiagramKey, bodyDiagrams, bodyText, linkedEvidenceId, type BodyNode, type BodyTag } from "./body-parts.ts";
 import type { Brief } from "./brief.ts";
 import { DiagramFigure, type DiagramAssets } from "./diagram-view.tsx";
+import { EvidenceMarker } from "./report-links.tsx";
 
 type BodyDiagram = ReturnType<typeof bodyDiagrams>[number];
 
@@ -10,11 +11,12 @@ export function openingBodyDiagram(report: Brief): BodyDiagram | undefined {
   return bodyDiagrams(report.body)[0];
 }
 
-function BodyDiagramFigure({ diagram, assets }: {
-  readonly diagram: BodyDiagram; readonly assets: DiagramAssets | undefined;
+function BodyDiagramFigure({ diagram, report, assets }: {
+  readonly diagram: BodyDiagram; readonly report: Brief; readonly assets: DiagramAssets | undefined;
 }): ReactElement {
   const { key, node } = diagram;
-  return <DiagramFigure name={key} diagram={node} assets={assets} />;
+  return <DiagramFigure name={key} diagram={node} assets={assets}
+    markers={node.evidenceIds?.map((id) => <EvidenceMarker key={id} report={report} id={id} />)} />;
 }
 
 function shiftedHeading(tag: string): string {
@@ -22,20 +24,26 @@ function shiftedHeading(tag: string): string {
 }
 
 function part(
-  node: BodyNode, path: readonly number[], assets: DiagramAssets | undefined, openingDiagram?: BodyDiagram,
+  node: BodyNode, path: readonly number[], props: BriefParts,
 ): ReactNode {
+  const { report, assets, openingDiagram } = props;
   const key = path.at(-1);
   if ("text" in node) return node.text;
   if (node.tag === "br") return <br key={key} />;
   if (node.tag === "diagram") {
     const name = bodyDiagramKey(path);
-    return name === openingDiagram?.key ? null : <BodyDiagramFigure key={key} diagram={{ key: name, node }} assets={assets} />;
+    return name === openingDiagram?.key ? null
+      : <BodyDiagramFigure key={key} diagram={{ key: name, node }} report={report} assets={assets} />;
   }
-  const children = node.children.map((child, index) => part(child, [...path, index], assets, openingDiagram));
+  const children = node.children.map((child, index) => part(child, [...path, index], props));
   if ((node.tag === "section" || node.tag === "figure") && node.children.every((child, index) =>
     children[index] === null || ("text" in child ? !child.text.trim()
       : node.tag === "section" ? child.tag === "h2" || child.tag === "h3" : child.tag === "figcaption"))) return null;
-  if (node.tag === "a") return <a key={key} href={node.href} className="text-link">{children}</a>;
+  if (node.tag === "a") {
+    const id = linkedEvidenceId(node.href);
+    return id === undefined ? <a key={key} href={node.href} className="text-link">{children}</a>
+      : <Fragment key={key}>{children}<EvidenceMarker report={report} id={id} /></Fragment>;
+  }
   if (node.tag === "table") {
     const [caption] = node.children;
     const label = caption ? bodyText(caption).trim() || "Report table" : "Report table";
@@ -62,18 +70,28 @@ type BriefParts = {
   readonly openingDiagram: BodyDiagram | undefined;
 };
 
-export function BriefOpening({ report, assets, openingDiagram }: BriefParts): ReactElement {
+function openingTable(report: Brief): BodyNode | undefined {
+  const [, diagram, table] = report.body;
+  if (diagram && "tag" in diagram && diagram.tag === "diagram" && table && "tag" in table && table.tag === "table") return table;
+}
+
+export function BriefOpening(props: BriefParts): ReactElement {
+  const { report, assets, openingDiagram } = props;
   const [context] = report.body;
+  const table = openingTable(report);
   return <div className="space-y-4">
     <section aria-labelledby="decision-context" className="min-w-0">
       <h2 id="decision-context" className="sr-only">Decision context</h2>
-      <div className="brief-theses markdown">{context ? part(context, [0], assets) : null}</div>
+      <div className="brief-theses markdown">{context ? part(context, [0], props) : null}</div>
     </section>
-    {openingDiagram ? <BodyDiagramFigure diagram={openingDiagram} assets={assets} /> : null}
+    {openingDiagram ? <BodyDiagramFigure diagram={openingDiagram} report={report} assets={assets} /> : null}
+    {table ? part(table, [2], props) : null}
   </div>;
 }
 
-export function BriefBody({ report, assets, openingDiagram }: BriefParts): ReactElement | null {
-  const details = report.body.slice(1).map((node, index) => part(node, [index + 1], assets, openingDiagram));
+export function BriefBody(props: BriefParts): ReactElement | null {
+  const { report } = props;
+  const table = openingTable(report);
+  const details = report.body.slice(1).map((node, index) => node === table ? null : part(node, [index + 1], props));
   return details.some((detail) => detail !== null) ? <div className="report-body markdown">{details}</div> : null;
 }

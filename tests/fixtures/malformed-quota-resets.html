@@ -10,7 +10,7 @@
   "reportId": "malformed-quota-resets",
   "version": 1,
   "reportedAt": "2026-12-03T13:49:51Z",
-  "subject": "Malformed absolute quota resets",
+  "subject": "Keep quota measurements when the reset is unknown",
   "scope": "What subquo reports when an absolute quota reset is malformed, and what Firstmate can infer from the saved observation.",
   "conclusion": "Keep an otherwise valid quota window and its measured percentage. Use a valid absolute reset first, then a valid relative reset, then an explicit null.",
   "author": {"kind": "agent", "name": "Quota research agent"},
@@ -55,6 +55,10 @@
       "observedAt": "2026-12-03T13:49:51Z"
     }
   ],
+  "checks": [
+    "Check Claude's limits and legacy fields with a malformed reset beside a valid sibling.",
+    "Check Codex and OpenCode Go with a valid delay, no delay, and a valid absolute reset that takes precedence. Replay the saved JSON through the Firstmate reader."
+  ],
   "questions": [
     {
       "questionId": "reset-policy",
@@ -95,26 +99,21 @@ flowchart TD
   C -->|Yes| D["Use relative delay"]
   C -->|No| E["Keep the window with an unknown reset"]
 </diagram>
-<section>
-  <h2>What collectors do today</h2>
-  <table>
-    <caption>Results for a malformed absolute reset</caption>
-    <thead><tr><th>Provider</th><th>Result</th></tr></thead>
-    <tbody>
-      <tr><td>Claude</td><td>Rejects the payload. A missing reset, unlike a malformed reset, keeps the window with a null reset.</td></tr>
-      <tr><td>Codex</td><td>Uses a valid relative delay if supplied. Without a delay, keeps the window and reports a null reset.</td></tr>
-      <tr><td>OpenCode Go</td><td>Uses a valid nonnegative delay if supplied. Without a delay, keeps the window and reports a null reset.</td></tr>
-    </tbody>
-  </table>
-  <p>The <a href="#evidence-collector-replay">collector replay</a> exercised refresh, text output, and the saved JSON. A provider read that fails parsing can report <code>auth_unverified</code> without any windows.</p>
-</section>
+<table>
+  <caption>Results for a malformed absolute reset</caption>
+  <thead><tr><th>Provider</th><th>With a valid delay</th><th>Without a delay</th></tr></thead>
+  <tbody>
+    <tr><td>Claude</td><td><a href="#evidence-collector-replay">Rejects the read</a></td><td>Rejects the read</td></tr>
+    <tr><td>Codex</td><td>Uses the delay</td><td>Keeps quota without a reset</td></tr>
+    <tr><td>OpenCode Go</td><td>Uses the delay</td><td>Keeps quota without a reset</td></tr>
+  </tbody>
+</table>
 <section>
   <h2>What a null reset changes</h2>
   <p>Subquo keeps the measured percentage and caps freshness at the first known reset or two minutes. The pick helper still refuses a window with an unknown reset.</p>
-  <p>The <a href="#evidence-reader-replay">Firstmate replay</a> shows that Firstmate can rank and enforce a floor with known headroom. It cannot skip the floor or set a wake time from an unknown reset.</p>
+  <p>Firstmate ranks known headroom, but cannot skip a floor or set a wake time from <a href="#evidence-reader-replay">an unknown reset</a>.</p>
 </section>
 <section>
   <h2>What stays out of the proposed change</h2>
   <p>Keep the existing alias order, accepted date formats, percentage and identity checks, and invalid relative delay rules. Handle finite relative delays that overflow as a separate fix.</p>
-  <p>Check Claude's limits and legacy fields with a malformed reset beside a valid sibling. Check Codex and OpenCode Go with a valid delay, no delay, and a valid absolute reset that takes precedence. Replay the saved JSON through the Firstmate reader.</p>
 </section>

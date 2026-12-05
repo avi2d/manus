@@ -84,15 +84,14 @@ function quoted(names: ReadonlyArray<string>): string {
 }
 
 function checkSectionTarget(report: Report, sectionId: string, hasRecordedDecisions: boolean): string | undefined {
-  const sections = new Set(["conclusion", "context"]);
+  const sections = new Set(["conclusion", "context", "evidence"]);
   if (report.type === "brief") {
     sections.add("decision-context");
     if (report.questions.length > 0) sections.add("questions");
-  } else {
+  } else if (report.type !== "status" || report.remainingSteps.length > 0) {
     sections.add("details");
   }
   if (hasRecordedDecisions) sections.add("decisions");
-  if (report.evidence.length > 0) sections.add("evidence");
   if (report.claims.length > 0) sections.add("claims");
   if (reportDiagrams(report).length > 0) sections.add("diagrams");
   if (sections.has(sectionId)) return undefined;

@@ -33,12 +33,13 @@ test("opens with bold decision theses and a loaded picture instead of the goal c
           const contextBox = await context.boundingBox();
           const pictureBox = await picture.boundingBox();
           const goalBox = await page.getByRole("heading", { name: "Goal and expected result" }).boundingBox();
-          const detailBox = await page.getByRole("heading", { name: "What to check" }).boundingBox();
-          if (!contextBox || !pictureBox || !goalBox || !detailBox) throw new Error("The report opening, goal, or detail did not appear.");
+          const tableBox = await page.getByRole("table", { name: "What Retry sends" }).boundingBox();
+          if (!contextBox || !pictureBox || !goalBox || !tableBox) throw new Error("The report opening, comparison, or goal did not appear.");
           expect(contextBox.y + contextBox.height).toBeLessThan(pictureBox.y);
           expect(pictureBox.y + pictureBox.height).toBeLessThan(goalBox.y);
           expect(pictureBox.y + pictureBox.height).toBeLessThan(viewport.height);
-          expect(pictureBox.y + pictureBox.height).toBeLessThan(detailBox.y);
+          expect(pictureBox.y + pictureBox.height).toBeLessThan(tableBox.y);
+          expect(tableBox.y + tableBox.height).toBeLessThan(goalBox.y);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
           if (process.env.GITHUB_ACTIONS === "true") {
             const artifacts = fileURLToPath(new URL("../../artifacts/", import.meta.url));
@@ -46,6 +47,40 @@ test("opens with bold decision theses and a loaded picture instead of the goal c
             await page.screenshot({ path: join(artifacts, `export-retry-${viewport.width}.png`) });
           }
         }
+      } finally {
+        await browser.close();
+      }
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("opens the collapsed evidence at the cited record instead of following an inline source link", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-brief-proof-"));
+  try {
+    const fixture = fileURLToPath(new URL("../fixtures/malformed-quota-resets.html", import.meta.url));
+    copyFileSync(fixture, join(directory, "report.html"));
+    await withBoard(directory, async (base) => {
+      const browser = await chromium.launch({ channel: "chrome" });
+      try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        await page.goto(new URL("/reports/malformed-quota-resets/1", base).href);
+        const disclosure = page.locator('article details:has(> summary > h2:text-is("Evidence and checks"))');
+        const target = page.locator("#evidence-collector-replay");
+        const marker = page.getByRole("link", { name: "Evidence 1", exact: true });
+        expect(await disclosure.evaluate((details) => details.hasAttribute("open"))).toBe(false);
+        expect(await page.getByRole("heading", { name: "Verification steps" }).count()).toBe(0);
+        const citedCell = page.getByRole("cell").filter({ has: marker });
+        expect(await citedCell.textContent()).toBe("Rejects the read[1]");
+        expect(await citedCell.getByRole("link", { name: "Rejects the read", exact: true }).count()).toBe(0);
+        expect(await marker.textContent()).toBe("[1]");
+        await marker.press("Enter");
+        await target.waitFor({ state: "visible" });
+        expect(new URL(page.url()).hash).toBe("#evidence-collector-replay");
+        expect(await target.evaluate((record) => record === document.activeElement)).toBe(true);
+        expect(await target.textContent()).toContain("Malformed absolute quota resets, Verification");
+        expect(await disclosure.getByRole("heading", { name: "Verification steps" }).isVisible()).toBe(true);
       } finally {
         await browser.close();
       }

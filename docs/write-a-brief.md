@@ -11,6 +11,8 @@ For each decision, write one question, the outcome of each option, and a recomme
 Use a question record for the options so the reader can respond on the board.
 If there is no decision, keep the Clear ask section and say “For information, nothing to decide.”
 
+Write the title as a plain statement of the answer, such as “Keep the selected filters when Retry runs.”
+
 1. **Context first.** Open the body with a list of short theses, one sentence per item.
    Bold the key word or phrase in each thesis so the reader can scan the list.
    Keep only the facts that change the decision.
@@ -19,10 +21,17 @@ If there is no decision, keep the Clear ask section and say “For information, 
    Give arrows meaningful labels where the relationship is not obvious.
    Use a vertical flow if a wide diagram needs sideways scrolling or makes labels too small on a phone.
    Give the diagram a title and a text description that makes the same point.
-3. **Keep detail short.** Put checks, evidence, and limits after the opening.
-   Link to the source rather than repeating it.
-4. **Check the result.** Run `manus validate <file>` and open the brief on the board.
-   Check that the main diagram appears as a picture before the detail and that its labels are readable.
+3. **Compare in a small table.** When comparing options, parts, or states, put a table right after the theses and diagram.
+   Use a few rows, short cells, and the same criteria for each option.
+4. **Keep the main sections short.** Use bullets or one- or two-sentence paragraphs.
+   Keep each paragraph or bullet to 35 words.
+   Leave out source links, file paths, commit SHAs, command lines, and “Check.” paragraphs.
+5. **Put proof at the bottom.** Add sources and observed results to `evidence` and verification steps to `checks`.
+   The board puts both in the collapsed **Evidence and checks** section.
+   If readers need a reference in the main text, use a [numbered marker](report-body.md#body-parts) that opens the evidence record.
+6. **Check the result.** Run `manus validate <file>` and open the brief on the board.
+   Check that the main diagram appears before the detail, its labels are readable, and the comparison fits.
+   Open **Evidence and checks** to check the sources and steps.
 
 ## Add or revise an Excalidraw diagram
 
@@ -42,6 +51,6 @@ The [desk lamp timer brief](../examples/briefs/lamp-excalidraw.html) contains a 
 
 ## Related topics
 
-- [Example: Retry an interrupted CSV export](../examples/briefs/export-retry.html)
+- [Example: Keep the selected filters when Retry runs](../examples/briefs/export-retry.html)
 - [Pilot report bodies](report-body.md)
 - [Open the local board](open-the-local-board.md)

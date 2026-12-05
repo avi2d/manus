@@ -17,7 +17,7 @@ const publish = Effect.fnUntraced(function*(file: string, directory: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const source = yield* fs.readFileString(file);
-  const report = yield* readDocument(file, source);
+  const report = yield* readDocument(file, source, true);
   if (report.type === "decision") {
     return yield* new PublishError({ message: "Publish a report, not a decision record." });
   }

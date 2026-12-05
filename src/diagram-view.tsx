@@ -1,4 +1,4 @@
-import { useId, type ReactElement } from "react";
+import { useId, type ReactElement, type ReactNode } from "react";
 import { Markdown, markdownTitle } from "./markdown-view.tsx";
 import { Disclosure, Link } from "./page-ui.tsx";
 import type { DiagramNotation } from "./schema.ts";
@@ -16,11 +16,12 @@ type Diagram = {
   readonly source: string;
 };
 
-export function DiagramFigure({ diagram, id, name, assets }: {
+export function DiagramFigure({ diagram, id, name, assets, markers }: {
   readonly diagram: Diagram;
   readonly id?: string;
   readonly name: string;
   readonly assets: DiagramAssets | undefined;
+  readonly markers?: ReactNode;
 }): ReactElement {
   const { title, source, description, notation } = diagram;
   const alt = markdownTitle(title);
@@ -29,7 +30,7 @@ export function DiagramFigure({ diagram, id, name, assets }: {
   const error = assets?.errors.get(name);
   const download = assets?.downloads?.get(name);
   return <figure className="diagram-figure" id={id} tabIndex={id ? -1 : undefined}>
-    <figcaption><Markdown text={title} inline /></figcaption>
+    <figcaption><Markdown text={title} inline />{markers}</figcaption>
     {error !== undefined ? <p role="alert">Diagram "{name}" did not render: {error}</p> : null}
     {image === undefined ? null : <div className="diagram-picture" role="region" aria-label={alt + " diagram"} tabIndex={0}>
       <img src={image} alt={alt} aria-describedby={descriptionId} />

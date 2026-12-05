@@ -125,7 +125,7 @@ test("refuses an upper-case record link instead of accepting a fragment the page
     artifactVersion: "1", environment: "Desk", observedAt: "2026-01-01T09:00:00Z",
   }];
   expect(validate("html", html('<p><a href="#EVIDENCE-lamp">Receipt</a></p>', { ...records, evidence })).stderr)
-    .toBe("Line 4: Use an absolute HTTP or HTTPS URL without credentials, or link to a record.\nFile: report.html\n");
+    .toBe("Line 4: Use #evidence-ID or #question-ID for record links. Move source links to Evidence and checks.\nFile: report.html\n");
 });
 
 test("names the slash in a self-closing break instead of reporting a malformed attribute", () => {
@@ -377,4 +377,48 @@ test("prints the requested playbook instead of the full guide", () => {
   expect(output).toContain("\nGood:");
   expect(output).toContain("\nBad:");
   expect(output).not.toContain("\nTable\n");
+});
+
+const boundaryParagraph = "The review board keeps the selected option and the report revision together. " +
+  "The reader can open the receipt later to check who sent the choice and which revision the board showed on the last screen.";
+const sourceUrl = "https://example.org/observations/lamp";
+
+function briefWithParagraph(extension: "html" | "report.json", text: string) {
+  return extension === "html"
+    ? html(lampContextHtml + lampDiagramHtml + `<p>${text}</p>`)
+    : JSON.stringify({ records, body: [lampContext, lampDiagramPart, { tag: "p", children: [{ text }] }] });
+}
+
+test.each(["html", "report.json"] as const)(
+  "accepts a 35-word %s paragraph but refuses a 36th word",
+  (extension) => {
+    expect(validate(extension, briefWithParagraph(extension, boundaryParagraph)).code).toBe(0);
+    const result = validate(extension, briefWithParagraph(extension, boundaryParagraph + " Today."));
+    expect(result.code).toBe(1);
+    expect(result.stderr).toMatch(/Line \d+: Keep each paragraph or bullet to 35 words.+Evidence and checks/u);
+  },
+);
+
+test.each(["html", "report.json"] as const)(
+  "refuses %s body source links instead of letting them bypass Evidence and checks",
+  (extension) => {
+    const source = extension === "html"
+      ? html(lampContextHtml + lampDiagramHtml + `<p><a href="${sourceUrl}">Lamp record</a></p>`)
+      : JSON.stringify({ records, body: [lampContext, lampDiagramPart, {
+        tag: "p", children: [{ tag: "a", href: sourceUrl, children: [{ text: "Lamp record" }] }],
+      }] });
+    const result = validate(extension, source);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("Move source links to an evidence record or a check in Evidence and checks.");
+  },
+);
+
+test("refuses a Markdown source link in an outline field but accepts it in verification steps", () => {
+  const body = lampContextHtml + lampDiagramHtml;
+  const sourceLink = `Read the [lamp record](${sourceUrl}).`;
+  const result = validate("html", html(body, { ...records, "Already done": sourceLink }));
+  expect(result.stderr).toContain('Line 2: Fix $["Already done"]: Move source links');
+  expect(result.code).toBe(1);
+  const proof = validate("html", html(body, { ...records, checks: [sourceLink] }));
+  expect(proof.code).toBe(0);
 });

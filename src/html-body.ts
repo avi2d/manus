@@ -1,6 +1,6 @@
 import { Result, Schema } from "effect";
 import { DiagramNotation } from "./schema.ts";
-import { acceptsText, elementTag, isBodyLink, maxBodyDepth, type BodyNode, type BodyTag } from "./body-parts.ts";
+import { acceptsText, bodyLinkFix, elementTag, isBodyLink, maxBodyDepth, type BodyNode, type BodyTag } from "./body-parts.ts";
 
 type Body = { readonly nodes: readonly BodyNode[]; readonly offsets: ReadonlyMap<BodyNode, number> };
 type BodyProblem = { readonly offset: number; readonly fix: string };
@@ -75,7 +75,7 @@ function readAttrs(
       else if (tag === "a" && name === "href" && !isBodyLink(decoded)) {
         builder.problems.push({
           offset: at,
-          fix: "Use an absolute HTTP or HTTPS URL without credentials, or link to a record.",
+          fix: bodyLinkFix,
         });
       }
     }

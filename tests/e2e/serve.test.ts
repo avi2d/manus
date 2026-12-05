@@ -286,7 +286,7 @@ test("shows each evidence source once on the page instead of copying it into lin
 test("shows matching evidence results once without opening the technical details", async () => {
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/empty-list-review/1");
-    const evidence = boardList(page, "evidence");
+    const evidence = page.slice(page.indexOf('id="evidence"'));
     expect(evidence.split("Счетов пока нет.")).toHaveLength(2);
     expect(evidence).toContain(">Expected and observed</dt>");
     const details = evidence.match(/<details([^>]*)>([\s\S]*?)<\/details>/);
@@ -301,8 +301,8 @@ test("shows the option comparison and recommendation before the evidence instead
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/retry-release/1");
     expect(boardList(page, "details")).toContain("Why this option");
-    expect(boardList(page, "evidence")).toContain("Evidence");
-    expect(page.indexOf('aria-labelledby="details"')).toBeLessThan(page.indexOf('aria-labelledby="evidence"'));
+    expect(page).toMatch(/<summary[^>]*><h2[^>]*>Evidence and checks<\/h2><\/summary>/u);
+    expect(page.indexOf('aria-labelledby="details"')).toBeLessThan(page.indexOf('id="evidence"'));
   });
 });
 
@@ -335,11 +335,16 @@ test("does not repeat report options or their question when a decision records t
   });
 });
 
-test("keeps each research finding and limit once instead of repeating the same text across sections", async () => {
+test("does not repeat a research conclusion in the main text or hide an observed finding in the proof", async () => {
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/csv-export/1");
-    expect(page.split("18 строк данных без заголовка.")).toHaveLength(2);
-    expect(page.split("Число строк совпало с числом выбранных заказов.")).toHaveLength(2);
+    const boundary = page.indexOf('id="evidence"');
+    expect(boundary).toBeGreaterThan(0);
+    const main = page.slice(0, boundary);
+    const proof = page.slice(boundary);
+    expect(main.split("18 строк данных без заголовка.")).toHaveLength(2);
+    expect(proof.split("18 строк данных без заголовка.")).toHaveLength(2);
+    expect(main.split("Число строк совпало с числом выбранных заказов.")).toHaveLength(2);
     expect(page.split("Повторное скачивание после обрыва сети.")).toHaveLength(2);
     expect(page).not.toContain("Сбой сети не проверяли");
     expect(page).not.toContain('id="claim-network-retry"');
@@ -385,10 +390,14 @@ test("links the option basis to the evidence that states it instead of to a clai
     await withBoard(directory, async (base) => {
       const page = await html(base, "/reports/csv-retry/1");
       const basis = page.match(/>Why this option<\/dt><dd>([\s\S]*?)<\/dd>/)?.[1];
-      expect(basis).toBe('<a class="text-link" href="#evidence-filter-run">See Evidence 1</a>');
+      expect(basis).toContain(choice.recommendation.basis);
+      expect(basis).toContain('href="#evidence-filter-run" aria-label="Evidence 1"');
+      expect(basis).toContain(">[1]</a>");
       expect(page).not.toContain("See supporting claim");
       expect(claimCard(page, "retry-preserves-filter")).toContain('href="#evidence-filter-run">See Evidence 1</a>');
-      expect(page.split(choice.recommendation.basis)).toHaveLength(2);
+      const boundary = page.indexOf('id="evidence"');
+      expect(page.slice(0, boundary).split(choice.recommendation.basis)).toHaveLength(2);
+      expect(page.slice(boundary).split(choice.recommendation.basis)).toHaveLength(2);
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });

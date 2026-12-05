@@ -9,7 +9,7 @@
   "type": "brief",
   "reportId": "export-retry",
   "version": 1,
-  "subject": "Retry an interrupted CSV export",
+  "subject": "Keep the selected filters when Retry runs",
   "scope": "CSV downloads interrupted by a network drop.",
   "conclusion": "Offer a retry that keeps the selected filters.",
   "author": {"kind": "agent", "name": "Export reviewer"},
@@ -17,6 +17,7 @@
   "limits": ["This example does not cover changed data between attempts."],
   "claims": [],
   "evidence": [],
+  "checks": ["Select a date range, interrupt the download, and confirm Retry sends the same range."],
   "questions": [
     {
       "questionId": "keep-filters",
@@ -39,7 +40,11 @@ flowchart TD
   Failed["Download fails"] --> Retry["Reader presses Retry"]
   Retry --> Export["Same filters sent"]
 </diagram>
-<section>
-  <h2>What to check</h2>
-  <p>Select a date range, interrupt the download, and confirm the retry sends the same range.</p>
-</section>
+<table>
+  <caption>What Retry sends</caption>
+  <thead><tr><th>Option</th><th>Filters</th><th>Reader action</th></tr></thead>
+  <tbody>
+    <tr><td>Keep filters</td><td>Same selection</td><td>Press Retry</td></tr>
+    <tr><td>Reset filters</td><td>Default selection</td><td>Choose filters again</td></tr>
+  </tbody>
+</table>
