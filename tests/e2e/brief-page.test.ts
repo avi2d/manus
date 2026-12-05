@@ -66,7 +66,7 @@ test("opens the collapsed evidence at the cited record instead of following an i
       try {
         const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
         await page.goto(new URL("/reports/malformed-quota-resets/1", base).href);
-        const disclosure = page.locator('article details:has(> summary:text-is("Evidence and checks"))');
+        const disclosure = page.locator('article details:has(> summary > h2:text-is("Evidence and checks"))');
         const target = page.locator("#evidence-collector-replay");
         const marker = page.getByRole("link", { name: "Evidence 1", exact: true });
         expect(await disclosure.evaluate((details) => details.hasAttribute("open"))).toBe(false);

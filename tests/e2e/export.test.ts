@@ -244,9 +244,11 @@ test("opens the exported copy with the network blocked instead of depending on t
         await page.goto(pathToFileURL(out).href, { waitUntil: "load" });
         expect(blocked).toEqual([]);
         expect(seen.every((url) => url.startsWith("file:") || url.startsWith("data:"))).toBe(true);
-        for (const section of ["details", "evidence", "diagrams", "decisions", "claims"]) {
+        for (const section of ["details", "diagrams", "decisions", "claims"]) {
           expect(await page.locator(`section[aria-labelledby="${section}"]`).count()).toBe(1);
         }
+        expect(await page.locator("details > summary > h2:text-is('Evidence and checks')").count()).toBe(1);
+        expect(await page.locator("details > #evidence").count()).toBe(1);
         expect(await page.locator('section[aria-labelledby="details"] table').count()).toBeGreaterThan(0);
         const images = page.locator('section[aria-labelledby="diagrams"] img');
         expect(await images.count()).toBe(1);

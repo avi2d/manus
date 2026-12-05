@@ -301,7 +301,7 @@ test("shows the option comparison and recommendation before the evidence instead
   await withBoard(examples, async (base) => {
     const page = await html(base, "/reports/retry-release/1");
     expect(boardList(page, "details")).toContain("Why this option");
-    expect(page).toContain(">Evidence and checks</summary>");
+    expect(page).toMatch(/<summary[^>]*><h2[^>]*>Evidence and checks<\/h2><\/summary>/u);
     expect(page.indexOf('aria-labelledby="details"')).toBeLessThan(page.indexOf('id="evidence"'));
   });
 });
