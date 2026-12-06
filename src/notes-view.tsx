@@ -73,7 +73,7 @@ function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonl
     <NotePreview note={note} report={report} />
     <div className="flex flex-wrap gap-2">
       {!locked ? <SendForm report={report} noteId={note.draftId} sendKey={note.idempotencyKey} retry={false} /> : null}
-      <form method="post" action="/notes/discards">
+      <form method="post" action="/notes/discards#notes">
         <input type="hidden" name="report" value={reportId} />
         <input type="hidden" name="version" value={version} />
         <input type="hidden" name="draft" value={note.draftId} />
