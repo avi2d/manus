@@ -107,6 +107,8 @@ See [how to revise an Excalidraw diagram](write-a-brief.md#add-or-revise-an-exca
 Images, frames, freehand strokes, elbow arrows, embeds, element links, deleted elements, and unknown scene or element fields are not accepted.
 The [scene schema](../src/excalidraw-scene.ts) defines the exact fields.
 The server bundles Excalifont and removes active content and remote references from the rendered SVG.
+For shapes with dark bound labels, rendered pictures replace dark hachure and cross-hatch fills with solid light tints.
+The **Download .excalidraw** file keeps the original scene, including its hatching.
 The board does not edit scenes.
 
 ## HTML source
