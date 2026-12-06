@@ -33,6 +33,9 @@ Each revision may record when it was written as `reportedAt`.
 Use a UTC timestamp such as `2026-01-01T09:00:00Z`.
 The board shows that date and time on the report's row, and shows no date when the field is missing.
 Set `nextStepOwner` to `null` if no one has a next step.
+Set the optional `taskId` to the exact Firstmate task ID that owns the report revision.
+A task ID starts with an ASCII letter or digit and can also contain dots, underscores, and hyphens.
+Do not use a pane name or a path.
 
 | Report type | Content in addition to the common fields |
 | --- | --- |
@@ -82,13 +85,21 @@ It skips a question that already has a sent choice or a saved decision draft wit
 A failed send keeps the draft and names the error, and a retry with the same send key delivers once.
 A sent note carries a receipt with the accepted time, then the agent answer with its time.
 An answer to a decision note lands only when the stored options still match the revision shown.
-The board reads and writes drafts in a `.manus-notes` directory beside the reports, never over the network.
+The board reads and writes drafts in a `.manus-notes` directory beside the reports.
+For a report with a `taskId`, the sent choice also records that task ID and whether Firstmate delivery is pending or confirmed.
+The board keeps the choice if delivery is not confirmed.
+Use **Retry delivery** to send the same inbox message again.
+A reply to the saved choice also confirms delivery.
+The [Firstmate setup](review-a-decision.md#send-choices-to-firstmate) explains where that message goes.
 Board actions and agent answers acquire an exclusive `write.lock` directory before reading the notes.
 A writer replaces `notes.json` atomically, so readers see a complete file.
 A concurrent writer fails without changing the file and can retry after the lock is released.
 The `pending` command lists sent notes without answers.
+It leaves out a choice whose Firstmate delivery is not confirmed.
+The `answer` command still accepts a reply to that choice, and the reply confirms delivery.
 The `wait` command waits for pending notes, and the `answer` command posts a reply.
-The report is complete when every question has a sent choice and every note sent on that revision has an agent reply.
+A question is complete when its choice has an agent reply and any Firstmate delivery is confirmed.
+The report is complete when every question and every sent note has an agent reply for that revision, and no choice still needs delivery.
 Progress, sent notes, and replies land in [offline copies](#offline-copies) without any controls.
 
 ## Text

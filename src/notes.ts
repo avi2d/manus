@@ -1,6 +1,7 @@
-import { Effect, FileSystem, Path, Schema } from "effect";
+import { Effect, FileSystem, Path, Predicate, Schema } from "effect";
 import type { Report } from "./board.ts";
 import { checkNoteTarget, NoteOption, NoteTarget, reportQuestionOptions } from "./note-targets.ts";
+import { TaskId } from "./schema.ts";
 
 const PositiveInt = Schema.Int.check(Schema.isGreaterThan(0));
 
@@ -33,6 +34,10 @@ const SentNote = Schema.Struct({
   noteId: Schema.String,
   idempotencyKey: Schema.String,
   sentAt: Schema.String,
+  firstmate: Schema.optionalKey(Schema.Struct({
+    taskId: TaskId,
+    state: Schema.Literals(["pending", "delivered"]),
+  })),
   answer: Schema.optionalKey(NoteAnswer),
 });
 export type SentNote = typeof SentNote.Type;
@@ -49,6 +54,7 @@ export type NotesForRevision = {
 export class NotesError extends Schema.TaggedError<NotesError>()("NotesError", {
   status: Schema.Literals([400, 500]),
   message: Schema.String,
+  reason: Schema.optionalKey(Schema.Literal("write-lock-held")),
 }) {}
 
 const notesDirectoryName = ".manus-notes";
@@ -75,11 +81,15 @@ export function notesFor(store: NotesFile, reportId: string, version: number): N
   return { drafts, sent };
 }
 
-export type SentChoice = SentNote & { readonly selectedOptionId: string };
+type DecisionTarget = Extract<NoteTarget, { kind: "decision" }>;
+export type SentChoice = SentNote & { readonly target: DecisionTarget; readonly selectedOptionId: string };
+
+export function isSentChoice(note: SentNote): note is SentChoice {
+  return note.target.kind === "decision" && note.selectedOptionId !== undefined;
+}
 
 export function sentDecisionChoice(notes: readonly SentNote[], questionId: string): SentChoice | undefined {
-  return notes.findLast((note): note is SentChoice => note.target.kind === "decision" &&
-    note.target.questionId === questionId && note.selectedOptionId !== undefined);
+  return notes.findLast((note): note is SentChoice => isSentChoice(note) && note.target.questionId === questionId);
 }
 
 export function isChoiceLocked(
@@ -100,9 +110,13 @@ function checkChoiceLock(
   return "A choice is already sent for this question. To change your mind, send a text note without a selection.";
 }
 
+function awaitsFirstmateDelivery(note: SentNote): boolean {
+  return note.firstmate?.state === "pending";
+}
+
 export function pendingNotes(store: NotesFile): readonly SentNote[] {
   return Object.values(store.notes)
-    .filter((note): note is SentNote => note.state === "sent" && note.answer === undefined)
+    .filter((note): note is SentNote => note.state === "sent" && note.answer === undefined && !awaitsFirstmateDelivery(note))
     .sort((left, right) => left.sentAt.localeCompare(right.sentAt));
 }
 
@@ -223,6 +237,8 @@ export function deliverDraft(
     noteId: draft.draftId,
     idempotencyKey: draft.idempotencyKey,
     sentAt,
+    ...(draft.target.kind === "decision" && draft.selectedOptionId !== undefined && report.taskId !== undefined
+      ? { firstmate: { taskId: report.taskId, state: "pending" } } : {}),
   };
   return { store: { notes: { ...store.notes, [draftId]: sent } } };
 }
@@ -242,7 +258,11 @@ export type NoteAnswerInput = {
 };
 
 function withAnswer(store: NotesFile, noteId: string, found: SentNote, answer: NoteAnswer): NotesFile {
-  return { notes: { ...store.notes, [noteId]: { ...found, answer } } };
+  const { firstmate } = found;
+  const answered: SentNote = firstmate
+    ? { ...found, answer, firstmate: { ...firstmate, state: "delivered" } }
+    : { ...found, answer };
+  return { notes: { ...store.notes, [noteId]: answered } };
 }
 
 function checkDecisionAnswer(
@@ -250,7 +270,7 @@ function checkDecisionAnswer(
   found: SentNote,
   incoming: NoteAnswerInput,
 ): { error: string } | { selected: string | undefined } {
-  if (report.version !== found.version) {
+  if (report.reportId !== found.reportId || report.version !== found.version) {
     return { error: "The note belongs to " + found.reportId + " version " + found.version + ", not this revision." };
   }
   const mismatch = checkDecisionOptions(report, found.questionId ?? "question", found.options ?? []);
@@ -325,6 +345,7 @@ export const transactNotes = Effect.fnUntraced(function* <Updated extends { stor
       Effect.mapError((cause) => new NotesError({
         status: 500,
         message: "Cannot lock the notes. Retry after the other writer finishes. " + String(cause),
+        ...(Predicate.isTagged(cause.reason, "AlreadyExists") ? { reason: "write-lock-held" } : {}),
       })),
     ),
     () => Effect.gen(function* () {

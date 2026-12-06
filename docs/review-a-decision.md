@@ -46,9 +46,35 @@ You can send one choice per question on each revision.
 This includes drafts saved in another tab.
 To change your mind, send a text note against the question with no proposed selection.
 
+## Send choices to Firstmate
+
+Set `"taskId": "example-task"` in the report records to send selected choices to that local Firstmate task.
+Start the board with the absolute paths to the owning Firstmate home and its inbox library:
+
+```sh
+FM_HOME=/path/to/firstmate-home \
+MANUS_FIRSTMATE_INBOX_LIB=/path/to/firstmate/bin/fm-task-inbox-lib.sh \
+bun src/cli.ts serve ./reports
+```
+
+The board sends one message per choice to that task's inbox under `FM_HOME/state`.
+The message names the task, report, revision, question, selection, and note.
+Firstmate rings the task when it can reach the endpoint.
+An inbox record confirms delivery, not that the task read it.
+If delivery is not confirmed, use **Retry delivery** under **Review notes**.
+A retry does not add a second inbox record, even after the worker acknowledges the first.
+Firstmate delivery applies to new choices only and does not send text-only notes.
+Without a `taskId`, the choice stays on the board for the agent to read.
+
 ## Read the choice and write the reply
 
-To wait for a sent note without checking by hand, run:
+For Firstmate choices, read the inbox record when the task receives its doorbell.
+Use the reports directory and note ID from the message to reply, then move the inbox record to `handled/`.
+An inbox acknowledgement does not mark the question complete.
+A choice whose delivery is not confirmed stays out of `notes pending` and `notes wait`.
+`notes answer` still accepts a reply to that choice, and the reply confirms delivery.
+
+To wait for a sent note from the board, run:
 
 ```sh
 bun src/cli.ts notes wait ./reports --report malformed-quota-resets --timeout 60
@@ -70,7 +96,9 @@ bun src/cli.ts notes answer ./reports --note <noteId> --text "Received your choi
 The command prints a JSON receipt with `noteId`, `acceptedAt`, and `answeredAt`.
 The note no longer appears in `notes pending`.
 Reload the report to see the reply and the number of questions the agent has answered.
-When every question has a sent choice and the agent has replied to every note sent on the revision, the report and board show **Completed**.
+A question counts as answered when its choice has a reply and any Firstmate delivery is confirmed.
+When all questions are answered and every sent note on that revision has a reply, the report and board show **Completed**.
+A reply to an older revision never completes a question on a newer one.
 A note sent after that, such as a change of mind, keeps the report open until the agent replies.
 The report shows the choices as made by the local reviewer because the board does not ask reviewers to sign in.
 The choices and replies do not write a separate decision record or carry out the choices.
