@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { Effect, Path, Result } from "effect";
+import { Effect, Path, Result, Schedule } from "effect";
 import { isSentChoice, NotesError, updateNotes, type SentChoice, type SentNote } from "./notes.ts";
 
 const inboxScript = fileURLToPath(new URL("./firstmate-inbox.sh", import.meta.url));
@@ -55,9 +55,13 @@ const deliverChoice = Effect.fnUntraced(function* (directory: string, choice: Pe
     const note = store.notes[choice.noteId];
     if (note?.state !== "sent" || !isPendingChoice(note)) return { store };
     return { store: { notes: { ...store.notes, [note.noteId]: {
-      ...note, firstmate: { taskId: choice.firstmate.taskId, state: "delivered" },
+      ...note, firstmate: { ...note.firstmate, state: "delivered" },
     } } } };
-  });
+  }).pipe(Effect.retry({
+    while: (error) => error.reason === "write-lock-held",
+    schedule: Schedule.spaced("50 millis"),
+    times: 3,
+  }));
 });
 
 export const deliverFirstmateChoices = Effect.fnUntraced(function* (directory: string, notes: readonly SentNote[]) {

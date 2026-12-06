@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path, Schema } from "effect";
+import { Effect, FileSystem, Path, Predicate, Schema } from "effect";
 import type { Report } from "./board.ts";
 import { checkNoteTarget, NoteOption, NoteTarget, reportQuestionOptions } from "./note-targets.ts";
 import { TaskId } from "./schema.ts";
@@ -54,6 +54,7 @@ export type NotesForRevision = {
 export class NotesError extends Schema.TaggedError<NotesError>()("NotesError", {
   status: Schema.Literals([400, 500]),
   message: Schema.String,
+  reason: Schema.optionalKey(Schema.Literal("write-lock-held")),
 }) {}
 
 const notesDirectoryName = ".manus-notes";
@@ -257,7 +258,11 @@ export type NoteAnswerInput = {
 };
 
 function withAnswer(store: NotesFile, noteId: string, found: SentNote, answer: NoteAnswer): NotesFile {
-  return { notes: { ...store.notes, [noteId]: { ...found, answer } } };
+  const { firstmate } = found;
+  const answered: SentNote = firstmate
+    ? { ...found, answer, firstmate: { ...firstmate, state: "delivered" } }
+    : { ...found, answer };
+  return { notes: { ...store.notes, [noteId]: answered } };
 }
 
 function checkDecisionAnswer(
@@ -288,9 +293,6 @@ export function postNoteAnswer(
   const found = store.notes[noteId];
   if (!found || found.state !== "sent") return { error: "No sent note " + JSON.stringify(noteId) + " on this board." };
   if (found.answer !== undefined) return { error: "The note already has an answer. Fetch it again to read it." };
-  if (awaitsFirstmateDelivery(found)) {
-    return { error: "Delivery of this choice to Firstmate is not confirmed. Answer after the board confirms delivery." };
-  }
   if (found.target.kind === "decision") {
     const checked = checkDecisionAnswer(report, found, incoming);
     if ("error" in checked) return checked;
@@ -343,6 +345,7 @@ export const transactNotes = Effect.fnUntraced(function* <Updated extends { stor
       Effect.mapError((cause) => new NotesError({
         status: 500,
         message: "Cannot lock the notes. Retry after the other writer finishes. " + String(cause),
+        ...(Predicate.isTagged(cause.reason, "AlreadyExists") ? { reason: "write-lock-held" } : {}),
       })),
     ),
     () => Effect.gen(function* () {

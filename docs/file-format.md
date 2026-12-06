@@ -87,7 +87,9 @@ A sent note carries a receipt with the accepted time, then the agent answer with
 An answer to a decision note lands only when the stored options still match the revision shown.
 The board reads and writes drafts in a `.manus-notes` directory beside the reports.
 For a report with a `taskId`, the sent choice also records that task ID and whether Firstmate delivery is pending or confirmed.
-The board keeps that choice and retries the same inbox message if delivery is not confirmed.
+The board keeps the choice if delivery is not confirmed.
+Use **Retry delivery** to send the same inbox message again.
+A reply to the saved choice also confirms delivery.
 The [Firstmate setup](review-a-decision.md#send-choices-to-firstmate) explains where that message goes.
 Board actions and agent answers acquire an exclusive `write.lock` directory before reading the notes.
 A writer replaces `notes.json` atomically, so readers see a complete file.
