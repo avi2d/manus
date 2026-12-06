@@ -40,15 +40,18 @@ function QuestionOptions({ question, selectable, details, selected }: {
 }
 
 export function ChoiceReceipt({ choice }: { readonly choice: SentChoice }): ReactElement {
-  const { answer, options, selectedOptionId } = choice;
+  const { answer, firstmate, options, selectedOptionId } = choice;
+  const pending = firstmate?.state === "pending";
   const label = options?.find((option) => option.optionId === selectedOptionId)?.label ?? selectedOptionId;
   return <div className="space-y-1 text-sm">
-    <p>Sent: <Markdown text={label} inline /></p>
+    <p>{pending ? "Saved: " : "Sent: "}<Markdown text={label} inline /></p>
     <p className="text-muted-foreground">Chosen by: Local reviewer</p>
     {answer ? <div>
       <p className="font-medium">Agent reply</p>
       <Markdown text={answer.text} />
-    </div> : <p className="text-muted-foreground">Waiting for the agent reply.</p>}
+    </div> : pending ? <p className="text-muted-foreground">
+      Delivery to Firstmate is not confirmed. <Link href={`#note-${choice.noteId}`}>View receipt</Link>
+    </p> : <p className="text-muted-foreground">Waiting for the agent reply.</p>}
   </div>;
 }
 
@@ -101,7 +104,8 @@ function SkippedQuestions({ reviews, receipt }: {
 }) {
   const skipped = reviews.flatMap(({ question, choice, draft }) => {
     if (choice && (receipt === undefined || receipt.skippedSent.includes(question.questionId))) {
-      return [{ question, reason: "Already sent", href: `#question-${question.questionId}` }];
+      const reason = choice.firstmate?.state === "pending" ? "Choice saved" : "Already sent";
+      return [{ question, reason, href: `#question-${question.questionId}` }];
     }
     if (!choice && draft) return [{ question, reason: "Your draft is not sent yet", href: `#draft-${draft.draftId}` }];
     return [];

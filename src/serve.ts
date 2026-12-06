@@ -15,6 +15,7 @@ import {
   type NotesForRevision,
 } from "./notes.ts";
 import { sendRecommendations } from "./decision-review.ts";
+import { deliverFirstmateChoices } from "./firstmate-choices.ts";
 import type { DraftFormValues } from "./notes-view.tsx";
 import { checkNoteTarget, noteKinds, parseTargetInput, type NoteKind } from "./note-targets.ts";
 import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
@@ -170,9 +171,17 @@ const handleNotePost = Effect.fnUntraced(function* (
       ? transactNotes(directory, (store) => entry.state.kind === "active"
         ? sendRecommendations(store, entry.report, formField(form, "key"), new Date().toISOString())
         : { error: "This revision is not open for choices." }).pipe(
+          Effect.tap(({ store }) => deliverFirstmateChoices(directory, notesFor(store, entry.report.reportId, version).sent)),
           Effect.map(({ skippedSent }) => goRevision(entry, recommendationReceipt(skippedSent))),
         )
-      : updateNotes(directory, (store) => changeNote(entry, store, form, path)).pipe(Effect.as(goRevision(entry))),
+      : updateNotes(directory, (store) => changeNote(entry, store, form, path)).pipe(
+        Effect.tap((store) => {
+          if (path !== "/notes/sends") return Effect.void;
+          const note = store.notes[formField(form, "draft")];
+          return note?.state === "sent" ? deliverFirstmateChoices(directory, [note]) : Effect.void;
+        }),
+        Effect.as(goRevision(entry)),
+      ),
   );
   if (Result.isSuccess(outcome)) return outcome.success;
   const store = yield* loadNotes(directory).pipe(Effect.catchTag("NotesError", () => Effect.succeed(emptyNotes())));

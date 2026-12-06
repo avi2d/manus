@@ -20,7 +20,7 @@ export class DiagramRenderError extends Schema.TaggedError<DiagramRenderError>()
 
 const rendererVersions = {
   mermaid: "mermaid " + mermaidPackage.version + ", manus 5",
-  excalidraw: "excalidraw " + packageJson.dependencies["@excalidraw/utils"] + ", Excalifont 1.000, manus 1",
+  excalidraw: "excalidraw " + packageJson.dependencies["@excalidraw/utils"] + ", Excalifont 1.000, manus 2",
 } satisfies Record<DiagramNotation, string>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
