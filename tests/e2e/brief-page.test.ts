@@ -56,7 +56,7 @@ test("opens with bold decision theses and a loaded picture instead of the goal c
   }
 }, 60000);
 
-test("opens the collapsed evidence at the cited record instead of following an inline source link", async () => {
+test("opens collapsed evidence from a table or diagram instead of dropping its citation", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-brief-proof-"));
   try {
     const fixture = fileURLToPath(new URL("../fixtures/malformed-quota-resets.html", import.meta.url));
@@ -81,6 +81,12 @@ test("opens the collapsed evidence at the cited record instead of following an i
         expect(await target.evaluate((record) => record === document.activeElement)).toBe(true);
         expect(await target.textContent()).toContain("Malformed absolute quota resets, Verification");
         expect(await disclosure.getByRole("heading", { name: "Verification steps" }).isVisible()).toBe(true);
+        const figure = page.locator("figure").filter({ has: page.getByRole("img", { name: "Proposed reset fallback" }) });
+        await figure.getByRole("link", { name: "Evidence 2", exact: true }).press("Enter");
+        const citedRecord = page.locator("#evidence-reader-replay");
+        await citedRecord.waitFor({ state: "visible" });
+        expect(new URL(page.url()).hash).toBe("#evidence-reader-replay");
+        expect(await citedRecord.evaluate((record) => record === document.activeElement)).toBe(true);
       } finally {
         await browser.close();
       }

@@ -3,10 +3,12 @@ import { Markdown, markdownTitle } from "./markdown-view.tsx";
 import { Disclosure, Link } from "./page-ui.tsx";
 import type { DiagramNotation } from "./diagram-notation.ts";
 
+type SceneDownload = { readonly href: string; readonly file: string };
+
 export type DiagramAssets = {
   readonly images: ReadonlyMap<string, string>;
   readonly errors: ReadonlyMap<string, string>;
-  readonly downloads?: ReadonlyMap<string, { readonly href: string; readonly file: string }>;
+  readonly downloads?: ReadonlyMap<string, SceneDownload>;
 };
 
 type Diagram = {
@@ -16,12 +18,26 @@ type Diagram = {
   readonly source: string;
 };
 
-export function DiagramFigure({ diagram, id, name, assets, markers }: {
+function DiagramLinks({ download, fullSize, reviewNoteHref }: {
+  readonly download: SceneDownload | undefined;
+  readonly fullSize: string | undefined;
+  readonly reviewNoteHref: string | undefined;
+}) {
+  if (download === undefined && reviewNoteHref === undefined) return null;
+  return <ul role="list" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+    {download === undefined ? null : <li><Link href={download.href} download={download.file}>Download .excalidraw</Link></li>}
+    {fullSize === undefined ? null : <li><Link href={fullSize}>View full size</Link></li>}
+    {reviewNoteHref === undefined ? null : <li><Link href={reviewNoteHref}>Add review note</Link></li>}
+  </ul>;
+}
+
+export function DiagramFigure({ diagram, id, name, assets, markers, reviewNoteHref }: {
   readonly diagram: Diagram;
   readonly id?: string;
   readonly name: string;
   readonly assets: DiagramAssets | undefined;
   readonly markers?: ReactNode;
+  readonly reviewNoteHref?: string | undefined;
 }): ReactElement {
   const { title, source, description, notation } = diagram;
   const alt = markdownTitle(title);
@@ -41,10 +57,7 @@ export function DiagramFigure({ diagram, id, name, assets, markers }: {
         <img src={image} alt={alt} aria-describedby={descriptionId} />
       </div>}
     <div id={descriptionId}><Markdown text={description} /></div>
-    {download === undefined ? null : <ul role="list" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-      <li><Link href={download.href} download={download.file}>Download .excalidraw</Link></li>
-      {fullSize === undefined ? null : <li><Link href={fullSize}>View full size</Link></li>}
-    </ul>}
+    <DiagramLinks download={download} fullSize={fullSize} reviewNoteHref={reviewNoteHref} />
     {notation === "mermaid" || download === undefined
       ? <Disclosure label="Source"><pre><code>{source}</code></pre></Disclosure>
       : null}

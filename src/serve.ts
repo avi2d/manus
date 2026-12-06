@@ -16,7 +16,7 @@ import {
 } from "./notes.ts";
 import { sendRecommendations } from "./decision-review.ts";
 import type { DraftFormValues } from "./notes-view.tsx";
-import { noteKinds, parseTargetInput, type NoteKind } from "./note-targets.ts";
+import { checkNoteTarget, noteKinds, parseTargetInput, type NoteKind } from "./note-targets.ts";
 import { boardPage, missingPage, reportPage } from "./board-pages.tsx";
 import { briefFormat, decodeBrief } from "./brief.ts";
 import { diagramReportKey, ensureDiagrams, reportDiagrams, sceneFileName, type EnsuredDiagrams } from "./diagrams.ts";
@@ -217,6 +217,12 @@ function diagramResponse(
   }
 }
 
+function diagramDraft(entry: BoardEntry, diagramId: string | null): DraftFormValues | undefined {
+  if (entry.report.type !== "brief" || diagramId === null ||
+    checkNoteTarget(entry.report, { kind: "diagram", diagramId }) !== undefined) return;
+  return { fromQuestion: false, kind: "diagram", target: diagramId, selected: "", text: "" };
+}
+
 const handleRequest = Effect.fnUntraced(function* (
   board: ReadonlyMap<string, BoardEntry>,
   css: string,
@@ -253,6 +259,7 @@ const handleRequest = Effect.fnUntraced(function* (
   return respond("<!doctype html>" + reportPage(entry, assets.get(path), {
     notes: notesFor(store, entry.report.reportId, entry.report.version),
     controls: true,
+    draftForm: diagramDraft(entry, url.searchParams.get("noteDiagram")),
     recommendationReceipt: url.searchParams.get("recommendations") === "sent"
       ? { skippedSent: url.searchParams.getAll("skipped") } : undefined,
   }), 200, "text/html");

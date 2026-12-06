@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import type { Report } from "./board.ts";
 import type { Brief } from "./brief.ts";
-import { bodyText, type BodyNode } from "./body-parts.ts";
+import { bodyDiagrams, bodyText, type BodyNode } from "./body-parts.ts";
 
 export const noteKinds = ["section", "table-row", "diagram", "decision"] as const;
 export type NoteKind = (typeof noteKinds)[number];
@@ -75,8 +75,9 @@ function briefTables(body: readonly BodyNode[]): BriefTable[] {
   return found;
 }
 
-function reportDiagrams(report: Report): ReadonlyArray<string> {
-  return report.type === "brief" ? [] : report.diagrams.map((diagram) => diagram.diagramId);
+function diagramIds(report: Report): ReadonlyArray<string> {
+  return report.type === "brief" ? bodyDiagrams(report.body).map(({ key }) => key)
+    : report.diagrams.map(({ diagramId }) => diagramId);
 }
 
 function quoted(names: ReadonlyArray<string>): string {
@@ -93,7 +94,7 @@ function checkSectionTarget(report: Report, sectionId: string, hasRecordedDecisi
   }
   if (hasRecordedDecisions) sections.add("decisions");
   if (report.claims.length > 0) sections.add("claims");
-  if (reportDiagrams(report).length > 0) sections.add("diagrams");
+  if (report.type !== "brief" && report.diagrams.length > 0) sections.add("diagrams");
   if (sections.has(sectionId)) return undefined;
   return "The revision shows no section " + JSON.stringify(sectionId) + ". It shows " +
     quoted([...sections].sort()) + ".";
@@ -122,7 +123,7 @@ function checkTableRowTarget(report: Report, table: string, row: number): string
 }
 
 function checkDiagramTarget(report: Report, diagramId: string): string | undefined {
-  const diagrams = reportDiagrams(report);
+  const diagrams = diagramIds(report);
   if (diagrams.includes(diagramId)) return undefined;
   if (diagrams.length === 0) {
     return "The revision names no diagrams. Target a section, table row, or decision instead.";
