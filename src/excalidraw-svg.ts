@@ -73,7 +73,10 @@ export function normalizeExcalidrawElements(scene: ExcalidrawScene): ReadonlyArr
   return scene.elements.map((element) => {
     if (element.type !== "rectangle" && element.type !== "ellipse" && element.type !== "diamond") return element;
     if (element.fillStyle !== "hachure" && element.fillStyle !== "cross-hatch") return element;
-    if (element.backgroundColor === "transparent" || !element.boundElements?.some((bound) => bound.type === "text")) return element;
+    if (element.backgroundColor === "transparent") return element;
+    const binding = element.boundElements?.find((bound) => bound.type === "text");
+    const label = scene.elements.find((candidate) => candidate.id === binding?.id);
+    if (label?.type !== "text" || !isDark(colorChannels(label.strokeColor))) return element;
     const channels = colorChannels(element.backgroundColor);
     return isDark(channels) ? { ...element, fillStyle: "solid", backgroundColor: lightTint(channels) } : element;
   });
