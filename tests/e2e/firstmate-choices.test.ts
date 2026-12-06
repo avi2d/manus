@@ -43,6 +43,41 @@ fm_task_inbox_write_idempotent() {
 }
 `;
 
+test("keeps a choice saved without FM_HOME out of notes pending and refuses its answer instead of listing it", async () => {
+  const reports = mkdtempSync(join(tmpdir(), "manus-firstmate-unset-"));
+  const env = { ...process.env };
+  delete env["FM_HOME"];
+  delete env["MANUS_FIRSTMATE_INBOX_LIB"];
+  try {
+    writeFileSync(join(reports, "v1.json"), JSON.stringify({ ...choice, taskId: "example-task" }));
+    await withBoard(reports, async (base) => {
+      const post = (path: string, body: URLSearchParams) => fetch(new URL(path, base), {
+        method: "POST", redirect: "manual", headers: { Origin: base.origin }, body,
+      });
+      const route = "/reports/csv-retry/1";
+      expect((await post("/notes/drafts", new URLSearchParams({
+        report: "csv-retry", version: "1", kind: "decision", target: "question", selected: "manual", text: "",
+      }))).status).toBe(303);
+      const send = fields(await (await fetch(new URL(route, base))).text(), "/notes/sends#notes");
+      const failed = await post("/notes/sends", send);
+      expect(failed.status).toBe(500);
+      expect(await failed.text()).toContain("The choice was saved");
+      const listed = Bun.spawnSync([process.execPath, cli, "notes", "pending", reports], { env });
+      expect(listed.exitCode).toBe(0);
+      expect(JSON.parse(listed.stdout.toString())).toEqual([]);
+      const reply = Bun.spawnSync([process.execPath, cli, "notes", "answer", reports,
+        "--note", send.get("draft") ?? "", "--text", "Received."], { env });
+      expect(reply.exitCode).toBe(1);
+      expect(reply.stderr.toString()).toContain("Delivery of this choice to Firstmate is not confirmed");
+      const page = await (await fetch(new URL(route, base))).text();
+      expect(page).toContain("0 of 1 answered");
+      expect(page).toContain("Retry delivery");
+    }, env);
+  } finally {
+    rmSync(reports, { recursive: true, force: true });
+  }
+}, 20000);
+
 test("retries one inbox choice without duplicating it and never uses a revision 2 reply to complete revision 3", async () => {
   const root = mkdtempSync(join(tmpdir(), "manus-firstmate-"));
   const home = join(root, "home");

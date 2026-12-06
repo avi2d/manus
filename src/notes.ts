@@ -109,9 +109,13 @@ function checkChoiceLock(
   return "A choice is already sent for this question. To change your mind, send a text note without a selection.";
 }
 
+function awaitsFirstmateDelivery(note: SentNote): boolean {
+  return note.firstmate?.state === "pending";
+}
+
 export function pendingNotes(store: NotesFile): readonly SentNote[] {
   return Object.values(store.notes)
-    .filter((note): note is SentNote => note.state === "sent" && note.answer === undefined)
+    .filter((note): note is SentNote => note.state === "sent" && note.answer === undefined && !awaitsFirstmateDelivery(note))
     .sort((left, right) => left.sentAt.localeCompare(right.sentAt));
 }
 
@@ -284,6 +288,9 @@ export function postNoteAnswer(
   const found = store.notes[noteId];
   if (!found || found.state !== "sent") return { error: "No sent note " + JSON.stringify(noteId) + " on this board." };
   if (found.answer !== undefined) return { error: "The note already has an answer. Fetch it again to read it." };
+  if (awaitsFirstmateDelivery(found)) {
+    return { error: "Delivery of this choice to Firstmate is not confirmed. Answer after the board confirms delivery." };
+  }
   if (found.target.kind === "decision") {
     const checked = checkDecisionAnswer(report, found, incoming);
     if ("error" in checked) return checked;
