@@ -95,7 +95,8 @@ Board actions and agent answers acquire an exclusive `write.lock` directory befo
 A writer replaces `notes.json` atomically, so readers see a complete file.
 A concurrent writer fails without changing the file and can retry after the lock is released.
 The `pending` command lists sent notes without answers.
-It leaves out a choice whose Firstmate delivery is not confirmed, and the `answer` command refuses that choice until delivery is confirmed.
+It leaves out a choice whose Firstmate delivery is not confirmed.
+The `answer` command still accepts a reply to that choice, and the reply confirms delivery.
 The `wait` command waits for pending notes, and the `answer` command posts a reply.
 A question is complete when its choice has an agent reply and any Firstmate delivery is confirmed.
 The report is complete when every question and every sent note has an agent reply for that revision, and no choice still needs delivery.

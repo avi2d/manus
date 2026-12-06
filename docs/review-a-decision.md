@@ -71,7 +71,8 @@ Without a `taskId`, the choice stays on the board for the agent to read.
 For Firstmate choices, read the inbox record when the task receives its doorbell.
 Use the reports directory and note ID from the message to reply, then move the inbox record to `handled/`.
 An inbox acknowledgement does not mark the question complete.
-A choice whose delivery is not confirmed stays out of `notes pending` and `notes wait`, and `notes answer` refuses it until a retry confirms delivery.
+A choice whose delivery is not confirmed stays out of `notes pending` and `notes wait`.
+`notes answer` still accepts a reply to that choice, and the reply confirms delivery.
 
 To wait for a sent note from the board, run:
 
