@@ -16,7 +16,7 @@ Write the title as a plain statement of the answer, such as “Keep the selected
 1. **Context first.** Open the body with a list of short theses, one sentence per item.
    Bold the key word or phrase in each thesis so the reader can scan the list.
    Keep only the facts that change the decision.
-2. **Visualization over text.** Show the main point in an Excalidraw or Mermaid diagram right after the theses.
+2. **Visualization over text.** Show the main point in an Excalidraw diagram right after the theses.
    Use a picture to show what leads to what, where options diverge, or what changes.
    Give arrows meaningful labels where the relationship is not obvious.
    Use a vertical flow if a wide diagram needs sideways scrolling or makes labels too small on a phone.
@@ -39,7 +39,8 @@ Write the title as a plain statement of the answer, such as “Keep the selected
    Use Excalifont for labels and stay within the [supported scene fields and limits](report-body.md#excalidraw-scenes).
 2. In an HTML brief, paste the file's JSON inside a `<diagram notation="excalidraw">` tag with a `title` and `description`.
    Write `&amp;` for a literal ampersand and `&lt;` for a literal less-than sign.
-   In a JSON brief, put the scene JSON in the diagram's `source` string, not in a nested object.
+   In a JSON brief, set `notation` to `excalidraw` and put the scene JSON in the diagram's `source` string.
+   Do not paste Mermaid source or nest the scene as an object.
 3. To revise a published diagram, choose **Download .excalidraw** on the figure and open the file in Excalidraw.
    Save the edited file and replace the scene in a copy of the report.
    Keep the same `reportId`, raise the report's `version`, and update the description if the point changes.

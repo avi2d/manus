@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 import { makeBoard, type Report } from "../../src/board.ts";
 import { reportPage } from "../../src/board-pages.tsx";
 import { renderExportHtml } from "../../src/export-page.tsx";
-import { lampOutline, lampContext, lampDiagramPart } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContext, lampDiagram, lampDiagramPart } from "../fixtures/lamp-brief.ts";
 import { decodeBrief } from "../../src/brief.ts";
 import { checkNoteTarget, parseTargetInput, targetLabel } from "../../src/note-targets.ts";
 import {
@@ -94,10 +94,7 @@ function timedChoice() {
     ...choice,
     diagrams: [{
       diagramId: "timer-flow",
-      notation: "mermaid",
-      source: "flowchart LR; Timer --> Lamp",
-      title: "Timer flow",
-      description: "The timer turns off the lamp.",
+      ...lampDiagram,
     }],
   };
 }

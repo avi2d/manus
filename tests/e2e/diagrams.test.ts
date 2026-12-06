@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import status from "../../examples/status.json";
-import { lampOutline, lampContextHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContextHtml, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const newline = String.fromCharCode(10);
@@ -69,7 +69,7 @@ async function html(base: URL, path: string): Promise<string> {
   return response.text();
 }
 
-test("shows the drawn diagram with its description and the source behind a toggle", async () => {
+test("draws a stored Mermaid report instead of dropping it from the board", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
   try {
     writeFileSync(join(directory, "timer.json"), timerJson(lampDiagrams()));
@@ -156,7 +156,7 @@ function briefWithDiagram(): string {
     conclusion: "Keep the lamp.", author: { kind: "agent", name: "Desk agent" }, nextStep: null,
     limits: [], claims: [], evidence: [], questions: [],
   };
-  const body = `${lampContextHtml}<section><h2>Timer</h2><diagram notation="mermaid" title="Timer circuit" description="The timer switches the lamp.">${flow}</diagram></section>`;
+  const body = `${lampContextHtml}<section><h2>Timer</h2>${lampDiagramHtml}</section>`;
   return `---\n${JSON.stringify(records)}\n---\n${body}\n`;
 }
 
@@ -168,16 +168,16 @@ test("draws the first body diagram after the theses instead of burying it in a l
       const page = await html(base, "/reports/desk-brief/1");
       const image = page.match(/\/diagrams\/[^"]+/)?.[0];
       expect(image?.endsWith(".svg")).toBe(true);
-      const picture = page.indexOf(`alt="Timer circuit"`);
+      const picture = page.indexOf(`alt="Timer flow"`);
       expect(page.indexOf(lampContextHtml)).toBeGreaterThan(-1);
       expect(picture).toBeGreaterThan(page.indexOf(lampContextHtml));
       expect(page).not.toContain("<h3>Timer</h3>");
       expect(page).not.toContain('class="report-body markdown"');
-      expect(page.match(/alt="Timer circuit"/g)).toHaveLength(1);
+      expect(page.match(/alt="Timer flow"/g)).toHaveLength(1);
       const drawing = await fetch(new URL(image ?? "", base));
       expect(drawing.status).toBe(200);
       const svg = await drawing.text();
-      expect(svg).toContain(">Timer</");
+      expect(svg).toContain(">Timer</text>");
       expect(svg).not.toContain("<script");
       expect(diagramFiles(directory)).toEqual([expect.stringMatching(/^desk\.diagram\.body-1\.1\.[0-9a-f]{16}\.svg$/)]);
     });

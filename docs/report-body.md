@@ -44,7 +44,7 @@ A recorded choice uses a [separate decision file](file-format.md#decisions) tied
 The body opens with a nonempty `ul` or `ol` of decision theses, one sentence per item, with no paragraphs or sublists inside the items.
 Each thesis has a key word or phrase in a nonempty `strong` part.
 The validator names a breach of this rule **Context first**.
-Every brief needs at least one Excalidraw or Mermaid diagram in the body.
+Every brief needs at least one Excalidraw diagram in the body.
 The validator names a missing diagram **Visualization over text**.
 On the board, the decision theses come first, followed by the first diagram in the body.
 Moving that diagram leaves no heading-only section or caption-only figure behind.
@@ -61,7 +61,7 @@ Keep each paragraph or bullet to 35 words.
 | `ul`, `ol` | `li` items with text, inline parts, paragraphs, or nested lists. |
 | `pre` | `code` containing literal text. |
 | `figure` | Paragraphs, code blocks, tables, `diagram`, and `figcaption` with text and inline parts. |
-| `diagram` | Excalidraw scene JSON or Mermaid source as text, with a title, a text description, and optional evidence links. No children. |
+| `diagram` | Excalidraw scene JSON as text, with a title, a text description, and optional evidence links. No children. |
 | `table` | `caption`, `thead` with one `tr` of `th` cells, then `tbody` with one or more `tr` rows of `td` cells of the same width. |
 | `caption`, `th`, `td` | Text and inline parts. |
 | Inline parts | `strong`, `em`, `code`, `br`, and `a`. |
@@ -74,13 +74,14 @@ Use `#question-ID` to link to a question.
 Do not nest links.
 No other attributes are allowed.
 Scripts, styles, form controls, and images are outside the pilot vocabulary.
-The board draws both notations as static SVGs with a title and text description.
-A Mermaid diagram puts its text behind **Source**.
+The board draws scenes as static SVGs with a title and text description.
 Pictures keep their natural width and scroll horizontally when they do not fit.
 An Excalidraw diagram provides **View full size** and **Download .excalidraw**.
 The offline export keeps the picture, description, and scene download without a network connection, and has no **View full size** link.
 Write a diagram as `<diagram>` with `notation`, `title`, and `description` attributes and the source as its text.
-Set `notation` to `excalidraw` or `mermaid`.
+Set `notation` to `excalidraw`.
+Validation and publishing refuse Mermaid diagrams and ask for an Excalidraw scene.
+[Stored Mermaid diagrams](file-format.md#stored-mermaid-diagrams) still draw.
 Write `&amp;` for a literal ampersand and `&lt;` for a literal less-than sign in HTML source.
 Name evidence records in an optional `evidence` attribute with IDs separated by spaces.
 The matching JSON part holds the same fields and no children.
@@ -112,18 +113,7 @@ The board does not edit scenes.
 
 Start with `---` on its own line, then write the JSON records object, then another `---` on its own line.
 Write the body below that line.
-
-```html
----
-{"Goal and expected result":"Check the desk timer.","Current situation and facts":"The timer turns the lamp off.","Already done":"One timer cycle was observed.","Constraints and inputs":"Only the window desk was checked.","Clear ask":"For information, nothing to decide.","schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]}
----
-<ul><li>The <strong>timer</strong> switches the lamp off.</li></ul>
-<diagram notation="mermaid" title="Lamp timer" description="The timer switches the lamp off.">flowchart LR; Timer -->|switches off| Lamp</diagram>
-<section>
-  <h2>What we checked</h2>
-  <p>The switch works after restart.</p>
-</section>
-```
+The [export retry brief](../examples/briefs/export-retry.html) shows the records, the scene, and the parts that follow the scene.
 
 Close each tag except `<br>`, quote links, and write `&lt;` for literal less-than signs.
 The body reads `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, and `&#39;`.
@@ -138,17 +128,6 @@ The `records` object is identical to the HTML records object.
 The `body` array contains parts in the same order as the HTML body.
 A part is `{ "tag": "...", "children": [...] }` or `{ "text": "..." }`.
 A link adds `"href"` and a `br` has an empty `children` array.
-
-```json
-{
-  "records": {"Goal and expected result":"Check the desk timer.","Current situation and facts":"The timer turns the lamp off.","Already done":"One timer cycle was observed.","Constraints and inputs":"Only the window desk was checked.","Clear ask":"For information, nothing to decide.","schemaVersion":1,"type":"brief","reportId":"lamp","version":1,"reportedAt":"2026-01-01T09:00:00Z","subject":"Desk light","scope":"Window desk","conclusion":"Keep the lamp.","author":{"kind":"agent","name":"Desk agent"},"nextStep":null,"limits":[],"claims":[],"evidence":[],"questions":[]},
-  "body": [
-    {"tag":"ul","children":[{"tag":"li","children":[{"text":"The "},{"tag":"strong","children":[{"text":"timer"}]},{"text":" switches the lamp off."}]}]},
-    {"tag":"diagram","notation":"mermaid","title":"Lamp timer","description":"The timer switches the lamp off.","source":"flowchart LR; Timer -->|switches off| Lamp"},
-    {"tag":"section","children":[
-      {"tag":"h2","children":[{"text":"What we checked"}]},
-      {"tag":"p","children":[{"text":"The switch works after restart."}]}
-    ]}
-  ]
-}
-```
+A diagram part has `"tag": "diagram"`, `"notation": "excalidraw"`, `title`, `description`, and `source`.
+The [JSON desk lamp timer brief](../examples/briefs/lamp-timer.report.json) shows the body and its scene string.
+A diagram part uses `evidenceIds` for optional evidence links and has no `children`.

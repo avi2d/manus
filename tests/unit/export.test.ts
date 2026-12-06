@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Effect } from "effect";
 import { makeBoard, type BoardEntry } from "../../src/board.ts";
-import { lampOutline, lampContextHtml, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContextHtml, lampDiagram, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 import { decodeBrief } from "../../src/brief.ts";
 import { checkExportHtml, renderExportHtml, svgDataUrl } from "../../src/export-page.tsx";
 import { decodeDocumentJson } from "../../src/schema.ts";
@@ -25,10 +25,7 @@ function timedChoice() {
     ...choice,
     diagrams: [{
       diagramId: "timer-flow",
-      notation: "mermaid",
-      source: "flowchart LR; Timer --> Lamp",
-      title: "Timer flow",
-      description: "The timer turns off the lamp.",
+      ...lampDiagram,
     }],
   };
 }
@@ -61,11 +58,11 @@ test("inlines a drawn diagram as a data URL instead of pointing at the board rou
 
 test("shows a diagram without a picture instead of an empty figure", async () => {
   const entry = await entryFor([timedChoice()]);
-  const page = renderExportHtml(entry, css, { images: new Map(), errors: new Map([["timer-flow", "No diagram type detected"]]) });
+  const page = renderExportHtml(entry, css, { images: new Map(), errors: new Map([["timer-flow", "Cannot draw this .excalidraw scene."]]) });
   expect(checkExportHtml(page)).toEqual([]);
   expect(page).toContain("Timer flow");
   expect(page).toContain("The timer turns off the lamp.");
-  expect(page).toContain("flowchart LR; Timer --&gt; Lamp");
+  expect(page).toContain("Lamp turns off");
   expect(page).not.toContain("<img");
 });
 

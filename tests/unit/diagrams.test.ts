@@ -17,14 +17,14 @@ import {
   renderDiagram,
 } from "../../src/diagrams.ts";
 import { sanitizeSvg } from "../../src/diagram-sanitize.ts";
-import { decodeDocumentJson } from "../../src/schema.ts";
+import { decodeStoredDocumentJson } from "../../src/schema.ts";
 
 const newline = String.fromCharCode(10);
 const flow = "flowchart LR" + newline + " Timer[Timer] --> Lamp[Lamp]";
 const broken = "not mermaid at all((((";
 
 async function lampReport(diagrams: unknown): Promise<LegacyReport> {
-  const decoded = await Effect.runPromise(decodeDocumentJson(JSON.stringify({ ...status, diagrams })));
+  const decoded = await Effect.runPromise(decodeStoredDocumentJson(JSON.stringify({ ...status, diagrams })));
   if (decoded.type === "decision") throw new Error("Expected a report fixture.");
   return decoded;
 }

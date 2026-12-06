@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { lampOutline, lampContextHtml, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContextHtml, lampDiagram, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -50,10 +50,7 @@ function reviewedChoice(version: number) {
     }],
     diagrams: [{
       diagramId: "timer-flow",
-      notation: "mermaid",
-      source: "flowchart LR; Timer --> Lamp",
-      title: "Timer flow",
-      description: "The timer turns off the lamp.",
+      ...lampDiagram,
       evidenceIds: ["filter-run"],
     }],
   };

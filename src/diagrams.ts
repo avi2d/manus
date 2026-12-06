@@ -6,7 +6,7 @@ import { bodyDiagrams } from "./body-parts.ts";
 import { charWidth, cssEscape, measureShape, type Shape } from "./diagram-dom.ts";
 import { sanitizeSvg } from "./diagram-sanitize.ts";
 import { cleanExcalidrawSvg, renderExcalidraw, type ExcalidrawRenderError } from "./excalidraw-svg.ts";
-import type { DiagramNotation } from "./schema.ts";
+import type { DiagramNotation } from "./diagram-notation.ts";
 import packageJson from "../package.json";
 
 export class DiagramStoreError extends Schema.TaggedError<DiagramStoreError>()("DiagramStoreError", {

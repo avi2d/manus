@@ -6,7 +6,7 @@ import { reportPage } from "../../src/board-pages.tsx";
 import { decodeBrief } from "../../src/brief.ts";
 import { renderExportHtml } from "../../src/export-page.tsx";
 import { decodeDocument } from "../../src/schema.ts";
-import { lampOutline, lampContextHtml, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContextHtml, lampDiagramHtml, lampDiagramPart } from "../fixtures/lamp-brief.ts";
 import research from "../../examples/research.json";
 import choice from "../../examples/option-choice.json";
 import review from "../../examples/review.json";
@@ -156,7 +156,7 @@ test.each(["html", "json"] as const)(
         ? `---\n${JSON.stringify(records)}\n---\n${lampContextHtml}${lampDiagramHtml}<section><h2>Finished checks</h2><h3>Light check</h3><p>The check passed.</p></section>`
         : JSON.stringify({ records, body: [
           { tag: "ul", children: [{ tag: "li", children: [{ tag: "strong", children: [{ text: "The lamp works." }] }] }] },
-          { tag: "diagram", notation: "mermaid", title: "Lamp", description: "Lamp works.", source: "flowchart LR; Lamp --> Desk" },
+          lampDiagramPart,
           { tag: "section", children: [
             { tag: "h2", children: [{ text: "Finished checks" }] },
             { tag: "h3", children: [{ text: "Light check" }] },

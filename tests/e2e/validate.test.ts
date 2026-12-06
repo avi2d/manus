@@ -9,6 +9,7 @@ import research from "../../examples/research.json";
 import review from "../../examples/review.json";
 import status from "../../examples/status.json";
 import visualReview from "../../examples/visual-review.json";
+import { lampDiagram } from "../fixtures/lamp-brief.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "manus-test-"));
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
@@ -171,10 +172,8 @@ test("refuses a decision without a report revision instead of treating it as app
 
 const diagram = {
   diagramId: "timer-flow",
-  notation: "mermaid",
-  source: "flowchart LR; Timer -->|turns off| Lamp",
+  ...lampDiagram,
   title: "What happens when the timer ends",
-  description: "The timer turns off the lamp.",
   evidenceIds: ["export-run"],
 };
 
@@ -191,14 +190,14 @@ test("refuses an unknown diagram notation instead of saving source the board can
   refusal({ ...research, diagrams: [{ ...diagram, notation: "plantuml" }] }, "$.diagrams[0].notation");
 });
 
-test("refuses diagram source at 4000 characters instead of treating the limit as inclusive", () => {
-  expect(validateJson(JSON.stringify({ ...research, diagrams: [{ ...diagram, source: "A".repeat(3999) }] })).code).toBe(0);
-  expect(refusal({ ...research, diagrams: [{ ...diagram, source: "A".repeat(4000) }] }, "$.diagrams[0].source"))
-    .toContain("Keep diagram source under 4000 characters.");
+test("refuses a Mermaid-only report instead of treating stored notation as writable", () => {
+  const mermaid = { ...diagram, notation: "mermaid", source: "flowchart LR; Timer --> Lamp" };
+  expect(refusal({ ...research, diagrams: [mermaid] }, "$.diagrams[0].notation"))
+    .toContain('Supply an Excalidraw scene with notation="excalidraw".');
 });
 
-test("refuses an oversized diagram source instead of saving text the page cannot show", () => {
-  refusal({ ...research, diagrams: [{ ...diagram, source: "A-->B\n".repeat(700) }] }, "$.diagrams[0].source");
+test("refuses Mermaid text labeled Excalidraw instead of trusting the notation alone", () => {
+  refusal({ ...research, diagrams: [{ ...diagram, source: "flowchart LR; Timer --> Lamp" }] }, "$.diagrams[0].source");
 });
 
 test("refuses a diagram that links to missing evidence instead of keeping a dangling evidence link", () => {

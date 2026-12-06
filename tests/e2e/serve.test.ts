@@ -10,7 +10,7 @@ import review from "../../examples/review.json";
 import status from "../../examples/status.json";
 import visualReview from "../../examples/visual-review.json";
 
-import { lampOutline, lampContext, lampContextHtml, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
+import { lampOutline, lampContext, lampContextHtml, lampDiagram, lampDiagramPart, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 import { startBoard, withBoard } from "./support/board.ts";
 const examples = fileURLToPath(new URL("../../examples/", import.meta.url));
 
@@ -440,15 +440,12 @@ test("escapes HTML written as literal text instead of turning it into elements",
   }
 });
 
-test("shows diagram evidence links beside its title, description, and source instead of hiding the references", async () => {
+test("shows diagram evidence links beside its title, description, and scene download instead of hiding the references", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
   try {
     const diagram = {
       diagramId: "timer-flow",
-      notation: "mermaid",
-      source: "flowchart LR; Timer -->|turns off| Lamp",
-      title: "Timer flow",
-      description: "The timer turns off the lamp.",
+      ...lampDiagram,
       evidenceIds: ["export-run"],
     };
     writeFileSync(join(directory, "research.json"), JSON.stringify({ ...research, diagrams: [diagram] }));
@@ -468,9 +465,7 @@ test("shows diagram evidence links beside its title, description, and source ins
       evidence: [],
       questions: [],
     };
-    const briefBody = lampContextHtml + "<section><h2>Timer</h2><diagram " +
-      'notation="mermaid" title="Timer flow" description="The timer turns off the lamp.">' +
-      "flowchart LR; Timer -->|turns off| Lamp</diagram></section>";
+    const briefBody = lampContextHtml + "<section><h2>Timer</h2>" + lampDiagramHtml + "</section>";
     writeFileSync(join(directory, "lamp.html"), `---\n${JSON.stringify(briefRecords)}\n---\n${briefBody}\n`);
     await withBoard(directory, async (base) => {
       for (const path of ["/reports/csv-export/1", "/reports/desk-light/1"]) {
@@ -478,7 +473,7 @@ test("shows diagram evidence links beside its title, description, and source ins
         expect(page).toContain("<figure");
         expect(page).toContain("Timer flow");
         expect(page).toContain("The timer turns off the lamp.");
-        expect(page).toContain("flowchart LR; Timer --&gt;|turns off| Lamp");
+        expect(page).toContain("Download .excalidraw");
       }
       const reportPage = await html(base, "/reports/csv-export/1");
       expect(reportPage).toContain('id="diagram-timer-flow"');
