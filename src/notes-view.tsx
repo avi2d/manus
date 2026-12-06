@@ -27,7 +27,20 @@ function NoteHeading({ note, report }: { readonly note: NoteDraft | SentNote; re
   </h3>;
 }
 
+function SendForm({ report, noteId, sendKey, retry }: {
+  readonly report: Report; readonly noteId: string; readonly sendKey: string; readonly retry: boolean;
+}) {
+  return <form method="post" action="/notes/sends#notes">
+    <input type="hidden" name="report" value={report.reportId} />
+    <input type="hidden" name="version" value={report.version} />
+    <input type="hidden" name="draft" value={noteId} />
+    <input type="hidden" name="key" value={sendKey} />
+    <Button type="submit">{retry ? "Retry delivery" : "Send"}</Button>
+  </form>;
+}
+
 function SentCard({ note, report, live }: { readonly note: SentNote; readonly report: Report; readonly live: boolean }) {
+  const pending = note.firstmate?.state === "pending";
   return <RecordCard id={"note-" + note.noteId}>
     <div className="space-y-1">
       <NoteHeading note={note} report={report} />
@@ -35,13 +48,18 @@ function SentCard({ note, report, live }: { readonly note: SentNote; readonly re
       <SelectedOption note={note} />
     </div>
     <dl className="space-y-1 text-sm">
-      <div><dt className="font-medium text-muted-foreground">Receipt</dt><dd>Sent <time dateTime={note.sentAt}>{note.sentAt}</time>.</dd></div>
+      <div><dt className="font-medium text-muted-foreground">Receipt</dt>
+        {pending ? <dd>Choice saved. Delivery to Firstmate is not confirmed.</dd>
+          : <dd>Sent <time dateTime={note.sentAt}>{note.sentAt}</time>.</dd>}
+      </div>
       <div><dt className="font-medium text-muted-foreground">Agent answer</dt>
         {note.answer ? <dd><time dateTime={note.answer.answeredAt}>{note.answer.answeredAt}</time>
           {note.answer.selectedOptionId ? " · Selected " + note.answer.selectedOptionId : ""}
           {note.answer.text ? <Markdown text={note.answer.text} /> : null}</dd>
-          : <dd className="text-muted-foreground">Waiting for the agent answer.{live ? " Reload this page to check for a reply." : null}</dd>}</div>
+          : <dd className="text-muted-foreground">{pending ? "No reply yet."
+            : <>Waiting for the agent answer.{live ? " Reload this page to check for a reply." : null}</>}</dd>}</div>
     </dl>
+    {live && pending ? <SendForm report={report} noteId={note.noteId} sendKey={note.idempotencyKey} retry /> : null}
   </RecordCard>;
 }
 
@@ -54,13 +72,7 @@ function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonl
       <SelectedOption note={note} />
     </div>
     <div className="flex flex-wrap gap-2">
-      {!locked ? <form method="post" action="/notes/sends#notes">
-        <input type="hidden" name="report" value={reportId} />
-        <input type="hidden" name="version" value={version} />
-        <input type="hidden" name="draft" value={note.draftId} />
-        <input type="hidden" name="key" value={note.idempotencyKey} />
-        <Button type="submit">Send</Button>
-      </form> : null}
+      {!locked ? <SendForm report={report} noteId={note.draftId} sendKey={note.idempotencyKey} retry={false} /> : null}
       <form method="post" action="/notes/discards">
         <input type="hidden" name="report" value={reportId} />
         <input type="hidden" name="version" value={version} />
