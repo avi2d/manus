@@ -19,7 +19,7 @@ Write the title as a plain statement of the answer, such as “Keep the selected
 2. **Visualization over text.** Show the main point in an Excalidraw diagram right after the theses.
    Use a picture to show what leads to what, where options diverge, or what changes.
    Give arrows meaningful labels where the relationship is not obvious.
-   Use a vertical flow if a wide diagram needs sideways scrolling or makes labels too small on a phone.
+   Use a vertical flow if a wide diagram shrinks its labels too small on a phone.
    Give the diagram a title and a text description that makes the same point.
 3. **Compare in a small table.** When comparing options, parts, or states, put a table right after the theses and diagram.
    Use a few rows, short cells, and the same criteria for each option.
