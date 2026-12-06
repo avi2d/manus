@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
 import status from "../../examples/status.json";
 import { lampOutline, lampContextHtml, lampDiagramHtml } from "../fixtures/lamp-brief.ts";
 
@@ -100,6 +101,43 @@ test("draws a stored Mermaid report instead of dropping it from the board", asyn
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("scrolls a wide stored Mermaid diagram inside its figure on a phone instead of shrinking it", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
+  const steps = ["Request", "Validate", "Authorize", "Reserve", "Charge", "Fulfil", "Notify", "Archive"];
+  const chain = "flowchart LR" + newline + " " + steps.map((step) => step + "[" + step + " step]").join(" --> ");
+  try {
+    writeFileSync(join(directory, "timer.json"), timerJson([
+      { diagramId: "chain", notation: "mermaid", source: chain, title: "Order chain", description: "Each step hands off to the next." },
+    ]));
+    await withBoard(directory, async (base) => {
+      const browser = await chromium.launch({ channel: "chrome" });
+      try {
+        const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+        try {
+          const page = await context.newPage();
+          expect((await page.goto(new URL("/reports/timer/1", base).href))?.status()).toBe(200);
+          const region = page.getByRole("region", { name: "Order chain diagram" });
+          expect(await region.getAttribute("tabindex")).toBe("0");
+          const picture = region.getByRole("img", { name: "Order chain" });
+          expect(await picture.evaluate((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0)).toBe(true);
+          const dimensions = await region.evaluate((element) => ({ content: element.scrollWidth, available: element.clientWidth }));
+          expect(dimensions.content).toBeGreaterThan(dimensions.available);
+          await region.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+          expect(await region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+          expect(await page.getByRole("link", { name: "View full size" }).count()).toBe(0);
+        } finally {
+          await context.close();
+        }
+      } finally {
+        await browser.close();
+      }
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 60000);
 
 test("names the broken diagram on the page instead of refusing the board", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-board-"));
