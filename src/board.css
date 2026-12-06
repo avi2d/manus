@@ -110,8 +110,8 @@
   .diagram-figure > figcaption { @apply font-semibold text-card-foreground; }
   .diagram-picture { @apply overflow-x-auto overscroll-x-contain rounded-sm bg-background; }
   .diagram-picture:focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
-  .diagram-picture > img { @apply mx-auto h-auto max-w-full; }
-  .diagram-picture > img[src^="data:"] { @apply max-w-none; }
+  .diagram-picture > img { @apply mx-auto h-auto max-w-none; }
+  .diagram-fit > img { @apply max-w-full; }
   .report-table { @apply overscroll-x-contain rounded-md border; }
   .report-table:focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
   .report-table thead { @apply bg-muted; }

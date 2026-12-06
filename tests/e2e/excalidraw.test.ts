@@ -89,6 +89,7 @@ test("fits the widest example without a horizontal diagram scroller at phone and
             expect(dimensions.image).toBeGreaterThan(0);
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
             expect(await page.getByRole("link", { name: "View full size" }).getAttribute("href")).toStartWith("/diagrams/");
+            expect(await page.getByRole("region", { name: "Empty list change scope diagram" }).count()).toBe(0);
             if (process.env.GITHUB_ACTIONS === "true") {
               const artifacts = fileURLToPath(new URL("../../artifacts/", import.meta.url));
               mkdirSync(artifacts, { recursive: true });
