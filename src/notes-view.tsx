@@ -27,13 +27,17 @@ function NoteHeading({ note, report }: { readonly note: NoteDraft | SentNote; re
   </h3>;
 }
 
+function NotePreview({ note, report }: { readonly note: NoteDraft | SentNote; readonly report: Report }) {
+  return <div className="space-y-1">
+    <NoteHeading note={note} report={report} />
+    {note.text ? <Markdown text={note.text} /> : null}
+    <SelectedOption note={note} />
+  </div>;
+}
+
 function SentCard({ note, report, live }: { readonly note: SentNote; readonly report: Report; readonly live: boolean }) {
   return <RecordCard id={"note-" + note.noteId}>
-    <div className="space-y-1">
-      <NoteHeading note={note} report={report} />
-      {note.text ? <Markdown text={note.text} /> : null}
-      <SelectedOption note={note} />
-    </div>
+    <NotePreview note={note} report={report} />
     <dl className="space-y-1 text-sm">
       <div><dt className="font-medium text-muted-foreground">Receipt</dt><dd>Sent <time dateTime={note.sentAt}>{note.sentAt}</time>.</dd></div>
       <div><dt className="font-medium text-muted-foreground">Agent answer</dt>
@@ -48,11 +52,7 @@ function SentCard({ note, report, live }: { readonly note: SentNote; readonly re
 function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonly report: Report; readonly locked: boolean }) {
   const { reportId, version } = report;
   return <RecordCard id={"draft-" + note.draftId}>
-    <div className="space-y-1">
-      <NoteHeading note={note} report={report} />
-      {note.text ? <Markdown text={note.text} /> : null}
-      <SelectedOption note={note} />
-    </div>
+    <NotePreview note={note} report={report} />
     <div className="flex flex-wrap gap-2">
       {!locked ? <form method="post" action="/notes/sends#notes">
         <input type="hidden" name="report" value={reportId} />
