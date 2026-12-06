@@ -43,7 +43,7 @@ fm_task_inbox_write_idempotent() {
 }
 `;
 
-test("keeps a choice saved without FM_HOME out of notes pending and refuses its answer instead of listing it", async () => {
+test("keeps a choice saved without FM_HOME out of notes pending instead of offering it for a reply", async () => {
   const reports = mkdtempSync(join(tmpdir(), "manus-firstmate-unset-"));
   const env = { ...process.env };
   delete env["FM_HOME"];
@@ -65,14 +65,58 @@ test("keeps a choice saved without FM_HOME out of notes pending and refuses its 
       const listed = Bun.spawnSync([process.execPath, cli, "notes", "pending", reports], { env });
       expect(listed.exitCode).toBe(0);
       expect(JSON.parse(listed.stdout.toString())).toEqual([]);
-      const reply = Bun.spawnSync([process.execPath, cli, "notes", "answer", reports,
-        "--note", send.get("draft") ?? "", "--text", "Received."], { env });
-      expect(reply.exitCode).toBe(1);
-      expect(reply.stderr.toString()).toContain("Delivery of this choice to Firstmate is not confirmed");
       const page = await (await fetch(new URL(route, base))).text();
       expect(page).toContain("0 of 1 answered");
       expect(page).toContain("Retry delivery");
     }, env);
+  } finally {
+    rmSync(reports, { recursive: true, force: true });
+  }
+}, 20000);
+
+test("accepts the inbox worker's reply instead of rejecting it while confirmation is locked", async () => {
+  const reports = mkdtempSync(join(tmpdir(), "manus-firstmate-reply-"));
+  const home = join(reports, "home");
+  const library = join(home, "inbox.sh");
+  const lock = join(reports, ".manus-notes", "write.lock");
+  const inbox = join(home, "state", "example-task.inbox");
+  const revision = "/reports/csv-retry/2";
+  try {
+    mkdirSync(join(home, "state"), { recursive: true });
+    writeFileSync(join(home, "state/example-task.meta"), "window=scratch:endpoint\n");
+    writeFileSync(library, fakeInbox + `
+fm_task_inbox_ring() {
+  mkdir -- "${lock}"
+  printf '%s\\n' "$2" >> "$FM_HOME/rings"
+}
+`);
+    writeFileSync(join(reports, "v2.json"), JSON.stringify({ ...choice, version: 2, taskId: "example-task" }));
+    await withBoard(reports, async (base) => {
+      const view = async () => (await fetch(new URL(revision, base))).text();
+      const response = await fetch(new URL("/notes/recommendations", base), {
+        method: "POST", redirect: "manual", headers: { Origin: base.origin },
+        body: fields(await view(), "/notes/recommendations#questions"),
+      });
+      expect(response.status).toBe(500);
+      expect(await response.text()).toContain("Cannot lock the notes");
+      expect(readFileSync(join(home, "rings"), "utf8")).toBe("scratch:endpoint\n");
+      const [record] = readdirSync(inbox).filter((name) => name.endsWith(".msg"));
+      if (!record) throw new Error("Missing inbox record");
+      const message = readFileSync(join(inbox, record), "utf8").trimEnd().split("\n").at(-1) ?? "";
+      const noteId = fields(await view(), "/notes/sends#notes").get("draft");
+      expect(noteId).toBeTruthy();
+      expect(JSON.parse(message)).toMatchObject({ noteId, questionId: "question", version: 2 });
+      rmSync(lock, { recursive: true });
+      const reply = Bun.spawnSync([process.execPath, cli, "notes", "answer", reports,
+        "--note", noteId ?? "", "--text", "Received revision 2 before confirmation."]);
+      expect(reply.exitCode).toBe(0);
+      const saved = JSON.parse(readFileSync(join(reports, ".manus-notes/notes.json"), "utf8"));
+      expect(saved).toMatchObject({ notes: { [noteId ?? ""]: { firstmate: { state: "delivered" } } } });
+      const page = await view();
+      expect(page).toContain("1 of 1 answered");
+      expect(page).toContain("Completed");
+      expect(page).not.toContain("Retry delivery");
+    }, { ...process.env, FM_HOME: home, MANUS_FIRSTMATE_INBOX_LIB: library });
   } finally {
     rmSync(reports, { recursive: true, force: true });
   }
