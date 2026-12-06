@@ -51,12 +51,43 @@ export function cleanExcalidrawSvg(svg: string): Effect.Effect<string, Excalidra
   });
 }
 
+function colorChannels(color: string): number[] {
+  const hex = color.slice(1);
+  const full = hex.length === 3 ? hex.charAt(0).repeat(2) + hex.charAt(1).repeat(2) + hex.charAt(2).repeat(2) : hex;
+  return [0, 2, 4].map((at) => parseInt(full.slice(at, at + 2), 16));
+}
+
+function isDark(channels: readonly number[]): boolean {
+  const linear = channels.map((channel) => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return (linear[0] ?? 0) * 0.2126 + (linear[1] ?? 0) * 0.7152 + (linear[2] ?? 0) * 0.0722 < 0.18;
+}
+
+function lightTint(channels: readonly number[]): string {
+  return "#" + channels.map((channel) => Math.round(channel + (255 - channel) * 0.8).toString(16).padStart(2, "0")).join("");
+}
+
+export function normalizeExcalidrawElements(scene: ExcalidrawScene): ReadonlyArray<ExcalidrawScene["elements"][number]> {
+  return scene.elements.map((element) => {
+    if (element.type !== "rectangle" && element.type !== "ellipse" && element.type !== "diamond") return element;
+    if (element.fillStyle !== "hachure" && element.fillStyle !== "cross-hatch") return element;
+    if (element.backgroundColor === "transparent") return element;
+    const binding = element.boundElements?.find((bound) => bound.type === "text");
+    const label = scene.elements.find((candidate) => candidate.id === binding?.id);
+    if (label?.type !== "text" || !isDark(colorChannels(label.strokeColor))) return element;
+    const channels = colorChannels(element.backgroundColor);
+    return isDark(channels) ? { ...element, fillStyle: "solid", backgroundColor: lightTint(channels) } : element;
+  });
+}
+
 function exportExcalidrawPicture(scene: ExcalidrawScene): Promise<string> {
   return Promise.all([import("@excalidraw/utils"), import("jsdom")]).then(([{ exportScene }, { JSDOM }]) => {
     const { window } = new JSDOM("");
     return exportScene({
       type: "svg",
-      data: { elements: scene.elements },
+      data: { elements: normalizeExcalidrawElements(scene) },
       config: {
         canvasBackgroundColor: scene.appState?.viewBackgroundColor ?? "#ffffff",
         embedScene: false,
