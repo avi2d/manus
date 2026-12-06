@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import { JSDOM } from "jsdom";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
 import { cli, withBoard } from "./support/board.ts";
 
 const fixture = Bun.file(new URL("../../examples/briefs/lamp-excalidraw.html", import.meta.url));
@@ -60,6 +62,51 @@ test("serves the native picture and exact scene attachment instead of exposing o
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("fits the widest example without a horizontal diagram scroller at phone and desktop widths", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-wide-diagram-"));
+  try {
+    copyFileSync(fileURLToPath(new URL("../../examples/review.json", import.meta.url)), join(directory, "review.json"));
+    await withBoard(directory, async (base) => {
+      const browser = await chromium.launch({ channel: "chrome" });
+      try {
+        for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+          const context = await browser.newContext({
+            viewport, isMobile: viewport.width === 390, hasTouch: viewport.width === 390,
+            deviceScaleFactor: viewport.width === 390 ? 3 : 1, colorScheme: "light",
+          });
+          try {
+            const page = await context.newPage();
+            expect((await page.goto(new URL("/reports/empty-list-review/1", base).href))?.status()).toBe(200);
+            const picture = page.getByRole("img", { name: "Empty list change scope" });
+            expect(await picture.evaluate((image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0)).toBe(true);
+            const dimensions = await picture.evaluate((image) => {
+              const region = image.parentElement;
+              if (!region) throw new Error("Diagram region is missing.");
+              return { content: region.scrollWidth, available: region.clientWidth, image: image.getBoundingClientRect().width };
+            });
+            expect(dimensions.content).toBeLessThanOrEqual(dimensions.available);
+            expect(dimensions.image).toBeGreaterThan(0);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+            expect(await page.getByRole("link", { name: "View full size" }).getAttribute("href")).toStartWith("/diagrams/");
+            expect(await page.getByRole("region", { name: "Empty list change scope diagram" }).count()).toBe(0);
+            if (process.env.GITHUB_ACTIONS === "true") {
+              const artifacts = fileURLToPath(new URL("../../artifacts/", import.meta.url));
+              mkdirSync(artifacts, { recursive: true });
+              await page.screenshot({ path: join(artifacts, `wide-diagram-${viewport.width}.png`) });
+            }
+          } finally {
+            await context.close();
+          }
+        }
+      } finally {
+        await browser.close();
+      }
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 60000);
 
 function checkLampPicture(drawing: string): void {
   expect(drawing).toContain(">Timer expires</text>");

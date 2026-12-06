@@ -114,8 +114,8 @@ Inline text fields such as subjects, option labels, and criteria hold only text 
 The board shows report-level diagrams before the five main sections.
 Each diagram is a titled figure with a description and markers for any evidence records.
 Markers are numbered except for the Before and After records in a visual review.
-Pictures keep their natural width and scroll horizontally when they do not fit.
-Excalidraw diagrams offer a scene download, and the board links to the full-size SVG.
+Excalidraw diagrams shrink to fit the page width, offer a scene download, and link to the full-size SVG.
+Stored Mermaid diagrams keep their natural width and scroll horizontally when they do not fit.
 Each diagram, at report level or inside a brief body, is drawn to a sanitized SVG file beside the report.
 Drawing happens when `manus render [dir]` runs and when `manus serve` starts.
 The board reads report files and pictures at startup, so a report saved while it runs appears, with its pictures, after a restart.
