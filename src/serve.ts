@@ -176,7 +176,7 @@ const handleNotePost = Effect.fnUntraced(function* (
   );
   if (Result.isSuccess(outcome)) return outcome.success;
   const store = yield* loadNotes(directory).pipe(Effect.catchTag("NotesError", () => Effect.succeed(emptyNotes())));
-  const draftForm = path === "/notes/drafts" ? {
+  const draftForm = path === "/notes/drafts" || path === "/notes/discards" ? {
     fromQuestion: formField(form, "from-question") === "yes",
     kind: formField(form, "kind"),
     target: formField(form, "target"),
