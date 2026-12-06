@@ -435,6 +435,48 @@ test("rejects cross-site and originless note mutations instead of trusting a loc
   }
 });
 
+test("keeps review notes and unsaved input in view instead of losing them when discard fails", async () => {
+  for (const width of [390, 1440]) {
+    const directory = mkdtempSync(join(tmpdir(), "manus-discard-view-"));
+    try {
+      writeFileSync(join(directory, "report.json"), JSON.stringify(choice));
+      await withBoard(directory, async (base) => {
+        await fetch(new URL("/notes/drafts", base), {
+          method: "POST", ...draftForm(base, "Saved review note", "section", "details", ""),
+        });
+        const browser = await chromium.launch({ channel: "chrome" });
+        try {
+          const page = await browser.newPage({ viewport: { width, height: 900 } });
+          await page.goto(new URL("/reports/csv-retry/1", base).href);
+          await page.getByLabel("Target", { exact: true }).fill("evidence");
+          await page.getByLabel("Note", { exact: true }).fill("Unsent review text");
+          mkdirSync(join(directory, ".manus-notes", "write.lock"));
+          const [response] = await Promise.all([
+            page.waitForResponse((candidate) => new URL(candidate.url()).pathname === "/notes/discards"),
+            page.getByRole("button", { name: "Discard", exact: true }).click(),
+          ]);
+          expect(response.status()).toBe(500);
+          const alert = page.getByRole("alert");
+          expect(await alert.textContent()).toContain("Cannot lock the notes");
+          expect(await page.getByText("Saved review note", { exact: true }).count()).toBe(1);
+          expect(await page.getByLabel("Target", { exact: true }).inputValue()).toBe("evidence");
+          expect(await page.getByLabel("Note", { exact: true }).inputValue()).toBe("Unsent review text");
+          for (const locator of [alert, page.getByText("Saved review note", { exact: true })]) {
+            const box = await locator.boundingBox();
+            if (!box) throw new Error("The review note or error has no visible box.");
+            expect(box.y).toBeGreaterThanOrEqual(0);
+            expect(box.y + box.height).toBeLessThanOrEqual(900);
+          }
+        } finally {
+          await browser.close();
+        }
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+}, 60000);
+
 test("keeps typed fields on failed saves and names discard failures instead of losing review work", async () => {
   const directory = mkdtempSync(join(tmpdir(), "manus-notes-"));
   try {
