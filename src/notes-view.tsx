@@ -49,7 +49,7 @@ function SentCard({ note, report, live }: { readonly note: SentNote; readonly re
   </RecordCard>;
 }
 
-function DraftCard({ note, report, locked, draftFormId }: { readonly note: NoteDraft; readonly report: Report; readonly locked: boolean; readonly draftFormId: string }) {
+function DraftCard({ note, report, locked }: { readonly note: NoteDraft; readonly report: Report; readonly locked: boolean }) {
   const { reportId, version } = report;
   return <RecordCard id={"draft-" + note.draftId}>
     <NotePreview note={note} report={report} />
@@ -61,8 +61,12 @@ function DraftCard({ note, report, locked, draftFormId }: { readonly note: NoteD
         <input type="hidden" name="key" value={note.idempotencyKey} />
         <Button type="submit">Send</Button>
       </form> : null}
-      <Button type="submit" variant="outline" form={draftFormId} formAction="/notes/discards#notes"
-        name="draft" value={note.draftId}>Discard</Button>
+      <form method="post" action="/notes/discards#notes">
+        <input type="hidden" name="report" value={reportId} />
+        <input type="hidden" name="version" value={version} />
+        <input type="hidden" name="draft" value={note.draftId} />
+        <Button type="submit" variant="outline">Discard</Button>
+      </form>
     </div>
     <p className="text-sm text-muted-foreground">{locked
       ? "A choice is already sent for this question. You can discard this draft."
@@ -78,14 +82,13 @@ export type DraftFormValues = {
   readonly selected: string;
 };
 
-function NewDraftForm({ reportId, version, canSelect, values, formId }: {
+function NewDraftForm({ reportId, version, canSelect, values }: {
   readonly reportId: string; readonly version: number; readonly canSelect: boolean; readonly values?: DraftFormValues | undefined;
-  readonly formId: string;
 }) {
   const id = useId();
   return <RecordCard>
     <h3 className="font-semibold">New note</h3>
-    <form id={formId} method="post" action="/notes/drafts" className="space-y-4">
+    <form method="post" action="/notes/drafts" className="space-y-4">
       <input type="hidden" name="report" value={reportId} />
       <input type="hidden" name="version" value={version} />
       <FieldGroup className="gap-4">
@@ -124,15 +127,14 @@ export function NotesSection({ report, notes, controls, canSelect, message, draf
   readonly controls: boolean; readonly message?: string | undefined;
   readonly draftForm?: DraftFormValues | undefined;
 }): ReactElement {
-  const draftFormId = useId();
   return <Section id="notes" title="Review notes">
     {message ? <FormError>{message}</FormError> : null}
     {notes.sent.length ? notes.sent.map((note) => <SentCard key={note.noteId} note={note} report={report} live={controls} />)
       : <p className="text-sm text-muted-foreground">No sent notes on this revision.</p>}
     {controls ? <>
       {notes.drafts.map((note) => <DraftCard key={note.draftId} note={note} report={report}
-        locked={isChoiceLocked(notes.sent, note.target, note.selectedOptionId)} draftFormId={draftFormId} />)}
-      <NewDraftForm reportId={report.reportId} version={report.version} canSelect={canSelect} values={draftForm} formId={draftFormId} />
+        locked={isChoiceLocked(notes.sent, note.target, note.selectedOptionId)} />)}
+      <NewDraftForm reportId={report.reportId} version={report.version} canSelect={canSelect} values={draftForm} />
     </> : null}
   </Section>;
 }
