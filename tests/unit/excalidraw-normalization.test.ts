@@ -35,7 +35,7 @@ async function sceneWithShape(color: string, fill: ExcalidrawScene["elements"][n
 function luminance(color: string): number {
   if (!/^#(?:[a-f0-9]{3}|[a-f0-9]{6})$/iu.test(color)) throw new Error("Expected an opaque hex color.");
   const hex = color.slice(1);
-  const rgb = parseInt(hex.length === 3 ? [...hex].map((digit) => digit + digit).join("") : hex, 16);
+  const rgb = parseInt(hex.length === 3 ? hex.replace(/./gu, "$&$&") : hex, 16);
   return [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
     const value = ((rgb >> (16 - 8 * index)) & 255) / 255;
     return sum + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
