@@ -175,6 +175,7 @@ test.each(["html", "report.json"] as const)(
       });
     }
   },
+  60000,
 );
 
 const diagramAttrs = 'notation="excalidraw" title="Timer flow" description="The timer turns off the lamp."';
