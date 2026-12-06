@@ -347,7 +347,7 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
   const openingDiagram = report.type === "brief" ? openingBodyDiagram(report) : undefined;
   return page(markdownTitle(report.subject), <article className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
     <ReportHeader entry={entry} reviews={reviews} complete={isRevisionComplete(reviews, notes.sent)} />
-    {report.type === "brief" ? <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} /> : <>
+    {report.type === "brief" ? <BriefOpening report={report} assets={assets} openingDiagram={openingDiagram} canReview={view?.controls === true} /> : <>
       <Diagrams report={report} assets={assets} />
       {report.type === "option-choice" ? <ReportComparison report={report}
         showQuestion={!(view?.controls && active) && !reviews.some(({ choice }) => choice)} /> : null}
@@ -360,7 +360,7 @@ export function reportPage(entry: BoardEntry, assets?: DiagramAssets, view?: Rep
       </OutlineSection>
       <OutlineSection report={report} title="Already done">
         <ReportResults report={report} />
-        {report.type === "brief" ? <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} /> : null}
+        {report.type === "brief" ? <BriefBody report={report} assets={assets} openingDiagram={openingDiagram} canReview={view?.controls === true} /> : null}
       </OutlineSection>
       <OutlineSection report={report} title="Constraints and inputs">
         {report.limits.length ? <Section id="limits" title="Limits" level={3}><ReportLimits limits={report.limits} /></Section> : null}
