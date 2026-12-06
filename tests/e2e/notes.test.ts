@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { JSDOM } from "jsdom";
+import lampBrief from "../../examples/briefs/lamp-timer.report.json";
 import choice from "../../examples/option-choice.json";
 
 import { cli, withBoard } from "./support/board.ts";
@@ -362,6 +363,53 @@ test("submits browser note forms instead of rejecting the board's own origin", a
         await submit("/notes/discards", "Discard");
         expect(await page.getByText("Discard the browser draft.", { exact: true }).count()).toBe(0);
         expect(await page.getByText("Keep the browser draft.", { exact: true }).count()).toBe(1);
+      } finally {
+        await browser.close();
+      }
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 60000);
+
+test("sends a brief diagram note on the shown revision instead of rejecting or moving it", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manus-diagram-notes-"));
+  const [context, diagram] = lampBrief.body;
+  try {
+    writeFileSync(join(directory, "lamp-v1.report.json"), JSON.stringify(lampBrief));
+    writeFileSync(join(directory, "lamp-v2.report.json"), JSON.stringify({
+      records: { ...lampBrief.records, version: 2 },
+      body: [context, { tag: "section", children: [diagram] }],
+    }));
+    await withBoard(directory, async (base) => {
+      const browser = await chromium.launch({ channel: "chrome" });
+      try {
+        const page = await browser.newPage();
+        const first = new URL("/reports/lamp-timer-json/1", base);
+        const second = new URL("/reports/lamp-timer-json/2", base);
+        const addNote = page.locator("figure").getByRole("link", { name: "Add review note" });
+        const target = page.getByLabel("Target", { exact: true });
+        const note = "Does the timer cut power?";
+        await page.goto(first.href);
+        await addNote.click();
+        expect(await page.getByLabel("Target kind").inputValue()).toBe("diagram");
+        expect(await target.inputValue()).toBe("body-1");
+        await page.getByLabel("Note", { exact: true }).fill(note);
+        await page.getByRole("button", { name: "Save draft", exact: true }).click();
+        await page.getByRole("heading", { name: "Draft for Diagram body-1", exact: true }).waitFor();
+        await page.goto(second.href);
+        await addNote.click();
+        expect(await target.inputValue()).toBe("body-1.0");
+        expect(await page.getByText(note, { exact: true }).count()).toBe(0);
+        await page.goto(first.href);
+        await page.getByRole("button", { name: "Send", exact: true }).click();
+        await page.getByRole("heading", { name: "Diagram body-1", exact: true }).waitFor();
+        expect(await page.getByText("Receipt", { exact: true }).isVisible()).toBe(true);
+        const listed = cliNotes(["pending"], directory);
+        expect(listed.exitCode).toBe(0);
+        expect(JSON.parse(listed.stdout.toString())).toMatchObject([
+          { reportId: "lamp-timer-json", version: 1, target: { kind: "diagram", diagramId: "body-1" }, text: note },
+        ]);
       } finally {
         await browser.close();
       }
