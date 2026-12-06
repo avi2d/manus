@@ -135,7 +135,8 @@ function BoardRowStatus({ entry, reviews, complete }: BoardRow) {
   const awaitingReplies = reviews.length > 0 && reviews.every(({ choice }) => choice !== undefined);
   if (awaitingReplies && !superseded) return <div className="min-w-0 space-y-1.5">
     <QuestionProgress entry={entry} reviews={reviews} />
-    <p className="text-sm text-muted-foreground">Waiting for agent replies</p>
+    <p className="text-sm text-muted-foreground">{reviews.some(({ choice }) => choice?.firstmate?.state === "pending")
+      ? "Delivery to Firstmate is not confirmed" : "Waiting for agent replies"}</p>
   </div>;
   const waiting = waitsForPerson(entry);
   return <div className="min-w-0 space-y-1.5">

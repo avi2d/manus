@@ -3,8 +3,11 @@ import { fileURLToPath } from "node:url";
 
 export const cli = fileURLToPath(new URL("../../../src/cli.ts", import.meta.url));
 
-export function startBoard(directory: string): Bun.Subprocess<"ignore", "pipe", "pipe"> {
-  return Bun.spawn([process.execPath, cli, "serve", directory, "--port", "0"], { stdout: "pipe", stderr: "pipe" });
+export function startBoard(
+  directory: string,
+  env?: NodeJS.ProcessEnv,
+): Bun.Subprocess<"ignore", "pipe", "pipe"> {
+  return Bun.spawn([process.execPath, cli, "serve", directory, "--port", "0"], { stdout: "pipe", stderr: "pipe", ...(env ? { env } : {}) });
 }
 
 async function firstLine(stream: ReadableStream<Uint8Array>): Promise<string> {
@@ -24,8 +27,12 @@ async function firstLine(stream: ReadableStream<Uint8Array>): Promise<string> {
   }
 }
 
-export async function withBoard<T>(directory: string, check: (base: URL) => Promise<T>): Promise<T> {
-  const server = startBoard(directory);
+export async function withBoard<T>(
+  directory: string,
+  check: (base: URL) => Promise<T>,
+  env?: NodeJS.ProcessEnv,
+): Promise<T> {
+  const server = startBoard(directory, env);
   try {
     const base = new URL(await firstLine(server.stdout));
     expect(base.hostname).toBe("127.0.0.1");

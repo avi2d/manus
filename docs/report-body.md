@@ -17,6 +17,7 @@ Both formats require the [five section fields](file-format.md#reports) in additi
 | `schemaVersion`, `type` | `1`, `"brief"`. |
 | `reportId`, `version` | Report ID and positive integer revision. |
 | `reportedAt` | Optional UTC timestamp of when the revision was written, such as `2026-01-01T09:00:00Z`. |
+| `taskId` | Optional Firstmate task ID that owns the revision, as described in [the report fields](file-format.md#reports). The board [sends choices to that task](review-a-decision.md#send-choices-to-firstmate). |
 | `subject`, `scope`, `conclusion` | Short title, what the report covers, and the answer. |
 | `author` | Actor with `kind` set to `"person"` or `"agent"`, and a `name`. |
 | `nextStep` | `null` if no step remains, or an object with `action` and an actor as `owner`. |

@@ -19,6 +19,9 @@ const UtcTimestamp = Schema.String.check(Schema.makeFilter((value) => {
 const Id = Schema.String.check(Schema.isPattern(recordIdPattern, {
   message: "Expected an ID made of letters, digits, dots, underscores, or hyphens",
 }));
+export const TaskId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]*$/u, {
+  message: "Expected a task ID made of letters, digits, dots, underscores, or hyphens",
+}));
 const GitSha = Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/iu, {
   message: "Expected a full Git SHA",
 }));
@@ -86,6 +89,7 @@ function commonReportFields(mainText: typeof Markdown) {
     schemaVersion: SchemaVersion,
     reportId: Id,
     version: PositiveInteger,
+    taskId: Schema.optionalKey(TaskId),
     reportedAt: Schema.optionalKey(UtcTimestamp),
     subject: mainText,
     author: Actor,

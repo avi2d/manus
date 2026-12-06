@@ -31,13 +31,16 @@ export function questionReviews(report: Report, notes: NotesForRevision): readon
   }));
 }
 
+function questionComplete({ choice }: QuestionReview): boolean {
+  return choice?.answer !== undefined && choice.firstmate?.state !== "pending";
+}
+
 export function decisionProgress(reviews: readonly QuestionReview[]): { total: number; answered: number } {
-  return { total: reviews.length, answered: reviews.filter(({ choice }) => choice?.answer !== undefined).length };
+  return { total: reviews.length, answered: reviews.filter(questionComplete).length };
 }
 
 export function isRevisionComplete(reviews: readonly QuestionReview[], sent: readonly SentNote[]): boolean {
-  return reviews.length > 0 && reviews.every(({ choice }) => choice !== undefined) &&
-    sent.every((note) => note.answer !== undefined);
+  return reviews.length > 0 && reviews.every(questionComplete) && sent.every((note) => note.answer !== undefined);
 }
 
 function digest(data: readonly unknown[]): string {
