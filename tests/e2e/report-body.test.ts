@@ -6,14 +6,13 @@ import { fileURLToPath } from "node:url";
 import { lampOutline, lampContext, lampContextHtml, lampDiagram, lampDiagramPart, lampDiagramHtml, lampSceneSource } from "../fixtures/lamp-brief.ts";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
-const records = {
+const recordsWithoutOutline = {
   schemaVersion: 1,
   type: "brief",
   reportId: "reading-room",
   version: 1,
   subject: "Reading room lights",
   author: { kind: "agent", name: "Desk agent" },
-  ...lampOutline,
   scope: "The desk beside the window",
   conclusion: "Keep the new lamp.",
   claims: [],
@@ -22,6 +21,7 @@ const records = {
   nextStep: null,
   questions: [],
 };
+const records = { ...recordsWithoutOutline, ...lampOutline };
 
 function runBrief(extension: "html" | "report.json", source: string, command: "validate" | "publish" | "serve" = "validate") {
   const dir = mkdtempSync(join(tmpdir(), "manus-body-"));
@@ -163,19 +163,16 @@ test("refuses JSON body styles with one fix each instead of advice for every oth
 test.each(["html", "report.json"] as const)(
   "quotes missing outline keys in %s instead of printing ambiguous dotted paths",
   (extension) => {
-    for (const key of Object.keys(lampOutline)) {
-      const incomplete = { ...records, [key]: undefined };
-      const source = extension === "html" ? html(lampContextHtml + lampDiagramHtml, incomplete)
-        : JSON.stringify({ records: incomplete, body: [lampContext, lampDiagramPart] });
-      const field = extension === "html" ? "$" : "$.records";
-      expect(validate(extension, source)).toEqual({
-        code: 1,
-        stdout: "",
-        stderr: `Line ${extension === "html" ? 2 : 1}: Fix ${field}[${JSON.stringify(key)}]: Missing key\nFile: report.${extension}\n`,
-      });
-    }
+    const source = extension === "html" ? html(lampContextHtml + lampDiagramHtml, recordsWithoutOutline)
+      : JSON.stringify({ records: recordsWithoutOutline, body: [lampContext, lampDiagramPart] });
+    const prefix = extension === "html" ? "Line 2: Fix $" : "Line 1: Fix $.records";
+    const missing = Object.keys(lampOutline).map((key) => `${prefix}[${JSON.stringify(key)}]: Missing key`);
+    expect(validate(extension, source)).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: [...missing, `File: report.${extension}`, ""].join("\n"),
+    });
   },
-  60000,
 );
 
 const diagramAttrs = 'notation="excalidraw" title="Timer flow" description="The timer turns off the lamp."';
