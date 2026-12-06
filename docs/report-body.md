@@ -76,8 +76,7 @@ Do not nest links.
 No other attributes are allowed.
 Scripts, styles, form controls, and images are outside the pilot vocabulary.
 The board draws scenes as static SVGs with a title and text description.
-Pictures keep their natural width and scroll horizontally when they do not fit.
-An Excalidraw diagram provides **View full size** and **Download .excalidraw**.
+On the board, an Excalidraw diagram shrinks to fit the page width and provides **View full size** and **Download .excalidraw**.
 The offline export keeps the picture, description, and scene download without a network connection, and has no **View full size** link.
 Write a diagram as `<diagram>` with `notation`, `title`, and `description` attributes and the source as its text.
 Set `notation` to `excalidraw`.

@@ -29,16 +29,21 @@ export function DiagramFigure({ diagram, id, name, assets, markers }: {
   const image = assets?.images.get(name);
   const error = assets?.errors.get(name);
   const download = assets?.downloads?.get(name);
+  const fullSize = download !== undefined && image !== undefined && !image.startsWith("data:") ? image : undefined;
   return <figure className="diagram-figure" id={id} tabIndex={id ? -1 : undefined}>
     <figcaption><Markdown text={title} inline />{markers}</figcaption>
     {error !== undefined ? <p role="alert">Diagram "{name}" did not render: {error}</p> : null}
-    {image === undefined ? null : <div className="diagram-picture" role="region" aria-label={alt + " diagram"} tabIndex={0}>
-      <img src={image} alt={alt} aria-describedby={descriptionId} />
-    </div>}
+    {image === undefined ? null : fullSize !== undefined
+      ? <div className="diagram-picture diagram-fit">
+        <img src={image} alt={alt} aria-describedby={descriptionId} />
+      </div>
+      : <div className="diagram-picture" role="region" aria-label={alt + " diagram"} tabIndex={0}>
+        <img src={image} alt={alt} aria-describedby={descriptionId} />
+      </div>}
     <div id={descriptionId}><Markdown text={description} /></div>
     {download === undefined ? null : <ul role="list" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
       <li><Link href={download.href} download={download.file}>Download .excalidraw</Link></li>
-      {image !== undefined && !image.startsWith("data:") ? <li><Link href={image}>View full size</Link></li> : null}
+      {fullSize === undefined ? null : <li><Link href={fullSize}>View full size</Link></li>}
     </ul>}
     {notation === "mermaid" || download === undefined
       ? <Disclosure label="Source"><pre><code>{source}</code></pre></Disclosure>
